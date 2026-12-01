@@ -1,7 +1,7 @@
 # Cotto Marketplace — Handoff (Phase 11 merged, Phase 12 in progress)
 
-Last updated: 2026-11-30. **Start at §48 (next build: A and B merged;
-Expo patches PR, then the build, Stripe test mode), then §47 (open items), §44-§46 (kitchen privacy)
+Last updated: 2026-11-30. **Start at §48 (iOS 13 / Android vc 11 built
+2026-11-30, awaiting the gate test; Stripe test mode), then §47 (open items), §44-§46 (kitchen privacy)
 and §45 (current store builds: iOS 12 / Android vc 10, gate-tested).**
 **Do not start bundled delivery (§40) until the founder says so; pose its
 questions then.** For the Stripe Direct charges background see §39 and §41.
@@ -4531,6 +4531,15 @@ top-of-screen button.** Bottom-of-form Back buttons (onboarding) unchanged.
 needed; expo-doctor 21/21; `@sentry/cli` still 2.58.4. expo-location and
 expo-image-picker have native code: location (delivery map, address) and
 photo picking get checked on both phones in the gate test (item 5).
+
+**Build started 2026-11-30** from `../cotto-build` at `5308369` (eas-cli
+27.5.0; EAS env vars match local `.env`, Stripe test key), auto-submit:
+- iOS 1.0.0 (13): build `21095417-22ad-45b0-9432-fbd9f15e1fca`, submission
+  `4a1a3e56-3b94-4070-9ffd-b16612987e7a`. "Skipping TestFlight setup" again
+  (harmless, see §27): add the build to the tester group by hand.
+- Android vc 11 (internal): build `091582fc-5ddd-42a5-b728-4558758c85d0`,
+  submission `9c24d10e-b823-4c67-82ec-08e81fbef9dc`.
+- Don't query the Play API while it submits (EAS known issues).
 
 **Gate test for this build** (both phones):
 1. On the iPhone 16 with its current settings: tab bar with all seven tabs;
