@@ -1,7 +1,7 @@
 # Cotto Marketplace — Handoff (Phase 11 merged, Phase 12 in progress)
 
-Last updated: 2026-11-23. **Start at §48 (work in progress for the next
-build, Stripe test mode), then §47 (open items), §44-§46 (kitchen privacy)
+Last updated: 2026-11-30. **Start at §48 (next build: A and B merged;
+Expo patches PR, then the build, Stripe test mode), then §47 (open items), §44-§46 (kitchen privacy)
 and §45 (current store builds: iOS 12 / Android vc 10, gate-tested).**
 **Do not start bundled delivery (§40) until the founder says so; pose its
 questions then.** For the Stripe Direct charges background see §39 and §41.
@@ -4456,6 +4456,11 @@ about February 2027, not the last week.
 
 ## 48. Next build's changes (2026-11-23; founder: stays on Stripe test mode)
 
+**Status 2026-11-30:** A and B merged to main (#58, #59) after the founder's
+Android dev-client test at max screen zoom + bold font (all passed; social
+links saved and opened as a cook and customer). Next: Expo patches PR
+(§47 C), then the production build and the gate test below.
+
 Founder's decisions: small fixes in one PR, database work in its own, Expo
 patches (§47 C) last in their own PR. §47 A stage 2 also hides city, state
 and ZIP from the public (confirmed).
@@ -4476,7 +4481,11 @@ pushed the price or status off screen.
 - Dish photos are now the screen's width (were a fixed 384), the vendor
   dashboard and the cottage food popup scroll, and the Browse search hint is
   shorter.
-- Checked in a 320pt / 393pt browser mock-up of the main rows, not on a device.
+- Checked in a 320pt / 393pt browser mock-up, then on the Android dev client
+  at max zoom. The menu editor's dish and category rows are stacked (name
+  line, actions line below): Android squeezed a `shrink grow basis-[...]`
+  name to a sliver instead of wrapping the buttons. **Prefer stacking over
+  flex-wrap when the buttons are wide.** Not yet seen on the iPhone.
 
 **B. Kitchen social media links + §47 A stage 2, app half** (branch
 `feat/kitchen-social-links`). Instagram, Facebook, TikTok, YouTube and X.
@@ -4496,7 +4505,7 @@ and the cook's preview show tappable pills under the tagline.
 - **0070 applied to hosted 2026-11-23.** Regenerated types match
   `database.ts`. Signed out over REST: the new column list, the iOS 12 / vc 10
   list, search and the favorites embed return 200; street address and Stripe
-  id still refused. Saving links as a signed-in cook is not checked yet.
+  id still refused. Saving links as a signed-in cook passed on the dev client.
 
 **Gate test for this build** (both phones):
 1. On the iPhone 16 with its current settings: tab bar with all seven tabs;
