@@ -4458,8 +4458,17 @@ about February 2027, not the last week.
 
 **Status 2026-11-30:** A and B merged to main (#58, #59) after the founder's
 Android dev-client test at max screen zoom + bold font (all passed; social
-links saved and opened as a cook and customer). Next: Expo patches PR
-(§47 C), then the production build and the gate test below.
+links saved and opened as a cook and customer). C merged (#60). **This
+build's feature list is closed.** Next: Expo patches PR (§47 C), then the
+production build and the gate test below.
+
+**Founder's roadmap after this build (2026-11-30), each its own build, all
+before the Stripe live cutover:**
+1. Bundled delivery (§40). Only planned so far, no code. Ask the six
+   questions in §40 before any code.
+2. Region framework: create and manage more than one region (§21 / Phase 11
+   left no "create region" flow, and the mobile vendor sign-up takes the
+   first active region). Ask the founder for scope before any code.
 
 Founder's decisions: small fixes in one PR, database work in its own, Expo
 patches (§47 C) last in their own PR. §47 A stage 2 also hides city, state
