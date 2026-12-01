@@ -1,6 +1,6 @@
 import type { ServiceAddressInput, SocialLinks, StorefrontBasicsInput, ThemePalette, LayoutStyle } from "@cotto/shared";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { AddressSection } from "../../../src/features/storefront-editor/address-section";
@@ -9,6 +9,7 @@ import { HoursSection } from "../../../src/features/storefront-editor/hours-sect
 import { SocialLinksSection } from "../../../src/features/storefront-editor/social-links-section";
 import { TeamMembersSection } from "../../../src/features/storefront-editor/team-members-section";
 import { ThemeLayoutSection } from "../../../src/features/storefront-editor/theme-layout-section";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function StorefrontEditor() {
   const keyboard = useKeyboardAwareScroll();
@@ -32,9 +33,7 @@ export default function StorefrontEditor() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 24, paddingTop: 56, paddingBottom: 96 + keyboard.keyboardHeight, gap: 24 }}
       >
-        <Pressable onPress={() => router.back()}>
-          <Text className="text-white/60">&larr; Back</Text>
-        </Pressable>
+        <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
         <Text className="text-2xl font-bold text-white">Edit Storefront</Text>
 
         <HeaderBasicsSection

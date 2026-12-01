@@ -17,6 +17,7 @@ import { useAuth } from "../../../src/lib/auth-context";
 import { CartButton } from "../../../src/components/cart-button";
 import { ReviewList } from "../../../src/components/review-list";
 import { SocialLinksRow } from "../../../src/components/social-links-row";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 const DAY_LABELS: Record<string, string> = {
   monday: "Mon",
@@ -153,19 +154,16 @@ export default function VendorProfile() {
   return (
     <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: 48 }}>
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
-        <Pressable onPress={() => router.back()}>
-          <Text className="text-white/60">&larr; Back</Text>
-        </Pressable>
-        <View className="shrink flex-row flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        <TopBarButton label="← Back" accessibilityLabel="Back" onPress={() => router.back()} />
+        <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
           <CartButton />
-          <Pressable onPress={shareVendor}>
-            <Text className="text-white/60">Share</Text>
-          </Pressable>
-          <Pressable disabled={!profile || toggleFavorite.isPending} onPress={() => toggleFavorite.mutate()}>
-            <Text style={{ color: favoriteQuery.data ? accent : "rgba(255,255,255,0.6)" }}>
-              {favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
-            </Text>
-          </Pressable>
+          <TopBarButton label="Share" onPress={shareVendor} />
+          <TopBarButton
+            label={favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
+            color={favoriteQuery.data ? accent : undefined}
+            disabled={!profile || toggleFavorite.isPending}
+            onPress={() => toggleFavorite.mutate()}
+          />
         </View>
       </View>
 

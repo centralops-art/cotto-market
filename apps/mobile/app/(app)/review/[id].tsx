@@ -8,6 +8,7 @@ import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 import { uploadReviewImage } from "../../../src/lib/upload-image";
 import { StarRating } from "../../../src/components/star-rating";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function LeaveReview() {
   const keyboard = useKeyboardAwareScroll();
@@ -198,9 +199,7 @@ export default function LeaveReview() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48 + keyboard.keyboardHeight, gap: 20 }}
     >
-      <Pressable onPress={() => router.back()}>
-        <Text className="text-white/60">&larr; Back</Text>
-      </Pressable>
+      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
 
       <Text className="text-2xl font-bold text-white">Leave a review</Text>
 

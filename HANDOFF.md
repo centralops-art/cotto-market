@@ -4507,6 +4507,14 @@ and the cook's preview show tappable pills under the tagline.
   list, search and the favorites embed return 200; street address and Stripe
   id still refused. Saving links as a signed-in cook passed on the dev client.
 
+**C. Outlined top buttons** (branch `feat/bordered-top-buttons`, founder's
+request 2026-11-30). Back, Cart, Share and Favorite at the top of a screen
+are outlined pills (`src/components/top-bar-button.tsx`); Favorited uses the
+accent colour. Only screens that already had them: dish, storefront,
+preview, delivery/kitchen/order detail, review, vendor dashboard, Edit Menu,
+Edit Storefront, Payments, team driver. **Use `TopBarButton` for any new
+top-of-screen button.** Bottom-of-form Back buttons (onboarding) unchanged.
+
 **Gate test for this build** (both phones):
 1. On the iPhone 16 with its current settings: tab bar with all seven tabs;
    Deliveries Available and History; cart; orders; checkout; menu editor;
@@ -4515,6 +4523,7 @@ and the cook's preview show tappable pills under the tagline.
    link (shows an error), clear one; customer sees and opens them; kitchen
    with none shows nothing.
 3. Browse, search, favorites and storefronts still load, signed in and as a guest.
+3a. Top buttons (C) are outlined and all work, including at max zoom.
 4. Carried over from §35: keyboard fix on the 11 screens; crash fallback +
    Sentry event; empty states for a new vendor; account deletion blocked while
    a vendor is draft / pending review.

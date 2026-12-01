@@ -7,6 +7,7 @@ import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scro
 import { supabase } from "../../../src/lib/supabase";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { ItemForm, type ItemFormValues } from "../../../src/features/menu-builder/item-form";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
 type MenuCategory = Database["public"]["Tables"]["menu_categories"]["Row"];
@@ -168,9 +169,7 @@ export default function MenuBuilder() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 56, paddingBottom: 96 + keyboard.keyboardHeight, gap: 16 }}
     >
-      <Pressable onPress={() => router.back()}>
-        <Text className="text-white/60">&larr; Back</Text>
-      </Pressable>
+      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
       <Text className="text-2xl font-bold text-white">Menu</Text>
 
       {categoriesQuery.data?.length === 0 && (

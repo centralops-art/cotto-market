@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../../src/lib/use-keyboard-aware-scroll";
 import type { VehicleType } from "@cotto/shared";
 import { supabase } from "../../../../src/lib/supabase";
@@ -11,6 +11,7 @@ import { LicenseStep } from "../../../../src/features/delivery-onboarding/licens
 import { VehicleTypeStep } from "../../../../src/features/delivery-onboarding/vehicle-type-step";
 import { InsuranceAttestationStep } from "../../../../src/features/delivery-onboarding/insurance-attestation-step";
 import { AgreementStep } from "../../../../src/features/delivery-onboarding/agreement-step";
+import { TopBarButton } from "../../../../src/components/top-bar-button";
 
 const STEP_LABELS = ["License", "Vehicle", "Insurance", "Agreement"];
 
@@ -97,9 +98,7 @@ export default function TeamDriverSetup() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, padding: 24, paddingTop: 64, paddingBottom: 96 + keyboard.keyboardHeight }}
       >
-        <Pressable className="mb-4" onPress={() => router.back()}>
-          <Text className="text-white/60">&larr; Back</Text>
-        </Pressable>
+        <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start mb-4" onPress={() => router.back()} />
         <Text className="mb-2 text-white/70">
           Setting up {member.display_name} as a family driver. Fill this in together with {firstName} -- Cotto reviews it before{" "}
           {firstName} can be picked for deliveries.

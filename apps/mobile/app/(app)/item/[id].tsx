@@ -8,6 +8,7 @@ import { useAuth } from "../../../src/lib/auth-context";
 import { addToCart, useInvalidateCart, useOpenCart } from "../../../src/lib/use-cart";
 import { CartButton } from "../../../src/components/cart-button";
 import { StarRating } from "../../../src/components/star-rating";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -119,16 +120,15 @@ export default function ItemDetail() {
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ paddingBottom: 48 }}>
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
-        <Pressable onPress={() => router.back()}>
-          <Text className="text-white/60">&larr; Back</Text>
-        </Pressable>
-        <View className="shrink flex-row flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        <TopBarButton label="← Back" accessibilityLabel="Back" onPress={() => router.back()} />
+        <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
           <CartButton />
-          <Pressable disabled={!profile || toggleFavorite.isPending} onPress={() => toggleFavorite.mutate()}>
-            <Text className={favoriteQuery.data ? "text-cotto-accent" : "text-white/60"}>
-              {favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
-            </Text>
-          </Pressable>
+          <TopBarButton
+            label={favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
+            color={favoriteQuery.data ? "#D96A3E" : undefined}
+            disabled={!profile || toggleFavorite.isPending}
+            onPress={() => toggleFavorite.mutate()}
+          />
         </View>
       </View>
 
