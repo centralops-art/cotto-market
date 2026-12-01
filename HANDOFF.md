@@ -4147,7 +4147,7 @@ limit).
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; step 1 applied, next: step 2)
+### Build plan (approved 2026-12-01; steps 1-2 done, next: step 3)
 
 **Progress:**
 - **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
@@ -4195,6 +4195,26 @@ limit).
     stubs): 52 checks, 0 failures (integrity, RLS, pool, claim, late-ready
     stop, release, pickup blocks release, cancel a stop, hard_block,
     pending offer, single-delivery regression).
+  - Merged as PR #63 (`d3b9316`).
+- **Step 2 (pricing + grouping, shared):** branch `feat/bundle-pricing`.
+  - `fees.ts::calculateBundleDeliveryFee(region, { routeMiles,
+    firstStopDirectMiles, stopCount })` returns the breakdown (base,
+    billable first-stop miles, extra route miles, distance fee, stop fees,
+    total). Distance fee is rounded once over both mile parts. A one-stop
+    bundle equals `calculateDeliveryFeeCents` (tested). Founder's example
+    = $16.49 (tested).
+  - New `bundles.ts`: `generateDeliveryWindows(hoursList, date, now)` (15-min
+    times, 30+ min out, inside every kitchen's hours; one kitchen = single
+    scheduled delivery), `isValidDeliveryWindow` (server check, tested to
+    agree with the generator), `orderStopsFarthestFirst` (ties by id), and
+    `planBundles(orders, routeMilesFor, maxRouteMiles)` (cart order, starts
+    a new bundle past the limit, lone order = single; returns each bundle's
+    route miles so checkout doesn't re-ask Mapbox).
+  - **Step 4 must mirror** `calculateBundleDeliveryFee`,
+    `isValidDeliveryWindow` and `planBundles` in the checkout edge function
+    (Deno, §5).
+  - 87 shared tests pass (19 new in `bundles.test.ts`, 7 new in
+    `fees.test.ts`); typecheck and lint clean.
 
 **Facts found while planning (they shape the plan):**
 - **Delivery has no scheduled time today.** Only pickup has 15-minute

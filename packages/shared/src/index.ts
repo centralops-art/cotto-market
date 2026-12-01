@@ -7,5 +7,6 @@ export * from "./delivery-onboarding";
 export * from "./storefront";
 export * from "./social-links";
 export * from "./pickup-slots";
+export * from "./bundles";
 export * from "./legal";
 export type { Database } from "./types/database";
