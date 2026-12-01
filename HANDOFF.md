@@ -4541,8 +4541,8 @@ photo picking get checked on both phones in the gate test (item 5).
    with none shows nothing.
 3. Browse, search, favorites and storefronts still load, signed in and as a guest.
 3a. Top buttons (C) are outlined and all work, including at max zoom.
-5. After the Expo patches (D): the app opens on both phones; pick a dish or
-   header photo; a driver's map / location and a vendor's address lookup work.
 4. Carried over from §35: keyboard fix on the 11 screens; crash fallback +
    Sentry event; empty states for a new vendor; account deletion blocked while
    a vendor is draft / pending review.
+5. After the Expo patches (D): the app opens on both phones; pick a dish or
+   header photo; a driver's map / location and a vendor's address lookup work.
