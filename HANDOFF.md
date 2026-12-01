@@ -4147,12 +4147,18 @@ limit).
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; step 1 written, awaiting OK to apply)
+### Build plan (approved 2026-12-01; step 1 applied, next: step 2)
 
 **Progress:**
-- **Step 1 (migration) written: `0072_delivery_bundles.sql`**, branch
-  `feat/bundled-delivery-db`. Not applied to hosted; `database.ts` not yet
-  regenerated (done right after applying, same PR, as with 0063).
+- **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
+  `feat/bundled-delivery-db`. **Applied to hosted 2026-12-01** (founder's
+  OK). `database.ts` regenerated in the same PR; the generator now emits
+  `ComputedFields: never` and `NonNullable<Json>` (format change only), and
+  all packages typecheck. Signed out over REST: North Shore shows
+  `stop_fee_cents` 250 and `max_bundle_route_miles` 10; `delivery_bundles`
+  and `delivery_bundle_claims` return 401; `pool_delivery_bundles`,
+  `claim_delivery_bundle` and `release_delivery_bundle_claim` are
+  permission denied; vendors still load.
   - Region settings `stop_fee_cents` (250) and `max_bundle_route_miles` (10).
   - `delivery_bundles` (address, window, route + price snapshot, delivery
     PI, `delivery_cycle`, `pool_clock_started_at`). Status
