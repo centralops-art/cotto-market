@@ -1,8 +1,10 @@
 # Cotto Marketplace — Handoff (Phase 11 merged, Phase 12 in progress)
 
-Last updated: 2026-11-30. **Start at §48 (iOS 13 / Android vc 11 built
-2026-11-30, awaiting the gate test; Stripe test mode), then §47 (open items), §44-§46 (kitchen privacy)
-and §45 (current store builds: iOS 12 / Android vc 10, gate-tested).**
+Last updated: 2026-11-30. **Start at §48: current store builds are iOS 13 /
+Android vc 11 (Stripe test mode), gate-tested 2026-11-30, all passed. Next:
+the stage 2 column lock (§48 B, founder's OK first), then bundled delivery
+(§40, its six questions first), then the region framework.** Then §47
+(open items) and §44-§46 (kitchen privacy).
 **Do not start bundled delivery (§40) until the founder says so; pose its
 questions then.** For the Stripe Direct charges background see §39 and §41.
 Before that:
@@ -4540,6 +4542,9 @@ photo picking get checked on both phones in the gate test (item 5).
 - Android vc 11 (internal): build `091582fc-5ddd-42a5-b728-4558758c85d0`,
   submission `9c24d10e-b823-4c67-82ec-08e81fbef9dc`.
 - Don't query the Play API while it submits (EAS known issues).
+- Both landed. Play took a while to offer vc 11 to the phone (clear the Play
+  Store cache and reopen the testing link). **Gate test 2026-11-30: all
+  passed on both phones.**
 
 **Gate test for this build** (both phones):
 1. On the iPhone 16 with its current settings: tab bar with all seven tabs;
