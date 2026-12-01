@@ -1,9 +1,9 @@
 # Cotto Marketplace — Handoff (Phase 11 merged, Phase 12 in progress)
 
 Last updated: 2026-11-30. **Start at §48: current store builds are iOS 13 /
-Android vc 11 (Stripe test mode), gate-tested 2026-11-30, all passed. Next:
-the stage 2 column lock (§48 B, founder's OK first), then bundled delivery
-(§40, its six questions first), then the region framework.** Then §47
+Android vc 11 (Stripe test mode), gate-tested 2026-11-30, all passed. Stage 2
+column lock (0071) applied the same day. Next: bundled delivery (§40, its
+six questions first), then the region framework.** Then §47
 (open items) and §44-§46 (kitchen privacy).
 **Do not start bundled delivery (§40) until the founder says so; pose its
 questions then.** For the Stripe Direct charges background see §39 and §41.
@@ -4517,7 +4517,12 @@ and the cook's preview show tappable pills under the tagline.
   on iOS 13 / vc 11, 2026-11-30). Tested in a throwaway Postgres on top of
   the real 0068-0070: the new column list works, the iOS 12 / vc 10 list is
   refused, each hidden column is refused for anon and authenticated, and a
-  vendor update still saves. Not yet applied to hosted.
+  vendor update still saves. **Applied to hosted 2026-11-30 (PR #62).**
+  Signed out over REST: the iOS 13 / vc 11 list, search, favorites and item
+  embeds return 200; the iOS 12 / vc 10 list returns 401; none of the hidden
+  columns (nor address / Stripe id) is readable. Kitchen privacy (§44-§48) is
+  complete. Rollback: `grant select (<those columns>) on public.vendors to
+  anon, authenticated`.
 - **0070 applied to hosted 2026-11-23.** Regenerated types match
   `database.ts`. Signed out over REST: the new column list, the iOS 12 / vc 10
   list, search and the favorites embed return 200; street address and Stripe
