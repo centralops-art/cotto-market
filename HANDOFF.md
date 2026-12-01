@@ -4524,6 +4524,14 @@ preview, delivery/kitchen/order detail, review, vendor dashboard, Edit Menu,
 Edit Storefront, Payments, team driver. **Use `TopBarButton` for any new
 top-of-screen button.** Bottom-of-form Back buttons (onboarding) unchanged.
 
+**D. Expo patches (§47 C)** (branch `chore/expo-patches`, 2026-11-30).
+`expo install --fix`: expo 57.0.34, expo-constants 57.0.25, expo-dev-client
+57.0.22, expo-image-picker 57.0.22, expo-location 57.0.24, expo-router
+57.0.32, @expo/metro-runtime 57.0.19. No `minimumReleaseAgeExclude` entries
+needed; expo-doctor 21/21; `@sentry/cli` still 2.58.4. expo-location and
+expo-image-picker have native code: location (delivery map, address) and
+photo picking get checked on both phones in the gate test (item 5).
+
 **Gate test for this build** (both phones):
 1. On the iPhone 16 with its current settings: tab bar with all seven tabs;
    Deliveries Available and History; cart; orders; checkout; menu editor;
@@ -4533,6 +4541,8 @@ top-of-screen button.** Bottom-of-form Back buttons (onboarding) unchanged.
    with none shows nothing.
 3. Browse, search, favorites and storefronts still load, signed in and as a guest.
 3a. Top buttons (C) are outlined and all work, including at max zoom.
+5. After the Expo patches (D): the app opens on both phones; pick a dish or
+   header photo; a driver's map / location and a vendor's address lookup work.
 4. Carried over from §35: keyboard fix on the 11 screens; crash fallback +
    Sentry event; empty states for a new vendor; account deletion blocked while
    a vendor is draft / pending review.
