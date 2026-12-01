@@ -56,6 +56,76 @@ export function calculateDeliveryFeeCents(
   return addCents(region.baseDeliveryFeeCents, Math.round(billableMiles * region.perMileFeeCents));
 }
 
+export interface BundleFeeConfig
+  extends Pick<RegionFeeConfig, "baseDeliveryFeeCents" | "perMileFeeCents" | "freeDeliveryMiles"> {
+  /** Added for each stop after the first (regions.stop_fee_cents). */
+  stopFeeCents: Cents;
+}
+
+export interface BundleRoute {
+  /** One-way miles of the whole billing route: farthest kitchen -> closer kitchens -> customer. */
+  routeMiles: number;
+  /** One-way miles straight from the farthest kitchen (stop 1) to the customer. */
+  firstStopDirectMiles: number;
+  /** Kitchens in the bundle (>= 1). */
+  stopCount: number;
+}
+
+export interface BundleFeeBreakdown {
+  baseDeliveryFeeCents: Cents;
+  /** Stop 1's direct miles beyond the free radius. */
+  firstStopBillableMiles: number;
+  /** Miles the other stops add to the route; never free. */
+  extraRouteMiles: number;
+  /** (firstStopBillableMiles + extraRouteMiles) * per-mile, rounded once. */
+  distanceFeeCents: Cents;
+  stopFeesCents: Cents;
+  deliveryFeeCents: Cents;
+}
+
+/**
+ * Bundled delivery fee (HANDOFF.md §40, founder 2026-12-01). The free radius
+ * only applies to the farthest kitchen's direct trip to the customer, so a
+ * bundle never gets free long-distance miles:
+ *
+ *   base
+ *   + max(0, farthest kitchen's direct miles - free radius) * per-mile
+ *   + (route miles - that direct distance) * per-mile
+ *   + stop fee * (stops - 1)
+ *
+ * A one-stop "bundle" (route = direct) costs exactly calculateDeliveryFeeCents.
+ * Mirrored in the checkout edge function (Deno can't import this file, §5).
+ */
+export function calculateBundleDeliveryFee(region: BundleFeeConfig, route: BundleRoute): BundleFeeBreakdown {
+  assertIsCents(region.baseDeliveryFeeCents, "region.baseDeliveryFeeCents");
+  assertIsCents(region.perMileFeeCents, "region.perMileFeeCents");
+  assertIsCents(region.stopFeeCents, "region.stopFeeCents");
+  if (region.freeDeliveryMiles < 0) {
+    throw new Error(`region.freeDeliveryMiles must be >= 0, got ${region.freeDeliveryMiles}`);
+  }
+  if (route.routeMiles < 0 || route.firstStopDirectMiles < 0) {
+    throw new Error(`route miles must be >= 0, got route ${route.routeMiles}, direct ${route.firstStopDirectMiles}`);
+  }
+  if (!Number.isInteger(route.stopCount) || route.stopCount < 1) {
+    throw new Error(`stopCount must be a positive integer, got ${route.stopCount}`);
+  }
+
+  const firstStopBillableMiles = Math.max(0, route.firstStopDirectMiles - region.freeDeliveryMiles);
+  // Driving routes can come back a hair shorter than the direct leg; never negative.
+  const extraRouteMiles = Math.max(0, route.routeMiles - route.firstStopDirectMiles);
+  const distanceFeeCents = Math.round((firstStopBillableMiles + extraRouteMiles) * region.perMileFeeCents);
+  const stopFeesCents = region.stopFeeCents * (route.stopCount - 1);
+
+  return {
+    baseDeliveryFeeCents: region.baseDeliveryFeeCents,
+    firstStopBillableMiles,
+    extraRouteMiles,
+    distanceFeeCents,
+    stopFeesCents,
+    deliveryFeeCents: addCents(region.baseDeliveryFeeCents, distanceFeeCents, stopFeesCents),
+  };
+}
+
 /**
  * Cook platform fee = subtotal * effective platform fee pct (vendor override or region/system default).
  */
