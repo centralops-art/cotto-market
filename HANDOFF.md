@@ -2,11 +2,10 @@
 
 Last updated: 2026-11-30. **Start at §48: current store builds are iOS 13 /
 Android vc 11 (Stripe test mode), gate-tested 2026-11-30, all passed. Stage 2
-column lock (0071) applied the same day. Next: bundled delivery (§40, its
-six questions first), then the region framework.** Then §47
-(open items) and §44-§46 (kitchen privacy).
-**Do not start bundled delivery (§40) until the founder says so; pose its
-questions then.** For the Stripe Direct charges background see §39 and §41.
+column lock (0071) applied the same day. Next: bundled delivery (§40: founder
+answered every question 2026-12-01; next step is the build plan for the
+founder's approval, no code before that), then the region framework.** Then §47
+(open items) and §44-§46 (kitchen privacy). For the Stripe Direct charges background see §39 and §41.
 Before that:
 §33 (iOS launch crash fix, build 8), §34 (keyboard fix), §35 (next build
 plan and the founder's next gate-test list). The summary below is from
@@ -4044,7 +4043,7 @@ advisor signed off). Build is unblocked.
 
 ---
 
-## 40. Planned: bundled delivery (2026-11-22, not started; build after §39)
+## 40. Planned: bundled delivery (2026-11-22; decisions answered 2026-12-01, build plan next, no code yet)
 
 **Founder's idea:** a customer orders from several kitchens and one driver
 picks up from all of them and delivers once. Billing distance comes from a
@@ -4065,32 +4064,65 @@ delivery PI for the whole bundle fee. Checkout, with the card entered once:
    the lower amount (partial capture of an authorization is allowed). If all
    fail, cancel.
 
-### Open decisions (founder, before any code)
-**Founder (2026-11-23): not ready to start this yet. When this phase begins,
-ask these questions first and write no code until they are answered:**
-1. How many kitchens can be in one bundle, and is there a route-mile limit?
-2. Does the 5-mile free radius apply once per bundle?
-3. How much is the per-stop fee, is it charged for each stop after the
-   first, and does it go through the 80/20 split?
-4. Can drivers claim a bundle only when every kitchen is ready, or as soon
-   as the first is?
-5. If one kitchen cancels after payment, do we re-price and refund the
-   difference?
-6. If no driver claims it, does the customer choose pickup or refund for
-   the whole bundle, or per kitchen?
+### Founder's decisions (2026-12-01; all questions answered, build plan next)
+**Write no code until the founder approves the build plan.**
 
-Background and suggestions for those questions:
-- Stop cap (suggest 3) and/or max route miles.
-- Is the 5-mile free radius applied once per bundle?
-- Per-stop fee: charged for each stop after the first? Does it go through
-  the 80/20 split too (assumed yes)?
-- When a bundle becomes claimable: only when every kitchen is `ready`
-  (safer for food), or as soon as the first is?
-- Refund rule if one kitchen in a bundle is cancelled/refunded after
-  payment: re-price without that stop and refund the difference; adjust
-  the driver payout if not yet paid.
-- No-driver fallback (§19 T2 offer): one pickup-or-refund choice for the
-  whole bundle, or per kitchen?
+Cart and checkout:
+- **Opt-in.** Each delivery order in the cart has a bundle toggle. An order
+  not toggled in is a separate delivery at the standard fee. The cart can
+  mix bundled delivery, single delivery and pickup, and the customer checks
+  out selectively.
+- **Scheduled only.** Bundled orders need a chosen time at least 30 min in
+  the future, and every stop in one bundle must have the same ready-time
+  window. ASAP delivery orders cannot be bundled.
+- **Cart layout:** bundled orders move together in the cart so the grouping
+  is visible. An order toggled out stays where it is, visibly outside the
+  bundle.
+- **One address.** The bundle's delivery address is entered once (the
+  address field collapses to one for the bundle) and applies to every stop.
+  Toggling an order out brings back its own address field.
+- **No stop cap; max route distance instead.** A bundle's total route
+  (farthest kitchen → closer kitchens → customer) may be at most 10 miles.
+  New region setting, editable in admin. Orders that would push a bundle
+  past the limit start a new bundle automatically (founder's rule: extras
+  start a new bundle; customer can opt any order in or out). A "bundle" of
+  one order is just a single delivery.
+- **Show both prices:** the cart shows the bundled price next to what
+  separate deliveries would cost.
+
+Pricing (anti-abuse: bundling must not give free long-distance delivery):
+- Base fee once per bundle.
+- First stop = the kitchen farthest from the customer. Its direct one-way
+  distance to the customer is priced like a normal delivery: free radius,
+  then per-mile.
+- Every extra route mile the other stops add (total route miles minus that
+  direct distance) is charged at the per-mile rate, no free miles.
+- Stop fee for each stop after the first. New region setting in admin,
+  starting at **$2.50** for North Shore.
+- Worked example (confirmed): A 4 mi from customer, B 3 mi the opposite
+  way, route 10 mi → $4.99 base + 0 (A inside 5 mi) + 6 extra mi × $1.50
+  ($9.00) + $2.50 stop = $16.49, vs $9.98 for two separate deliveries.
+  Hence the side-by-side prices.
+
+Driver:
+- **Claimable as soon as the first kitchen is `ready`.** The pool card and
+  detail must make it obvious it is a bundle, with total stops and total
+  route miles.
+- **One payout for the whole bundle** (base + miles + stop fees); the
+  region's split applies to the full amount, locked at claim as today.
+
+Changes after payment:
+- **One kitchen cancels:** re-price the route without that stop, refund the
+  customer the difference (partial refund of the platform delivery PI),
+  and adjust the driver's payout. (The driver Transfer is only sent at
+  "delivered" in `update-delivery-status`, so a kitchen cancelling before
+  delivery always lowers an unpaid payout. An admin refund after delivery
+  leaves the driver's pay alone, as today.)
+- **No driver claims it (§19 T2 offer):** the customer chooses pickup or
+  refund **per kitchen**.
+
+Superseded suggestions: the 3-stop cap (replaced by the 10-mile route
+limit).
 
 ### Technical challenges
 - **New `delivery_bundles` table** above suborders (customer, address,
@@ -4114,6 +4146,160 @@ Background and suggestions for those questions:
 - **Mobile:** multi-stop driver screen (per-stop "picked up"), one
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
+
+### Build plan (approved 2026-12-01; step 1 applied, next: step 2)
+
+**Progress:**
+- **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
+  `feat/bundled-delivery-db`. **Applied to hosted 2026-12-01** (founder's
+  OK). `database.ts` regenerated in the same PR; the generator now emits
+  `ComputedFields: never` and `NonNullable<Json>` (format change only), and
+  all packages typecheck. Signed out over REST: North Shore shows
+  `stop_fee_cents` 250 and `max_bundle_route_miles` 10; `delivery_bundles`
+  and `delivery_bundle_claims` return 401; `pool_delivery_bundles`,
+  `claim_delivery_bundle` and `release_delivery_bundle_claim` are
+  permission denied; vendors still load.
+  - Region settings `stop_fee_cents` (250) and `max_bundle_route_miles` (10).
+  - `delivery_bundles` (address, window, route + price snapshot, delivery
+    PI, `delivery_cycle`, `pool_clock_started_at`). Status
+    `pending_payment` → `active` → `delivered` / `cancelled`, set by the
+    server only.
+  - `vendor_suborders.delivery_window_at` (null = ASAP; required for a
+    bundled stop), `delivery_bundle_id`, `bundle_stop_index` (1 = farthest).
+    Server-only (added to 0063's guard). A trigger refuses a stop from
+    another customer or region, or with a different time. **A bundled
+    stop's own `delivery_fee_cents` is 0; the fee is on the bundle.**
+  - Claims: `delivery_bundle_claims` holds the driver, the one payout and
+    the transfer id (one active per bundle). Each stop also gets an
+    ordinary `delivery_claims` row (payout 0, `delivery_bundle_claim_id`),
+    so everything keyed per suborder (driver RLS, pickup address,
+    messaging, driver name) works unchanged.
+  - RPCs: `claim_delivery_bundle` (from first ready, all stops at once;
+    hard_block ignores the driver's own stops in the bundle; cancels open
+    T2 offers per stop), `release_delivery_bundle_claim` (driver or
+    watchdog, only before any pickup; bumps every stop's and the bundle's
+    `delivery_cycle`), `set_delivery_bundle_driver`, and
+    `pool_delivery_bundles()` (stop count, ready count, route miles,
+    payout estimate, rounded coordinates, no address). Pool drivers can't
+    read the bundle row itself.
+  - Trigger `sync_bundle_stop_status`: a stop turning ready while its
+    bundle is claimed goes straight to `claimed`; the first ready stop
+    starts the pool clock (later of window and now); a cancelled/refunded
+    stop's claim row is released (re-pricing is step 5).
+  - `claim_delivery`, `release_delivery_claim` and `set_delivery_driver`
+    refuse bundled stops (old builds list ready bundled stops in their
+    pool). Otherwise unchanged.
+  - Inert until step 4: no bundle rows exist, so current builds are
+    unaffected.
+  - Tested in PGlite on top of 0001-0071 (Supabase auth/storage/cron
+    stubs): 52 checks, 0 failures (integrity, RLS, pool, claim, late-ready
+    stop, release, pickup blocks release, cancel a stop, hard_block,
+    pending offer, single-delivery regression).
+
+**Facts found while planning (they shape the plan):**
+- **Delivery has no scheduled time today.** Only pickup has 15-minute
+  slots (`cart.tsx`, `checkout-create-payment-intent`); delivery is ASAP.
+  Bundles need a new delivery-window picker, a stored window on each
+  suborder, and cooks shown "ready by" for it.
+- **Checkout is one kitchen at a time** (§39). A bundle checkout is the
+  one exception: one delivery PI for the bundle and one food charge per
+  kitchen, all from a single PaymentSheet (§40 steps 1-4).
+- **The driver pool reads `vendor_suborders` directly.** Old builds would
+  list bundled stops as separate jobs, so `claim_delivery` must refuse a
+  bundled suborder, and bundle checkout is only offered by the new build
+  (`checkoutVersion: 3`).
+- **The fallback cron and the stuck watchdog count from each suborder's
+  `ready_at`.** Bundles need bundle-level timing.
+
+**Defaults chosen for the founder to confirm (marked ✱ below):**
+1. ✱ The chosen window is when the **kitchens have food ready** and the
+   driver picks up. The customer sees "ready by 6:00, delivered after".
+2. ✱ Windows are 15 minutes, the earliest is 30+ min out, and only windows
+   inside **every** bundled kitchen's hours are offered.
+3. **Changed by founder (2026-12-01):** separate (unbundled) deliveries
+   default to ASAP, but the customer may instead pick a time, at least
+   30 min out and while that kitchen is open (same window picker). Only
+   bundling *requires* a time.
+4. ✱ No driver: the delivery never happens, so the **whole bundle delivery
+   fee is refunded**. Each kitchen's food is then pickup or refund, per the
+   customer's per-kitchen choice.
+5. ✱ A bundle shrinking to one kitchen is priced as a normal single
+   delivery. Re-pricing never charges more than was paid.
+6. ✱ Overflow grouping: orders go into bundle 1 in cart order until the
+   next one would push the route past the region's limit, then bundle 2
+   starts. A "bundle" left with one order becomes a normal single
+   delivery at the standard fee, keeping its chosen time. The customer can
+   toggle any order in or out.
+7. ✱ Stuck watchdog: a bundle claim is released if nothing is picked up
+   within 20 min after the bundle's window (not after the claim). Once any
+   stop is picked up, it is never auto-released (dispatch email only, as
+   today).
+8. ✱ Unclaimed fallback (T1/T2/T3) for a bundle starts at the **later** of
+   its window and the first kitchen's `ready_at`. Same rule for a
+   scheduled single delivery (later of its window and `ready_at`).
+
+**Plan approved by founder 2026-12-01** with default 3 changed as above;
+the other defaults stand.
+
+**Steps** (founder's rule: database work in its own PR; one PR per step):
+
+1. **Migration (own PR).** `regions.stop_fee_cents` (default 250) and
+   `regions.max_bundle_route_miles` (default 10), with checks.
+   `delivery_bundles` (customer, address, region, window, ordered stops,
+   route miles, direct miles of first stop, fee breakdown snapshot,
+   delivery PI id, status, delivery_cycle). `vendor_suborders.delivery_bundle_id`
+   and `vendor_suborders.delivery_window_at`. `delivery_claims.delivery_bundle_id`,
+   one active claim per bundle. RPCs: `claim_delivery_bundle` (all
+   suborders or none, from first `ready`), `release_delivery_bundle_claim`;
+   `claim_delivery` refuses bundled suborders. RLS: customers read their
+   own bundles; on-duty drivers read claimable bundles (no address before
+   claim, same as the pool today). Payment columns service-role only
+   (§39 guard pattern). Tested in a throwaway Postgres first.
+2. **Pricing + grouping (shared, tested).** `calculateBundleDeliveryFeeCents`
+   in `packages/shared/src/fees.ts` (mirrored in the edge functions):
+   base + max(0, direct miles of farthest − free) × per-mile + (route −
+   direct) × per-mile + stop fee × (stops − 1). Unit tests include the
+   $16.49 worked example. A grouping helper (window, route limit, cart
+   order) and the delivery-window generator.
+3. **Admin.** Region form: stop fee and max bundle route miles. Order
+   detail shows the bundle (stops, miles, breakdown). Refund of one stop
+   in a bundle goes through the same re-price path as step 5.
+4. **Bundle checkout (server).** New `checkout-quote-bundle` (no rows;
+   one Mapbox call with all waypoints + direct legs; returns bundled and
+   separate prices and whether the limit is exceeded) for the cart's
+   side-by-side display. Bundle mode in `checkout-create-payment-intent`:
+   validate same customer, address, region and window, every kitchen open
+   and Stripe-tax-ready; re-quote server-side; create the bundle, orders,
+   suborders and one manual-capture delivery PI. `checkout-complete`
+   charges each kitchen's food; any failure drops that stop, re-prices,
+   and captures the lower amount (all fail → cancel). The 30-minute
+   abandoned-authorization cron covers bundles. Single delivery checkout
+   accepts an optional `deliveryWindowAt` (30+ min out, kitchen open, on a
+   15-minute step); none means ASAP, as today.
+5. **Fulfilment (server).** Cook order screens get the "ready by" time.
+   `update-delivery-status`: per-stop "picked up", one "delivered" for the
+   bundle, one driver Transfer with `source_transaction` on the bundle's
+   delivery charge. Kitchen cancel or admin refund of one stop before
+   delivery: re-price, partial refund on the delivery PI, lower the
+   claim's payout (same split %). `cron-unclaimed-delivery-check` and
+   `resolve-delivery-offer`: bundle-level timers, per-kitchen choices
+   (default 4). `cron-stuck-delivery-watchdog`: default 7.
+6. **Mobile.** Cart: every delivery order gets "ASAP" (default) or a
+   picked time; bundle toggle per delivery order (needs a picked time),
+   window picker, bundled orders grouped together with one address field,
+   toggled-out orders get theirs back, overflow into bundle 2, bundled vs
+   separate prices side by side, one checkout for the bundle. Order
+   tracking: one view for the bundle. Driver: pool card marked as a
+   bundle with stop count and total route miles; multi-stop detail
+   screen (each kitchen, "picked up" each, then deliver). Cook: "ready by"
+   on delivery orders. Check every new row at 320pt (§48 A).
+7. **EAS build + gate test** (both phones, Stripe test mode): two- and
+   three-kitchen bundles; route-limit overflow into bundle 2; toggle out;
+   price comparison matches the formula; a food charge failing at
+   checkout; claim on first ready; per-stop pickup; payout = split of the
+   full bundle fee; one kitchen cancels (customer refund + lower payout);
+   no-driver flow with mixed pickup/refund choices; old-build driver
+   cannot claim a bundled stop; admin region fields save.
 
 ---
 

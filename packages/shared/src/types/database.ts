@@ -45,17 +45,18 @@ export type Database = {
           actor_profile_id: string | null
           created_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           reason: string | null
           target_id: string | null
           target_table: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_profile_id?: string | null
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           reason?: string | null
           target_id?: string | null
           target_table?: string | null
@@ -65,7 +66,7 @@ export type Database = {
           actor_profile_id?: string | null
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           reason?: string | null
           target_id?: string | null
           target_table?: string | null
@@ -84,7 +85,7 @@ export type Database = {
         Row: {
           cart_id: string
           created_at: string
-          customization: Json
+          customization: NonNullable<Json>
           id: string
           menu_item_id: string
           quantity: number
@@ -92,10 +93,11 @@ export type Database = {
           updated_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           cart_id: string
           created_at?: string
-          customization?: Json
+          customization?: NonNullable<Json>
           id?: string
           menu_item_id: string
           quantity: number
@@ -106,7 +108,7 @@ export type Database = {
         Update: {
           cart_id?: string
           created_at?: string
-          customization?: Json
+          customization?: NonNullable<Json>
           id?: string
           menu_item_id?: string
           quantity?: number
@@ -146,6 +148,7 @@ export type Database = {
           status: Database["public"]["Enums"]["cart_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -170,6 +173,195 @@ export type Database = {
           },
         ]
       }
+      delivery_bundle_claims: {
+        Row: {
+          claimed_at: string
+          cotto_delivery_fee_cents: number
+          created_at: string
+          delivered_at: string | null
+          delivery_bundle_id: string
+          delivery_payout_split_pct: number
+          driver_display_name: string | null
+          driver_payout_cents: number
+          driver_team_member_id: string | null
+          driver_vendor_id: string
+          id: string
+          release_reason: string | null
+          released_at: string | null
+          stripe_transfer_id: string | null
+          stuck_notified_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          cotto_delivery_fee_cents: number
+          created_at?: string
+          delivered_at?: string | null
+          delivery_bundle_id: string
+          delivery_payout_split_pct: number
+          driver_display_name?: string | null
+          driver_payout_cents: number
+          driver_team_member_id?: string | null
+          driver_vendor_id: string
+          id?: string
+          release_reason?: string | null
+          released_at?: string | null
+          stripe_transfer_id?: string | null
+          stuck_notified_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          claimed_at?: string
+          cotto_delivery_fee_cents?: number
+          created_at?: string
+          delivered_at?: string | null
+          delivery_bundle_id?: string
+          delivery_payout_split_pct?: number
+          driver_display_name?: string | null
+          driver_payout_cents?: number
+          driver_team_member_id?: string | null
+          driver_vendor_id?: string
+          id?: string
+          release_reason?: string | null
+          released_at?: string | null
+          stripe_transfer_id?: string | null
+          stuck_notified_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_bundle_claims_delivery_bundle_id_fkey"
+            columns: ["delivery_bundle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_bundles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_bundle_claims_driver_team_member_id_fkey"
+            columns: ["driver_team_member_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_bundle_claims_driver_vendor_id_fkey"
+            columns: ["driver_vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      delivery_bundles: {
+        Row: {
+          base_delivery_fee_cents: number
+          cancelled_at: string | null
+          charged_delivery_fee_cents: number | null
+          created_at: string
+          customer_profile_id: string
+          delivered_at: string | null
+          delivery_address: NonNullable<Json>
+          delivery_cycle: number
+          delivery_fee_cents: number
+          delivery_instructions: string | null
+          delivery_lat: number
+          delivery_lng: number
+          delivery_payment_intent_id: string | null
+          delivery_window_at: string
+          distance_fee_cents: number
+          first_stop_direct_miles: number
+          free_delivery_miles: number
+          id: string
+          max_bundle_route_miles: number
+          per_mile_fee_cents: number
+          pool_clock_started_at: string | null
+          refunded_delivery_fee_cents: number
+          region_id: string
+          route_miles: number
+          status: Database["public"]["Enums"]["delivery_bundle_status"]
+          stop_fee_cents: number
+          stop_fees_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_delivery_fee_cents: number
+          cancelled_at?: string | null
+          charged_delivery_fee_cents?: number | null
+          created_at?: string
+          customer_profile_id: string
+          delivered_at?: string | null
+          delivery_address: NonNullable<Json>
+          delivery_cycle?: number
+          delivery_fee_cents: number
+          delivery_instructions?: string | null
+          delivery_lat: number
+          delivery_lng: number
+          delivery_payment_intent_id?: string | null
+          delivery_window_at: string
+          distance_fee_cents: number
+          first_stop_direct_miles: number
+          free_delivery_miles: number
+          id?: string
+          max_bundle_route_miles: number
+          per_mile_fee_cents: number
+          pool_clock_started_at?: string | null
+          refunded_delivery_fee_cents?: number
+          region_id: string
+          route_miles: number
+          status?: Database["public"]["Enums"]["delivery_bundle_status"]
+          stop_fee_cents: number
+          stop_fees_cents: number
+          updated_at?: string
+        }
+        Update: {
+          base_delivery_fee_cents?: number
+          cancelled_at?: string | null
+          charged_delivery_fee_cents?: number | null
+          created_at?: string
+          customer_profile_id?: string
+          delivered_at?: string | null
+          delivery_address?: NonNullable<Json>
+          delivery_cycle?: number
+          delivery_fee_cents?: number
+          delivery_instructions?: string | null
+          delivery_lat?: number
+          delivery_lng?: number
+          delivery_payment_intent_id?: string | null
+          delivery_window_at?: string
+          distance_fee_cents?: number
+          first_stop_direct_miles?: number
+          free_delivery_miles?: number
+          id?: string
+          max_bundle_route_miles?: number
+          per_mile_fee_cents?: number
+          pool_clock_started_at?: string | null
+          refunded_delivery_fee_cents?: number
+          region_id?: string
+          route_miles?: number
+          status?: Database["public"]["Enums"]["delivery_bundle_status"]
+          stop_fee_cents?: number
+          stop_fees_cents?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_bundles_customer_profile_id_fkey"
+            columns: ["customer_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_bundles_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "regions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       delivery_claims: {
         Row: {
           claimed_at: string
@@ -178,6 +370,7 @@ export type Database = {
           customer_rating: number | null
           customer_rating_comment: string | null
           delivered_at: string | null
+          delivery_bundle_claim_id: string | null
           driver_display_name: string | null
           driver_payout_cents: number
           driver_team_member_id: string | null
@@ -193,6 +386,7 @@ export type Database = {
           updated_at: string
           vendor_suborder_id: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string
           cotto_delivery_fee_cents: number
@@ -200,6 +394,7 @@ export type Database = {
           customer_rating?: number | null
           customer_rating_comment?: string | null
           delivered_at?: string | null
+          delivery_bundle_claim_id?: string | null
           driver_display_name?: string | null
           driver_payout_cents: number
           driver_team_member_id?: string | null
@@ -222,6 +417,7 @@ export type Database = {
           customer_rating?: number | null
           customer_rating_comment?: string | null
           delivered_at?: string | null
+          delivery_bundle_claim_id?: string | null
           driver_display_name?: string | null
           driver_payout_cents?: number
           driver_team_member_id?: string | null
@@ -238,6 +434,13 @@ export type Database = {
           vendor_suborder_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "delivery_claims_delivery_bundle_claim_id_fkey"
+            columns: ["delivery_bundle_claim_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_bundle_claims"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "delivery_claims_driver_team_member_id_fkey"
             columns: ["driver_team_member_id"]
@@ -266,21 +469,22 @@ export type Database = {
           event_type: Database["public"]["Enums"]["delivery_dispatch_event_type"]
           id: string
           occurred_at: string
-          payload: Json
+          payload: NonNullable<Json>
           vendor_suborder_id: string
         }
+        ComputedFields: never
         Insert: {
           event_type: Database["public"]["Enums"]["delivery_dispatch_event_type"]
           id?: string
           occurred_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           vendor_suborder_id: string
         }
         Update: {
           event_type?: Database["public"]["Enums"]["delivery_dispatch_event_type"]
           id?: string
           occurred_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           vendor_suborder_id?: string
         }
         Relationships: [
@@ -301,6 +505,7 @@ export type Database = {
           profile_id: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -348,6 +553,7 @@ export type Database = {
           updated_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -393,6 +599,7 @@ export type Database = {
           updated_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           allergens?: string[]
           created_at?: string
@@ -406,7 +613,7 @@ export type Database = {
           menu_category_id?: string | null
           name: string
           price_cents: number
-          search_tsv?: unknown
+          search_tsv?: never
           sort_order?: number
           updated_at?: string
           vendor_id: string
@@ -424,7 +631,7 @@ export type Database = {
           menu_category_id?: string | null
           name?: string
           price_cents?: number
-          search_tsv?: unknown
+          search_tsv?: never
           sort_order?: number
           updated_at?: string
           vendor_id?: string
@@ -456,6 +663,7 @@ export type Database = {
           to_profile_id: string
           vendor_suborder_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -501,7 +709,7 @@ export type Database = {
       order_items: {
         Row: {
           created_at: string
-          customization: Json
+          customization: NonNullable<Json>
           id: string
           menu_item_id: string | null
           name_snapshot: string
@@ -509,9 +717,10 @@ export type Database = {
           unit_price_cents: number
           vendor_suborder_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          customization?: Json
+          customization?: NonNullable<Json>
           id?: string
           menu_item_id?: string | null
           name_snapshot: string
@@ -521,7 +730,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          customization?: Json
+          customization?: NonNullable<Json>
           id?: string
           menu_item_id?: string | null
           name_snapshot?: string
@@ -563,6 +772,7 @@ export type Database = {
           total_cents: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cart_id?: string | null
           created_at?: string
@@ -625,6 +835,7 @@ export type Database = {
           event_type: string
           processed_at: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           event_type: string
@@ -653,6 +864,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           allergen_preferences?: string[]
           avatar_url?: string | null
@@ -701,12 +913,15 @@ export type Database = {
           health_regs_url: string | null
           id: string
           is_active: boolean
+          max_bundle_route_miles: number
           name: string
           per_mile_fee_cents: number
           slug: string
+          stop_fee_cents: number
           updated_at: string
           zip_codes: string[]
         }
+        ComputedFields: never
         Insert: {
           base_delivery_fee_cents?: number
           claim_window_t1_minutes?: number
@@ -722,9 +937,11 @@ export type Database = {
           health_regs_url?: string | null
           id?: string
           is_active?: boolean
+          max_bundle_route_miles?: number
           name: string
           per_mile_fee_cents?: number
           slug: string
+          stop_fee_cents?: number
           updated_at?: string
           zip_codes?: string[]
         }
@@ -743,9 +960,11 @@ export type Database = {
           health_regs_url?: string | null
           id?: string
           is_active?: boolean
+          max_bundle_route_miles?: number
           name?: string
           per_mile_fee_cents?: number
           slug?: string
+          stop_fee_cents?: number
           updated_at?: string
           zip_codes?: string[]
         }
@@ -760,6 +979,7 @@ export type Database = {
           rating: number
           review_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -807,6 +1027,7 @@ export type Database = {
           vendor_id: string
           vendor_suborder_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -869,6 +1090,7 @@ export type Database = {
           support_email: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_allow_list?: string[]
           cottage_food_disclaimer_md?: string
@@ -895,7 +1117,7 @@ export type Database = {
       }
       vendor_delivery_profiles: {
         Row: {
-          availability: Json
+          availability: NonNullable<Json>
           created_at: string
           default_radius_miles: number | null
           delivery_agreement_accepted_at: string | null
@@ -912,8 +1134,9 @@ export type Database = {
           vehicle_type: Database["public"]["Enums"]["vehicle_type"] | null
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
-          availability?: Json
+          availability?: NonNullable<Json>
           created_at?: string
           default_radius_miles?: number | null
           delivery_agreement_accepted_at?: string | null
@@ -931,7 +1154,7 @@ export type Database = {
           vendor_id: string
         }
         Update: {
-          availability?: Json
+          availability?: NonNullable<Json>
           created_at?: string
           default_radius_miles?: number | null
           delivery_agreement_accepted_at?: string | null
@@ -960,15 +1183,18 @@ export type Database = {
       }
       vendor_suborders: {
         Row: {
+          bundle_stop_index: number | null
           charge_model: string
           created_at: string
           delivery_address: Json | null
+          delivery_bundle_id: string | null
           delivery_cycle: number
           delivery_fee_cents: number
           delivery_instructions: string | null
           delivery_lat: number | null
           delivery_lng: number | null
           delivery_payment_intent_id: string | null
+          delivery_window_at: string | null
           fulfillment: Database["public"]["Enums"]["fulfillment_type"]
           id: string
           mapbox_eta_minutes: number | null
@@ -991,16 +1217,20 @@ export type Database = {
           vendor_id: string
           vendor_payout_cents: number
         }
+        ComputedFields: never
         Insert: {
+          bundle_stop_index?: number | null
           charge_model?: string
           created_at?: string
           delivery_address?: Json | null
+          delivery_bundle_id?: string | null
           delivery_cycle?: number
           delivery_fee_cents?: number
           delivery_instructions?: string | null
           delivery_lat?: number | null
           delivery_lng?: number | null
           delivery_payment_intent_id?: string | null
+          delivery_window_at?: string | null
           fulfillment: Database["public"]["Enums"]["fulfillment_type"]
           id?: string
           mapbox_eta_minutes?: number | null
@@ -1024,15 +1254,18 @@ export type Database = {
           vendor_payout_cents?: number
         }
         Update: {
+          bundle_stop_index?: number | null
           charge_model?: string
           created_at?: string
           delivery_address?: Json | null
+          delivery_bundle_id?: string | null
           delivery_cycle?: number
           delivery_fee_cents?: number
           delivery_instructions?: string | null
           delivery_lat?: number | null
           delivery_lng?: number | null
           delivery_payment_intent_id?: string | null
+          delivery_window_at?: string | null
           fulfillment?: Database["public"]["Enums"]["fulfillment_type"]
           id?: string
           mapbox_eta_minutes?: number | null
@@ -1056,6 +1289,13 @@ export type Database = {
           vendor_payout_cents?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "vendor_suborders_delivery_bundle_id_fkey"
+            columns: ["delivery_bundle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_bundles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vendor_suborders_order_id_fkey"
             columns: ["order_id"]
@@ -1090,6 +1330,7 @@ export type Database = {
           vehicle_type: Database["public"]["Enums"]["vehicle_type"]
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           delivery_agreement_accepted_at: string
@@ -1154,6 +1395,7 @@ export type Database = {
           updated_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           created_at?: string
@@ -1209,7 +1451,7 @@ export type Database = {
           email: string | null
           free_trial_ends_at: string | null
           header_image_url: string | null
-          hours: Json
+          hours: NonNullable<Json>
           id: string
           il_tax_account_id: string | null
           lat: number | null
@@ -1218,14 +1460,14 @@ export type Database = {
           owner_profile_id: string
           phone: string | null
           platform_fee_pct: number | null
-          preorder_hours: Json
+          preorder_hours: NonNullable<Json>
           published_at: string | null
           region_id: string
           rejected_reason: string | null
           search_tsv: unknown
           slug: string
           sms_opt_in: boolean
-          social_links: Json
+          social_links: NonNullable<Json>
           state: string | null
           status: Database["public"]["Enums"]["vendor_status"]
           storefront_name: string
@@ -1236,12 +1478,13 @@ export type Database = {
           stripe_tax_registration_id: string | null
           suspended_reason: string | null
           tagline: string | null
-          theme_palette: Json
+          theme_palette: NonNullable<Json>
           updated_at: string
           vendor_types: string[]
           website: string | null
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
           address_line1?: string | null
           cfpm_cert_expires_on?: string | null
@@ -1255,7 +1498,7 @@ export type Database = {
           email?: string | null
           free_trial_ends_at?: string | null
           header_image_url?: string | null
-          hours?: Json
+          hours?: NonNullable<Json>
           id?: string
           il_tax_account_id?: string | null
           lat?: number | null
@@ -1264,14 +1507,14 @@ export type Database = {
           owner_profile_id: string
           phone?: string | null
           platform_fee_pct?: number | null
-          preorder_hours?: Json
+          preorder_hours?: NonNullable<Json>
           published_at?: string | null
           region_id: string
           rejected_reason?: string | null
-          search_tsv?: unknown
+          search_tsv?: never
           slug: string
           sms_opt_in?: boolean
-          social_links?: Json
+          social_links?: NonNullable<Json>
           state?: string | null
           status?: Database["public"]["Enums"]["vendor_status"]
           storefront_name: string
@@ -1282,7 +1525,7 @@ export type Database = {
           stripe_tax_registration_id?: string | null
           suspended_reason?: string | null
           tagline?: string | null
-          theme_palette?: Json
+          theme_palette?: NonNullable<Json>
           updated_at?: string
           vendor_types?: string[]
           website?: string | null
@@ -1301,7 +1544,7 @@ export type Database = {
           email?: string | null
           free_trial_ends_at?: string | null
           header_image_url?: string | null
-          hours?: Json
+          hours?: NonNullable<Json>
           id?: string
           il_tax_account_id?: string | null
           lat?: number | null
@@ -1310,14 +1553,14 @@ export type Database = {
           owner_profile_id?: string
           phone?: string | null
           platform_fee_pct?: number | null
-          preorder_hours?: Json
+          preorder_hours?: NonNullable<Json>
           published_at?: string | null
           region_id?: string
           rejected_reason?: string | null
-          search_tsv?: unknown
+          search_tsv?: never
           slug?: string
           sms_opt_in?: boolean
-          social_links?: Json
+          social_links?: NonNullable<Json>
           state?: string | null
           status?: Database["public"]["Enums"]["vendor_status"]
           storefront_name?: string
@@ -1328,7 +1571,7 @@ export type Database = {
           stripe_tax_registration_id?: string | null
           suspended_reason?: string | null
           tagline?: string | null
-          theme_palette?: Json
+          theme_palette?: NonNullable<Json>
           updated_at?: string
           vendor_types?: string[]
           website?: string | null
@@ -1359,6 +1602,7 @@ export type Database = {
           notified_at: string | null
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1399,6 +1643,7 @@ export type Database = {
         Args: { p_team_member_id: string; p_vendor_id: string }
         Returns: string
       }
+      can_view_pool_bundle: { Args: { b_id: string }; Returns: boolean }
       can_view_pool_suborder: { Args: { so_id: string }; Returns: boolean }
       claim_delivery: {
         Args: { delivering_member_id?: string; so_id: string }
@@ -1409,6 +1654,7 @@ export type Database = {
           customer_rating: number | null
           customer_rating_comment: string | null
           delivered_at: string | null
+          delivery_bundle_claim_id: string | null
           driver_display_name: string | null
           driver_payout_cents: number
           driver_team_member_id: string | null
@@ -1431,15 +1677,44 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_delivery_bundle: {
+        Args: { delivering_member_id?: string; p_bundle_id: string }
+        Returns: {
+          claimed_at: string
+          cotto_delivery_fee_cents: number
+          created_at: string
+          delivered_at: string | null
+          delivery_bundle_id: string
+          delivery_payout_split_pct: number
+          driver_display_name: string | null
+          driver_payout_cents: number
+          driver_team_member_id: string | null
+          driver_vendor_id: string
+          id: string
+          release_reason: string | null
+          released_at: string | null
+          stripe_transfer_id: string | null
+          stuck_notified_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "delivery_bundle_claims"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       is_active_driver_for_suborder: {
         Args: { so_id: string }
         Returns: boolean
       }
+      is_customer_of_bundle: { Args: { b_id: string }; Returns: boolean }
       is_customer_of_order: {
         Args: { target_order_id: string }
         Returns: boolean
       }
-      is_ops_admin: { Args: never; Returns: boolean }
+      is_driver_of_bundle: { Args: { b_id: string }; Returns: boolean }
+      is_ops_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_order_paid: { Args: { target_order_id: string }; Returns: boolean }
       is_valid_message_recipient: {
         Args: {
@@ -1450,7 +1725,7 @@ export type Database = {
         Returns: boolean
       }
       my_vendor: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           address_line1: string | null
           cfpm_cert_expires_on: string | null
@@ -1464,7 +1739,7 @@ export type Database = {
           email: string | null
           free_trial_ends_at: string | null
           header_image_url: string | null
-          hours: Json
+          hours: NonNullable<Json>
           id: string
           il_tax_account_id: string | null
           lat: number | null
@@ -1473,14 +1748,14 @@ export type Database = {
           owner_profile_id: string
           phone: string | null
           platform_fee_pct: number | null
-          preorder_hours: Json
+          preorder_hours: NonNullable<Json>
           published_at: string | null
           region_id: string
           rejected_reason: string | null
           search_tsv: unknown
           slug: string
           sms_opt_in: boolean
-          social_links: Json
+          social_links: NonNullable<Json>
           state: string | null
           status: Database["public"]["Enums"]["vendor_status"]
           storefront_name: string
@@ -1491,7 +1766,7 @@ export type Database = {
           stripe_tax_registration_id: string | null
           suspended_reason: string | null
           tagline: string | null
-          theme_palette: Json
+          theme_palette: NonNullable<Json>
           updated_at: string
           vendor_types: string[]
           website: string | null
@@ -1505,6 +1780,23 @@ export type Database = {
         }
       }
       owns_vendor: { Args: { target_vendor_id: string }; Returns: boolean }
+      pool_delivery_bundles: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          delivery_bundle_id: string
+          delivery_cycle: number
+          delivery_fee_cents: number
+          delivery_window_at: string
+          driver_payout_estimate_cents: number
+          dropoff_lat: number
+          dropoff_lng: number
+          pool_clock_started_at: string
+          ready_stop_count: number
+          route_miles: number
+          stop_count: number
+          stops: Json
+        }[]
+      }
       pool_pickup_coords: {
         Args: { so_ids: string[] }
         Returns: {
@@ -1526,6 +1818,7 @@ export type Database = {
           customer_rating: number | null
           customer_rating_comment: string | null
           delivered_at: string | null
+          delivery_bundle_claim_id: string | null
           driver_display_name: string | null
           driver_payout_cents: number
           driver_team_member_id: string | null
@@ -1548,6 +1841,33 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      release_delivery_bundle_claim: {
+        Args: { p_bundle_id: string; reason: string }
+        Returns: {
+          claimed_at: string
+          cotto_delivery_fee_cents: number
+          created_at: string
+          delivered_at: string | null
+          delivery_bundle_id: string
+          delivery_payout_split_pct: number
+          driver_display_name: string | null
+          driver_payout_cents: number
+          driver_team_member_id: string | null
+          driver_vendor_id: string
+          id: string
+          release_reason: string | null
+          released_at: string | null
+          stripe_transfer_id: string | null
+          stuck_notified_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "delivery_bundle_claims"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       release_delivery_claim: {
         Args: { reason: string; so_id: string }
         Returns: {
@@ -1557,6 +1877,7 @@ export type Database = {
           customer_rating: number | null
           customer_rating_comment: string | null
           delivered_at: string | null
+          delivery_bundle_claim_id: string | null
           driver_display_name: string | null
           driver_payout_cents: number
           driver_team_member_id: string | null
@@ -1587,6 +1908,33 @@ export type Database = {
         Args: { review_id: string }
         Returns: string
       }
+      set_delivery_bundle_driver: {
+        Args: { delivering_member_id?: string; p_bundle_id: string }
+        Returns: {
+          claimed_at: string
+          cotto_delivery_fee_cents: number
+          created_at: string
+          delivered_at: string | null
+          delivery_bundle_id: string
+          delivery_payout_split_pct: number
+          driver_display_name: string | null
+          driver_payout_cents: number
+          driver_team_member_id: string | null
+          driver_vendor_id: string
+          id: string
+          release_reason: string | null
+          released_at: string | null
+          stripe_transfer_id: string | null
+          stuck_notified_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "delivery_bundle_claims"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_delivery_driver: {
         Args: { delivering_member_id?: string; so_id: string }
         Returns: {
@@ -1596,6 +1944,7 @@ export type Database = {
           customer_rating: number | null
           customer_rating_comment: string | null
           delivered_at: string | null
+          delivery_bundle_claim_id: string | null
           driver_display_name: string | null
           driver_payout_cents: number
           driver_team_member_id: string | null
@@ -1642,6 +1991,11 @@ export type Database = {
     }
     Enums: {
       cart_status: "open" | "abandoned" | "checked_out"
+      delivery_bundle_status:
+        | "pending_payment"
+        | "active"
+        | "delivered"
+        | "cancelled"
       delivery_conflict_rule: "soft_warning" | "hard_block"
       delivery_dispatch_event_type:
         | "t1_sms_sent"
@@ -1833,6 +2187,12 @@ export const Constants = {
   public: {
     Enums: {
       cart_status: ["open", "abandoned", "checked_out"],
+      delivery_bundle_status: [
+        "pending_payment",
+        "active",
+        "delivered",
+        "cancelled",
+      ],
       delivery_conflict_rule: ["soft_warning", "hard_block"],
       delivery_dispatch_event_type: [
         "t1_sms_sent",
