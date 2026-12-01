@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useVendor } from "../../../src/lib/use-vendor";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function VendorDashboard() {
   const router = useRouter();
@@ -37,9 +38,7 @@ export default function VendorDashboard() {
 
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 64, paddingBottom: 48, gap: 16 }}>
-      <Pressable onPress={() => router.replace("/(app)/(tabs)/account")}>
-        <Text className="text-white/60">&larr; Back to account</Text>
-      </Pressable>
+      <TopBarButton label="← Back to account" accessibilityLabel="Back to account" className="self-start" onPress={() => router.replace("/(app)/(tabs)/account")} />
       <Text className="text-2xl font-bold text-white">{vendor.storefront_name}</Text>
 
       <View className="flex-row items-center justify-between gap-3 rounded-lg bg-white/5 p-4">

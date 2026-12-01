@@ -6,6 +6,7 @@ import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scro
 import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { MessageThread } from "../../../src/components/message-thread";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 const NEXT_ACTION: Record<string, { newStatus: string; label: string } | undefined> = {
   received: { newStatus: "confirmed", label: "Confirm order" },
@@ -89,9 +90,7 @@ export default function KitchenSuborderDetail() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48 + keyboard.keyboardHeight, gap: 16 }}
     >
-      <Pressable onPress={() => router.back()}>
-        <Text className="text-white/60">&larr; Back</Text>
-      </Pressable>
+      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
 
       <Text className="text-2xl font-bold text-white">{suborder.fulfillment === "pickup" ? "Pickup" : "Delivery"} order</Text>
       {customerNameQuery.data && <Text className="text-white/60">Customer: {customerNameQuery.data}</Text>}

@@ -1,10 +1,11 @@
 import { ALLERGEN_LABELS, themePaletteSchema, THEME_PRESETS, type Allergen } from "@cotto/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { SocialLinksRow } from "../../../src/components/social-links-row";
+import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function StorefrontPreview() {
   const router = useRouter();
@@ -56,9 +57,7 @@ export default function StorefrontPreview() {
   return (
     <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: 48 }}>
       <View className="px-6 pt-14">
-        <Pressable onPress={() => router.back()}>
-          <Text className="text-white/60">&larr; Back to editor (preview only)</Text>
-        </Pressable>
+        <TopBarButton label="← Back to editor (preview only)" accessibilityLabel="Back to editor (preview only)" className="self-start" onPress={() => router.back()} />
       </View>
 
       {vendor.header_image_url && (
