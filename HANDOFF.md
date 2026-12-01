@@ -4513,6 +4513,11 @@ and the cook's preview show tappable pills under the tagline.
   `phone, email, website, description, city, state, zip, slug,
   preorder_hours, published_at, created_at, updated_at` from anon and
   authenticated. That breaks iOS 12 / vc 10.
+- **Lock written: `0071_hide_vendor_contact_fields.sql`** (founder: all testers
+  on iOS 13 / vc 11, 2026-11-30). Tested in a throwaway Postgres on top of
+  the real 0068-0070: the new column list works, the iOS 12 / vc 10 list is
+  refused, each hidden column is refused for anon and authenticated, and a
+  vendor update still saves. Not yet applied to hosted.
 - **0070 applied to hosted 2026-11-23.** Regenerated types match
   `database.ts`. Signed out over REST: the new column list, the iOS 12 / vc 10
   list, search and the favorites embed return 200; street address and Stripe
