@@ -182,19 +182,19 @@ export default function MenuBuilder() {
 
       {categoriesQuery.data?.map((category, index) => (
         <View key={category.id} className="gap-2 rounded-lg bg-white/5 p-3">
-          <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+          <View className="gap-1">
             {renamingId === category.id ? (
               <TextInput
-                className="shrink grow basis-[110px] rounded-md bg-white/10 px-2 py-1 text-white"
+                className="rounded-md bg-white/10 px-2 py-1 text-white"
                 value={renameValue}
                 onChangeText={setRenameValue}
                 onSubmitEditing={() => renameCategory(category.id)}
                 autoFocus
               />
             ) : (
-              <Text className="shrink grow basis-[110px] text-lg font-semibold text-white">{category.name}</Text>
+              <Text className="text-lg font-semibold text-white">{category.name}</Text>
             )}
-            <View className="ml-auto flex-row items-center gap-3">
+            <View className="flex-row flex-wrap items-center justify-end gap-x-4 gap-y-1">
               <Pressable disabled={index === 0} onPress={() => moveCategory(category, -1)}>
                 <Text className={index === 0 ? "text-white/20" : "text-white/70"}>Up</Text>
               </Pressable>
@@ -233,17 +233,21 @@ export default function MenuBuilder() {
                   onSave={(values) => saveEditedItem(item, values)}
                 />
               ) : (
-                <View key={item.id} className="flex-row flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-white/5 p-2">
-                  <View className="shrink grow basis-[110px]">
-                    <Text className="text-white">{item.name}</Text>
-                    <Text className="text-sm text-white/60">${(item.price_cents / 100).toFixed(2)}</Text>
-                  </View>
-                  {item.is_sold_out && (
-                    <View className="rounded-full bg-red-500/20 px-2 py-0.5">
-                      <Text className="text-xs text-red-400">Sold out</Text>
+                // Stacked, not wrapped: Android squeezed the name to a sliver
+                // rather than wrapping the buttons at large screen zoom.
+                <View key={item.id} className="gap-2 rounded-md bg-white/5 p-2">
+                  <View className="flex-row items-center gap-3">
+                    <View className="flex-1">
+                      <Text className="text-white">{item.name}</Text>
+                      <Text className="text-sm text-white/60">${(item.price_cents / 100).toFixed(2)}</Text>
                     </View>
-                  )}
-                  <View className="ml-auto flex-row items-center gap-3">
+                    {item.is_sold_out && (
+                      <View className="rounded-full bg-red-500/20 px-2 py-0.5">
+                        <Text className="text-xs text-red-400">Sold out</Text>
+                      </View>
+                    )}
+                  </View>
+                  <View className="flex-row flex-wrap items-center justify-end gap-x-4 gap-y-1">
                     <Pressable onPress={() => toggleSoldOut(item)}>
                       <Text className="text-white/70">{item.is_sold_out ? "Mark in stock" : "Mark sold out"}</Text>
                     </Pressable>
