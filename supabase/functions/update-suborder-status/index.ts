@@ -16,7 +16,9 @@
 // or carriers reject every message with error 30034/30909 regardless of
 // account credentials being correct.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
+import { repriceDeliveryBundle } from "../_shared/bundle-reprice.ts";
 
 const NOTIFIABLE_STATUSES = new Set(["confirmed", "preparing", "ready", "completed", "cancelled"]);
 
@@ -72,7 +74,7 @@ Deno.serve(async (req) => {
 
     const { data: before, error: beforeError } = await supabase
       .from("vendor_suborders")
-      .select("id, status, order_id, vendor_id, fulfillment")
+      .select("id, status, order_id, vendor_id, fulfillment, delivery_bundle_id")
       .eq("id", suborderId)
       .maybeSingle();
     if (beforeError) throw beforeError;
@@ -97,6 +99,24 @@ Deno.serve(async (req) => {
       .select()
       .single();
     if (updateError) return json({ error: updateError.message }, 400);
+
+    // Bundled delivery (§40): a kitchen cancelling leaves the bundle. Re-price
+    // the route without it, refund the customer the difference and lower the
+    // driver's unpaid payout. Best-effort: failures go to audit_log.
+    if (newStatus === "cancelled" && before.delivery_bundle_id) {
+      try {
+        const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, { apiVersion: "2025-08-27.basil" });
+        await repriceDeliveryBundle(service, stripe, before.delivery_bundle_id, `kitchen cancelled (suborder ${suborderId})`);
+      } catch (err) {
+        await service.from("audit_log").insert({
+          action: "bundle_reprice_failed",
+          target_table: "delivery_bundles",
+          target_id: before.delivery_bundle_id,
+          reason: (err as Error).message,
+          metadata: { vendor_suborder_id: suborderId },
+        });
+      }
+    }
 
     await service.from("audit_log").insert({
       actor_profile_id: user.id,

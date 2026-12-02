@@ -28,10 +28,21 @@
 // released-and-reclaimed suborder gets a fresh cycle and its own fresh
 // T1/T2/T3 countdown, matching release_delivery_claim's "fresh ready_at"
 // comment.
+//
+// Scheduled and bundled delivery (§40): the clock starts at the later of
+// ready_at and the scheduled time (delivery_window_at), so food made early
+// for a 6:00 delivery isn't "unclaimed" at 5:40. A bundled kitchen uses its
+// bundle's clock (delivery_bundles.pool_clock_started_at, the later of the
+// time and the first kitchen ready, reset on release) and its cycle (kept
+// equal on every kitchen). Dispatch gets ONE T1 email per bundle; the
+// customer's pickup-or-refund offer and T3 stay per kitchen (founder:
+// decide per kitchen). Each kitchen that leaves (refund or pickup) re-prices
+// the bundle; when none is left the whole delivery fee is refunded.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 import { refundSuborder } from "../_shared/refund-suborder.ts";
+import { repriceDeliveryBundle } from "../_shared/bundle-reprice.ts";
 
 type Candidate = {
   id: string;
@@ -39,6 +50,8 @@ type Candidate = {
   vendor_id: string;
   ready_at: string;
   delivery_cycle: number;
+  delivery_window_at: string | null;
+  delivery_bundle_id: string | null;
   subtotal_cents: number;
   delivery_fee_cents: number;
   tax_cents: number;
@@ -105,7 +118,7 @@ Deno.serve(async (req) => {
     const { data: candidates, error } = await service
       .from("vendor_suborders")
       .select(
-        "id, order_id, vendor_id, ready_at, delivery_cycle, subtotal_cents, delivery_fee_cents, tax_cents, stripe_transfer_id, delivery_address, " +
+        "id, order_id, vendor_id, ready_at, delivery_cycle, delivery_window_at, delivery_bundle_id, subtotal_cents, delivery_fee_cents, tax_cents, stripe_transfer_id, delivery_address, " +
           "vendors(storefront_name, region_id, regions(claim_window_t1_minutes, claim_window_t2_minutes, claim_window_t3_minutes, dispatch_emails)), " +
           "orders(customer_profile_id, payment_intent_id, total_cents, status)"
       )
@@ -113,6 +126,17 @@ Deno.serve(async (req) => {
       .eq("status", "ready")
       .not("ready_at", "is", null);
     if (error) throw error;
+
+    // Bundled kitchens run on their bundle's clock.
+    const bundleIds = [
+      ...new Set(((candidates ?? []) as unknown as Candidate[]).map((c) => c.delivery_bundle_id).filter((id): id is string => !!id)),
+    ];
+    const bundles = new Map<string, { status: string; pool_clock_started_at: string | null }>();
+    if (bundleIds.length > 0) {
+      const { data: bundleRows } = await service.from("delivery_bundles").select("id, status, pool_clock_started_at").in("id", bundleIds);
+      for (const b of bundleRows ?? []) bundles.set(b.id, b);
+    }
+    const t1EmailedBundles = new Set<string>();
 
     let t1Sent = 0;
     let t2Sent = 0;
@@ -123,7 +147,16 @@ Deno.serve(async (req) => {
       const order = so.orders;
       if (!region || !order) continue;
 
-      const elapsedMinutes = (now - new Date(so.ready_at).getTime()) / 60000;
+      let clockStart = new Date(so.ready_at).getTime();
+      if (so.delivery_bundle_id) {
+        const bundle = bundles.get(so.delivery_bundle_id);
+        if (!bundle || bundle.status !== "active" || !bundle.pool_clock_started_at) continue;
+        clockStart = new Date(bundle.pool_clock_started_at).getTime();
+      } else if (so.delivery_window_at) {
+        clockStart = Math.max(clockStart, new Date(so.delivery_window_at).getTime());
+      }
+      const elapsedMinutes = (now - clockStart) / 60000;
+      if (elapsedMinutes < 0) continue;
 
       const { data: events } = await service
         .from("delivery_dispatch_events")
@@ -149,14 +182,39 @@ Deno.serve(async (req) => {
 
       // --- T1: dispatch alert (email only -- see file header) ---
       if (elapsedMinutes >= region.claim_window_t1_minutes && !forThisCycle(events, "t1_sms_sent")) {
-        if (region.dispatch_emails.length > 0) {
+        // One dispatch email per bundle per cycle, not one per kitchen.
+        let bundleAlreadyEmailed = false;
+        if (so.delivery_bundle_id) {
+          if (t1EmailedBundles.has(so.delivery_bundle_id)) {
+            bundleAlreadyEmailed = true;
+          } else {
+            const { data: siblings } = await service
+              .from("vendor_suborders")
+              .select("id")
+              .eq("delivery_bundle_id", so.delivery_bundle_id)
+              .neq("id", so.id);
+            const siblingIds = (siblings ?? []).map((s) => s.id);
+            if (siblingIds.length > 0) {
+              const { data: siblingT1 } = await service
+                .from("delivery_dispatch_events")
+                .select("payload")
+                .in("vendor_suborder_id", siblingIds)
+                .eq("event_type", "t1_sms_sent");
+              bundleAlreadyEmailed = (siblingT1 ?? []).some(
+                (e) => Number((e.payload as Record<string, unknown>)?.delivery_cycle) === so.delivery_cycle
+              );
+            }
+          }
+          t1EmailedBundles.add(so.delivery_bundle_id);
+        }
+        if (region.dispatch_emails.length > 0 && !bundleAlreadyEmailed) {
           const addr = so.delivery_address;
           const addrText = addr ? `${addr.line1 ?? ""}, ${addr.city ?? ""}, ${addr.state ?? ""} ${addr.zip ?? ""}`.trim() : "unknown address";
           const { error: emailErr } = await sendEmail(
             resendKey,
             region.dispatch_emails,
             `Unclaimed delivery needs attention -- ${so.vendors?.storefront_name ?? "order"}`,
-            `A delivery from ${so.vendors?.storefront_name ?? "a vendor"} has been ready and unclaimed for over ${region.claim_window_t1_minutes} minutes.\n\nItems: ${itemsText}\nDelivery address: ${addrText}\n\nView this order: ${adminLink}\n\nPlease help find a driver for this order.`
+            `A ${so.delivery_bundle_id ? "bundled delivery (several kitchens, one driver) including" : "delivery from"} ${so.vendors?.storefront_name ?? "a vendor"} has been ready and unclaimed for over ${region.claim_window_t1_minutes} minutes.\n\nItems: ${itemsText}\nDelivery address: ${addrText}\n\nView this order: ${adminLink}\n\nPlease help find a driver for this order.`
           );
           if (emailErr) {
             await service.from("audit_log").insert({
@@ -175,7 +233,7 @@ Deno.serve(async (req) => {
 
       // --- T2: customer pickup-or-refund offer ---
       if (elapsedMinutes >= region.claim_window_t2_minutes && !forThisCycle(events, "t2_customer_offer_sent")) {
-        const t3DeadlineMs = new Date(so.ready_at).getTime() + region.claim_window_t3_minutes * 60000;
+        const t3DeadlineMs = clockStart + region.claim_window_t3_minutes * 60000;
         const expiresAt = new Date(t3DeadlineMs).toISOString();
 
         const { data: customerAuth } = await service.auth.admin.getUserById(order.customer_profile_id);
@@ -241,6 +299,19 @@ Deno.serve(async (req) => {
             payload: { delivery_cycle: so.delivery_cycle, stripe_refund_id: result.refundId, amount_cents: result.amountCents },
           });
           t3Refunded++;
+          if (so.delivery_bundle_id) {
+            try {
+              await repriceDeliveryBundle(service, stripe, so.delivery_bundle_id, `no driver: kitchen refunded at T3 (suborder ${so.id})`);
+            } catch (err) {
+              await service.from("audit_log").insert({
+                action: "bundle_reprice_failed",
+                target_table: "delivery_bundles",
+                target_id: so.delivery_bundle_id,
+                reason: (err as Error).message,
+                metadata: { vendor_suborder_id: so.id },
+              });
+            }
+          }
 
           const customerText = `Since no driver claimed your delivery from ${so.vendors?.storefront_name ?? "your vendor"} in time, we've issued a full refund. We're sorry for the inconvenience.`;
           const { data: customerAuth } = await service.auth.admin.getUserById(order.customer_profile_id);

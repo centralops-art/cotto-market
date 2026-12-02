@@ -9,10 +9,35 @@
 // below (and refundSuborder's own internal one) make every loser's write
 // affect 0 rows, so they bail out cleanly instead of double-resolving. Same
 // idiom as claim_delivery's `update ... where status = 'ready'`.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 import { refundSuborder } from "../_shared/refund-suborder.ts";
+import { repriceDeliveryBundle } from "../_shared/bundle-reprice.ts";
+
+// Bundled delivery (§40): the choice is per kitchen. The kitchen leaves its
+// bundle (refunded, or switched to pickup) and the bundle is re-priced without
+// it; when no kitchen is left the whole delivery fee is refunded.
+async function repriceAfter(
+  service: SupabaseClient,
+  stripe: Stripe,
+  bundleId: string | null,
+  why: string,
+  suborderId: string
+) {
+  if (!bundleId) return;
+  try {
+    await repriceDeliveryBundle(service, stripe, bundleId, why);
+  } catch (err) {
+    await service.from("audit_log").insert({
+      action: "bundle_reprice_failed",
+      target_table: "delivery_bundles",
+      target_id: bundleId,
+      reason: (err as Error).message,
+      metadata: { vendor_suborder_id: suborderId },
+    });
+  }
+}
 
 async function sendEmail(resendKey: string | undefined, to: string, subject: string, text: string) {
   if (!resendKey) return;
@@ -61,7 +86,7 @@ Deno.serve(async (req) => {
     const { data: so } = await supabase
       .from("vendor_suborders")
       .select(
-        "id, order_id, vendor_id, status, fulfillment, delivery_cycle, subtotal_cents, delivery_fee_cents, tax_cents, stripe_transfer_id, delivery_address, delivery_lat, delivery_lng, delivery_instructions, charge_model, delivery_payment_intent_id"
+        "id, order_id, vendor_id, status, fulfillment, delivery_cycle, subtotal_cents, delivery_fee_cents, tax_cents, stripe_transfer_id, delivery_address, delivery_lat, delivery_lng, delivery_instructions, charge_model, delivery_payment_intent_id, delivery_bundle_id"
       )
       .eq("id", suborderId)
       .maybeSingle();
@@ -123,6 +148,7 @@ Deno.serve(async (req) => {
         { id: order.id, payment_intent_id: order.payment_intent_id, total_cents: order.total_cents, status: order.status }
       );
       if (!result.ok) return json({ error: result.error }, 400);
+      await repriceAfter(service, stripe, so.delivery_bundle_id, `no driver: customer chose refund (suborder ${suborderId})`, suborderId);
 
       await service.from("delivery_dispatch_events").insert({
         vendor_suborder_id: suborderId,
@@ -167,6 +193,9 @@ Deno.serve(async (req) => {
         delivery_lat: null,
         delivery_lng: null,
         delivery_instructions: null,
+        // A bundled kitchen leaves its bundle (a bundle stop must be a
+        // scheduled delivery, 0072).
+        ...(so.delivery_bundle_id ? { delivery_bundle_id: null, delivery_window_at: null } : {}),
       })
       .eq("id", suborderId)
       .eq("status", "ready")
@@ -222,6 +251,8 @@ Deno.serve(async (req) => {
         payload: { delivery_cycle: so.delivery_cycle, refunded_delivery_fee_cents: 0 },
       });
     }
+
+    await repriceAfter(service, stripe, so.delivery_bundle_id, `no driver: customer chose pickup (suborder ${suborderId})`, suborderId);
 
     await service.from("audit_log").insert({
       actor_profile_id: user.id,

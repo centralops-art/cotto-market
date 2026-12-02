@@ -13,7 +13,14 @@
 // then a SEPARATE update to 'completed' -- the guard trigger only allows one
 // status-step per statement, so en_route_to_customer -> completed in one
 // call would be silently rejected.
-import { createClient } from "npm:@supabase/supabase-js@2";
+//
+// Bundled delivery (§40): each kitchen is picked up on its own
+// ({ suborderId, newStatus: "en_route_to_pickup" | "picked_up" }), then the
+// whole bundle heads out and is delivered at once
+// ({ bundleId, newStatus: "en_route_to_customer" | "delivered" }), once every
+// kitchen still in the run is picked up. "delivered" pays ONE Transfer for the
+// whole bundle (delivery_bundle_claims.driver_payout_cents).
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 
@@ -33,8 +40,8 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return json({ error: "Missing Authorization header" }, 401);
 
-    const { suborderId, newStatus } = (await req.json()) as { suborderId?: string; newStatus?: string };
-    if (!suborderId || !newStatus) return json({ error: "suborderId and newStatus are required" }, 400);
+    const { suborderId, bundleId, newStatus } = (await req.json()) as { suborderId?: string; bundleId?: string; newStatus?: string };
+    if ((!suborderId && !bundleId) || !newStatus) return json({ error: "suborderId (or bundleId) and newStatus are required" }, 400);
 
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
@@ -45,6 +52,9 @@ Deno.serve(async (req) => {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return json({ error: "Not signed in" }, 401);
+
+    if (bundleId) return await updateBundle(service, user.id, bundleId, newStatus, json);
+    if (!suborderId) return json({ error: "suborderId is required" }, 400);
 
     // Ownership check: reads under the caller's OWN JWT. vendor_suborders_select
     // (is_active_driver_for_suborder) and delivery_claims_select
@@ -76,6 +86,10 @@ Deno.serve(async (req) => {
 
     if (NEXT[so.status] !== newStatus) {
       return json({ error: `Cannot move from ${so.status} to ${newStatus}` }, 400);
+    }
+    // A bundle leaves the last kitchen and is delivered as a whole.
+    if (claim.delivery_bundle_claim_id && (newStatus === "en_route_to_customer" || newStatus === "delivered")) {
+      return json({ error: "This order is part of a bundle; update the bundle once every kitchen is picked up.", code: "bundle" }, 400);
     }
 
     if (newStatus !== "delivered") {
@@ -182,3 +196,117 @@ Deno.serve(async (req) => {
     return json({ error: (err as Error).message }, 500);
   }
 });
+
+type Json = (body: unknown, status?: number) => Response;
+type Service = SupabaseClient;
+
+const GONE = new Set(["cancelled", "refunded"]);
+
+async function updateBundle(service: Service, userId: string, bundleId: string, newStatus: string, json: Json): Promise<Response> {
+  if (newStatus !== "en_route_to_customer" && newStatus !== "delivered") {
+    return json({ error: "A bundle can only be marked out for delivery or delivered; pick up each kitchen on its own." }, 400);
+  }
+  // Service role, limited to the caller's own vendor by owner_profile_id.
+  const { data: driverVendor } = await service.from("vendors").select("id, stripe_account_id").eq("owner_profile_id", userId).maybeSingle();
+  const { data: claim } = await service
+    .from("delivery_bundle_claims")
+    .select("*")
+    .eq("delivery_bundle_id", bundleId)
+    .is("released_at", null)
+    .maybeSingle();
+  if (!claim || !driverVendor || claim.driver_vendor_id !== driverVendor.id) {
+    return json({ error: "You don't have an active claim on this bundle" }, 403);
+  }
+  const { data: bundle } = await service.from("delivery_bundles").select("id, status, delivery_payment_intent_id").eq("id", bundleId).single();
+  const { data: allStops } = await service
+    .from("vendor_suborders")
+    .select("id, order_id, status")
+    .eq("delivery_bundle_id", bundleId)
+    .order("bundle_stop_index");
+  const stops = (allStops ?? []).filter((s) => !GONE.has(s.status));
+  if (!bundle || bundle.status !== "active" || stops.length === 0) return json({ error: "This bundle is no longer active" }, 409);
+
+  const from = newStatus === "en_route_to_customer" ? "picked_up" : "en_route_to_customer";
+  const notReady = stops.filter((s) => s.status !== from);
+  if (notReady.length > 0) {
+    return json(
+      { error: newStatus === "en_route_to_customer" ? "Pick up every kitchen in the bundle first." : "Head out for delivery first.", code: "stops_not_ready" },
+      409
+    );
+  }
+  const now = new Date().toISOString();
+  const { data: childClaims } = await service
+    .from("delivery_claims")
+    .select("id, vendor_suborder_id")
+    .eq("delivery_bundle_claim_id", claim.id)
+    .is("released_at", null);
+
+  for (const stop of stops) {
+    const { error } = await service.from("vendor_suborders").update({ status: newStatus }).eq("id", stop.id).eq("status", from);
+    if (error) return json({ error: error.message }, 400);
+  }
+  const childIds = (childClaims ?? []).filter((c) => stops.some((s) => s.id === c.vendor_suborder_id)).map((c) => c.id);
+  if (childIds.length > 0) await service.from("delivery_claims").update({ [`${newStatus}_at`]: now }).in("id", childIds);
+  await service.from("audit_log").insert({
+    actor_profile_id: userId,
+    action: "delivery_bundle_status_changed",
+    target_table: "delivery_bundles",
+    target_id: bundleId,
+    metadata: { from, to: newStatus, bundle_claim_id: claim.id, stops: stops.map((s) => s.id) },
+  });
+  if (newStatus === "en_route_to_customer") return json({ ok: true });
+
+  // Delivered: one payout for the whole bundle, funded by the bundle's
+  // delivery charge. Best-effort, never blocks completion.
+  await service.from("delivery_bundle_claims").update({ delivered_at: now }).eq("id", claim.id);
+  await service.from("delivery_bundles").update({ status: "delivered", delivered_at: now }).eq("id", bundleId).eq("status", "active");
+  if (!driverVendor.stripe_account_id) {
+    await service.from("audit_log").insert({
+      action: "delivery_transfer_skipped_no_stripe_account",
+      target_table: "delivery_bundle_claims",
+      target_id: claim.id,
+      metadata: { delivery_bundle_id: bundleId },
+    });
+  } else if (claim.driver_payout_cents > 0 && !claim.stripe_transfer_id) {
+    try {
+      const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, { apiVersion: "2025-08-27.basil" });
+      let sourceCharge: string | undefined;
+      if (bundle.delivery_payment_intent_id) {
+        const pi = await stripe.paymentIntents.retrieve(bundle.delivery_payment_intent_id);
+        sourceCharge = typeof pi.latest_charge === "string" ? pi.latest_charge : undefined;
+      }
+      const transfer = await stripe.transfers.create(
+        {
+          amount: claim.driver_payout_cents,
+          currency: "usd",
+          destination: driverVendor.stripe_account_id,
+          transfer_group: `bundle-${bundleId}`,
+          source_transaction: sourceCharge,
+        },
+        { idempotencyKey: `driver-transfer-bundle-${claim.id}` }
+      );
+      await service.from("delivery_bundle_claims").update({ stripe_transfer_id: transfer.id }).eq("id", claim.id);
+    } catch (transferErr) {
+      await service.from("audit_log").insert({
+        action: "delivery_transfer_failed",
+        target_table: "delivery_bundle_claims",
+        target_id: claim.id,
+        reason: (transferErr as Error).message,
+        metadata: { delivery_bundle_id: bundleId },
+      });
+    }
+  }
+
+  for (const stop of stops) {
+    const { error } = await service.from("vendor_suborders").update({ status: "completed" }).eq("id", stop.id).eq("status", "delivered");
+    if (error) {
+      await service.from("audit_log").insert({
+        action: "delivery_completion_update_failed",
+        target_table: "vendor_suborders",
+        target_id: stop.id,
+        reason: error.message,
+      });
+    }
+  }
+  return json({ ok: true });
+}

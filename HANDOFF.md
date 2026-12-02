@@ -4147,7 +4147,7 @@ limit).
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; steps 1-3 merged, step 4 in review)
+### Build plan (approved 2026-12-01; steps 1-4 merged, step 5 in review)
 
 **Progress:**
 - **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
@@ -4296,6 +4296,56 @@ limit).
       cart). The cleanup cron wasn't invoked by hand (its 5-minute schedule
       runs it; failures land in `audit_log` as
       `direct_checkout_cleanup_failed` / `bundle_checkout_cleanup_failed`).
+    - Merged: 0073 as PR #66 (`575624d`); functions as PR #68 (`b3ff461`).
+      (#67 was the first try; GitHub closed it when #66's branch was
+      deleted. **Don't stack PRs on a branch you delete on merge.**)
+- **Step 5 (fulfilment, server):** branch `feat/bundle-fulfilment`.
+  - `_shared/bundle-reprice.ts::repriceDeliveryBundle`: when a kitchen
+    leaves a paid bundle, re-prices over the kitchens left (never above the
+    current fee; one left = single-delivery price), refunds the customer
+    (charged − refunded − new fee) on the bundle's delivery PI, and re-splits
+    an unpaid driver claim at its locked %. No kitchen left: whole remaining
+    fee refunded, bundle `cancelled`, claim released. A conditional update
+    on (fee, refunded) makes concurrent callers safe. Skips delivered or
+    unpaid bundles. A failed Stripe refund is logged
+    (`bundle_reprice_refund_failed`) for a manual refund.
+  - Called from: `update-suborder-status` (cook cancels a bundled kitchen),
+    `resolve-delivery-offer` (customer picks refund or pickup for one
+    kitchen), `cron-unclaimed-delivery-check` (T3 refund of one kitchen),
+    and the admin refund route via the new service-role-only edge function
+    `reprice-delivery-bundle` (admin full refund of a kitchen not yet
+    picked up sets that suborder `refunded`, which also releases its claim
+    row via 0072's trigger).
+  - `update-delivery-status`: bundled kitchens are picked up one at a time
+    as before (`{ suborderId }`); then `{ bundleId, newStatus:
+    "en_route_to_customer" }` once every kitchen still in the run is
+    picked up, and `{ bundleId, newStatus: "delivered" }`, which completes
+    every kitchen, marks the bundle `delivered` and sends ONE Transfer
+    (`delivery_bundle_claims.driver_payout_cents`, source = the bundle's
+    delivery charge, key `driver-transfer-bundle-<claim>`). A bundled
+    kitchen can't be moved past `picked_up` on its own.
+  - `cron-unclaimed-delivery-check`: clock = later of `ready_at` and
+    `delivery_window_at` for scheduled singles; the bundle's
+    `pool_clock_started_at` for bundled kitchens. One T1 dispatch email per
+    bundle per cycle; T2 offer and T3 stay per kitchen.
+  - `resolve-delivery-offer`: a bundled kitchen switched to pickup leaves
+    the bundle (`delivery_bundle_id` and `delivery_window_at` cleared, as
+    0072 requires a bundle stop to be a scheduled delivery).
+  - `cron-stuck-delivery-watchdog`: bundles handled per bundle. Nothing
+    picked up: released 20 min after the later of claim and scheduled
+    time. Anything picked up: never released; one dispatch email when no
+    stop has progressed for 20 min (may fire while a driver waits on a late
+    kitchen; it's only an email).
+  - **Deployed to the test backend 2026-12-01** (founder: deploy, then
+    step 6), from this branch: `reprice-delivery-bundle`,
+    `update-delivery-status`, `update-suborder-status`,
+    `resolve-delivery-offer`, `cron-unclaimed-delivery-check`,
+    `cron-stuck-delivery-watchdog`. Signed-out calls get 401 and
+    `reprice-delivery-bundle` refuses anything but the service role (403).
+    The admin refund change goes live when this PR merges (Vercel).
+    `deno check`: only the 6 pre-existing `apiVersion`
+    errors. Admin typecheck and lint clean. No end-to-end run yet (needs
+    the step 6 app screens).
 
 **Facts found while planning (they shape the plan):**
 - **Delivery has no scheduled time today.** Only pickup has 15-minute
