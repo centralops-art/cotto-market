@@ -4147,7 +4147,7 @@ limit).
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; steps 1-2 merged, step 3 in review)
+### Build plan (approved 2026-12-01; steps 1-3 merged, step 4 in review)
 
 **Progress:**
 - **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
@@ -4236,6 +4236,58 @@ limit).
     in: admin needs the founder's email link + authenticator code. Founder
     to check on the Vercel preview: region page shows $2.50 / 10 mi and
     saves; any order page still loads.
+  - Founder checked the preview; merged as PR #65 (`445e389`).
+- **Step 4 (checkout, server):** two PRs.
+  - **0073** (PR #66, branch `feat/bundle-cart-db`): `delivery_bundles.cart_id`
+    + one pending bundle per cart. Bundle orders have `cart_id` null (0027
+    allows one pending order per cart), so the bundle carries the cart. Not
+    applied to hosted yet.
+  - **Functions** (branch `feat/bundle-checkout`, on top of 0073):
+    - `checkout-quote-bundle` (new, creates nothing): `{ cartId, vendorIds,
+      windowAt, deliveryAddress }` → each kitchen's direct miles and single
+      fee, the planned bundles (billing order, route miles, fee breakdown,
+      `separateDeliveryFeeCents` for the side-by-side) and leftover singles.
+    - `checkout-create-bundle` (new): `{ cartId, vendorIds, windowAt,
+      deliveryAddress, checkoutVersion: 3 }` → re-prices server-side
+      (refuses `route_too_long`, `bad_delivery_time`), writes the bundle,
+      one pending order + suborder per kitchen (stop delivery fee 0,
+      order `cart_id` null), and one manual-capture delivery PI
+      (metadata `delivery_bundle_id`, `kind: delivery_bundle`). Returns
+      `{ mode: "bundle", clientSecret, bundleId, orderIds, breakdown }`.
+    - `checkout-complete` takes `{ bundleId }` too →
+      `_shared/bundle-checkout.ts::settleDeliveryBundle`: charges each
+      kitchen's food with the cloned card; a failed kitchen is dropped
+      (order cancelled); once all are decided, re-prices without them
+      (Mapbox again, never above the authorized fee) and captures
+      `amount_to_capture`; no kitchen charged → whole bundle cancelled.
+      `requires_action` names the kitchen (`orderId`, `stripeAccountId`)
+      for the app's 3DS step; call again after.
+    - `settleDirectOrder` / `cancelDirectOrder` hand a bundled order to its
+      bundle, so the Connect webhook's per-kitchen events settle the whole
+      bundle. `stripe-webhook` settles on the bundle's delivery PI.
+      `cron-direct-checkout-cleanup` skips bundled orders and settles
+      pending bundles 30+ min old with `abandon` (charged kitchens go
+      ahead re-priced, the rest dropped).
+    - Single checkout (`checkout-create-payment-intent`): optional
+      `fulfillment.deliveryWindowAt` (checked: 15-min step, 30+ min out,
+      kitchen open), saved to `vendor_suborders.delivery_window_at`; absent
+      = ASAP as before. Its stale-checkout handling moved, unchanged, to
+      `_shared/stale-checkout.ts`, which also cancels a stale pending bundle.
+    - Mirrors of the shared pricing / window / grouping code are in
+      `_shared/bundle-pricing.ts`; a Deno parity test (scratch, not
+      committed) found them identical over 5,000 random fee cases, a full
+      day of times and 300 random carts.
+    - `deno check`: no new errors (the 6 `apiVersion` "basil" errors are
+      pre-existing in every Stripe function). **Careful:** running Deno
+      inside the repo rewrites the root `package.json` (adds
+      `workspaces`); check a copy outside the repo instead.
+    - **Not deployed or run live.** Needs 0073 on hosted, then deploy
+      `checkout-quote-bundle`, `checkout-create-bundle`,
+      `checkout-create-payment-intent`, `checkout-complete`,
+      `stripe-webhook`, `stripe-connect-webhook`,
+      `cron-direct-checkout-cleanup`. Current builds don't call the new
+      functions; the single-checkout change is optional and backward
+      compatible.
 
 **Facts found while planning (they shape the plan):**
 - **Delivery has no scheduled time today.** Only pickup has 15-minute

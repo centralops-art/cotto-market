@@ -5,11 +5,15 @@
 //     checkout-complete) -> settle it: capture delivery, mark paid.
 //   - anything else -> cancel: release the delivery-fee authorization and
 //     the unpaid food PaymentIntent, mark the order cancelled.
+// Bundled delivery (§40): pending bundles 30+ minutes old are settled with
+// abandon -- kitchens already charged go ahead (re-priced, delivery captured),
+// the rest are dropped; nothing charged -> the whole bundle is cancelled.
 // Never charges a card itself (allowCharge: false).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cancelDirectOrder, settleDirectOrder } from "../_shared/direct-checkout.ts";
+import { settleDeliveryBundle } from "../_shared/bundle-checkout.ts";
 
 const ABANDON_AFTER_MS = 30 * 60 * 1000; // founder default, 2026-11-22
 
@@ -28,6 +32,8 @@ Deno.serve(async (req) => {
       .select("id, vendor_suborders!inner(charge_model)")
       .eq("status", "pending_payment")
       .eq("vendor_suborders.charge_model", "direct")
+      // Bundled kitchens are handled with their bundle below.
+      .is("vendor_suborders.delivery_bundle_id", null)
       .lt("created_at", cutoff)
       .limit(100);
     if (error) throw error;
@@ -55,7 +61,32 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, checked: stale?.length ?? 0, settled, cancelled, errors }), {
+    const { data: staleBundles, error: bundleError } = await service
+      .from("delivery_bundles")
+      .select("id")
+      .eq("status", "pending_payment")
+      .lt("created_at", cutoff)
+      .limit(100);
+    if (bundleError) throw bundleError;
+    let bundlesSettled = 0;
+    let bundlesCancelled = 0;
+    for (const bundle of staleBundles ?? []) {
+      try {
+        const result = await settleDeliveryBundle(service, stripe, bundle.id, { allowCharge: false, abandon: true });
+        if (result.status === "paid") bundlesSettled++;
+        else if (result.status === "cancelled" || result.status === "failed") bundlesCancelled++;
+      } catch (err) {
+        errors++;
+        await service.from("audit_log").insert({
+          action: "bundle_checkout_cleanup_failed",
+          target_table: "delivery_bundles",
+          target_id: bundle.id,
+          reason: (err as Error).message,
+        });
+      }
+    }
+
+    return new Response(JSON.stringify({ ok: true, checked: stale?.length ?? 0, settled, cancelled, bundlesChecked: staleBundles?.length ?? 0, bundlesSettled, bundlesCancelled, errors }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {

@@ -14,6 +14,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { recordTaxTransaction } from "../_shared/stripe-tax.ts";
 import { settleDirectOrder } from "../_shared/direct-checkout.ts";
+import { settleDeliveryBundle } from "../_shared/bundle-checkout.ts";
 
 Deno.serve(async (req) => {
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
@@ -63,6 +64,10 @@ Deno.serve(async (req) => {
       if (pi.metadata?.charge_model === "direct") {
         if (pi.metadata.order_id && event.type !== "payment_intent.payment_failed") {
           await settleDirectOrder(service, stripe, pi.metadata.order_id, { allowCharge: false });
+        }
+        // Bundled delivery (§40): the bundle's one delivery-fee PaymentIntent.
+        if (pi.metadata.delivery_bundle_id && event.type !== "payment_intent.payment_failed") {
+          await settleDeliveryBundle(service, stripe, pi.metadata.delivery_bundle_id, { allowCharge: false });
         }
         return new Response(JSON.stringify({ ok: true, direct: true }), { status: 200 });
       }

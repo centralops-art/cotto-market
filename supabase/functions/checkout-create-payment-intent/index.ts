@@ -13,6 +13,10 @@
 //             checkout-complete then charges the food on the cook's account
 //             with that card and captures (or cancels) the delivery fee.
 //
+// Delivery may be scheduled (§40): fulfillment.deliveryWindowAt, a 15-minute
+// time at least 30 minutes out while the kitchen is open. Absent = ASAP.
+// Bundles of several kitchens use checkout-create-bundle instead.
+//
 // Request: { cartId, vendorId, fulfillment, checkoutVersion: 2 }. Requests
 // without vendorId come from app builds before Direct charges and are told
 // to update.
@@ -28,7 +32,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
-import { cancelDirectOrder, settleDirectOrder } from "../_shared/direct-checkout.ts";
+import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
+import { isValidDeliveryWindow, type WeekHours } from "../_shared/bundle-pricing.ts";
 
 type Cents = number;
 
@@ -101,6 +106,8 @@ interface VendorFulfillment {
   type: "pickup" | "delivery";
   pickupAt?: string;
   deliveryAddress?: DeliveryAddress;
+  // Scheduled delivery (§40); absent = ASAP.
+  deliveryWindowAt?: string;
 }
 
 
@@ -170,42 +177,10 @@ Deno.serve(async (req) => {
     if (cart.profile_id !== user.id) return json({ error: "Cart not found or not yours" }, 404);
     if (cart.status !== "open") return json({ error: "This cart has already been checked out." }, 400);
 
-    // Idempotency: a cart can have at most one in-flight (pending_payment)
-    // order at a time (partial unique index, migration 0027). A double-tap,
-    // a retry, or starting another kitchen's checkout cancels the stale one
-    // before creating a fresh order. Reusing it blindly would risk charging
-    // an amount that no longer matches the cart.
-    const { data: stalePendingOrder } = await service
-      .from("orders")
-      .select("id, payment_intent_id, vendor_suborders(charge_model)")
-      .eq("cart_id", cartId)
-      .eq("status", "pending_payment")
-      .maybeSingle();
-    if (stalePendingOrder) {
-      const staleSuborders = (stalePendingOrder.vendor_suborders ?? []) as { charge_model: string }[];
-      if (staleSuborders.some((s) => s.charge_model === "direct")) {
-        try {
-          await cancelDirectOrder(service, stripe, stalePendingOrder.id, "superseded by a new checkout");
-        } catch {
-          // Its food charge already succeeded: settle it rather than cancel.
-          const settled = await settleDirectOrder(service, stripe, stalePendingOrder.id, { allowCharge: false });
-          if (settled.status === "paid") {
-            return json({ error: "Your previous order just went through. Check your orders before paying again." }, 409);
-          }
-          return json({ error: "A checkout is already in progress for this cart. Please try again in a moment." }, 409);
-        }
-      } else {
-        if (stalePendingOrder.payment_intent_id) {
-          try {
-            await stripe.paymentIntents.cancel(stalePendingOrder.payment_intent_id);
-          } catch {
-            // Already canceled/succeeded/failed on Stripe's side -- it's being superseded regardless.
-          }
-        }
-        await service.from("orders").update({ status: "cancelled" }).eq("id", stalePendingOrder.id);
-        await service.from("vendor_suborders").update({ status: "cancelled" }).eq("order_id", stalePendingOrder.id);
-      }
-    }
+    // Idempotency: cancel a stale pending order or bundle on this cart first
+    // (_shared/stale-checkout.ts, migrations 0027 / 0073).
+    const stale = await clearStaleCheckouts(service, stripe, cartId);
+    if (stale) return json({ error: stale.error }, stale.status);
 
     // Price and vendor are never taken from cart_items -- a client can submit
     // arbitrary values for both via a direct API call (migration 0022 also
@@ -283,6 +258,7 @@ Deno.serve(async (req) => {
     let deliveryFeeCents = 0;
     let deliveryMiles: number | null = null;
     let pickupAt: string | null = null;
+    let deliveryWindowAt: string | null = null;
     let deliveryAddress: DeliveryAddress | null = null;
     let taxAddress: { line1: string; city: string; state: string; zip: string };
 
@@ -311,6 +287,13 @@ Deno.serve(async (req) => {
       }
       deliveryAddress = addr;
       taxAddress = { line1: addr.line1, city: addr.city, state: addr.state, zip: addr.zip };
+
+      if (fulfillment.deliveryWindowAt) {
+        const window = new Date(fulfillment.deliveryWindowAt);
+        const check = isValidDeliveryWindow([{ name: vendor.storefront_name, hours: vendor.hours as WeekHours }], window);
+        if (!check.ok) return json({ error: check.reason, code: "bad_delivery_time" }, 400);
+        deliveryWindowAt = window.toISOString();
+      }
 
       const directionsUrl =
         `https://api.mapbox.com/directions/v5/mapbox/driving/` +
@@ -399,6 +382,7 @@ Deno.serve(async (req) => {
         vendor_id: vendorId,
         fulfillment: fulfillment.type,
         pickup_at: pickupAt,
+        delivery_window_at: deliveryWindowAt,
         delivery_address: deliveryAddress,
         delivery_lat: deliveryAddress?.lat ?? null,
         delivery_lng: deliveryAddress?.lng ?? null,
@@ -439,6 +423,7 @@ Deno.serve(async (req) => {
           fulfillment: fulfillment.type,
           subtotalCents,
           deliveryFeeCents,
+          deliveryWindowAt,
           // One-way kitchen-to-customer driving distance, rounded to 0.1 mi for display.
           deliveryMiles: deliveryMiles === null ? null : Math.round(deliveryMiles * 10) / 10,
           taxCents,
