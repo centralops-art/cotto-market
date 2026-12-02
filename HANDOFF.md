@@ -4064,6 +4064,17 @@ delivery PI for the whole bundle fee. Checkout, with the card entered once:
    the lower amount (partial capture of an authorization is allowed). If all
    fail, cancel.
 
+### Step 6c, cook screens (branch `feat/bundle-cook`, from `main`)
+Own block to avoid clashing with the other open step 5 / 6 PRs.
+- Kitchen tab list: delivery orders show "Ready by <day time>" or "ASAP";
+  a bundled one is titled "Bundled delivery order".
+- Order screen: a highlighted "Have it ready by <time>" (or "Delivery as
+  soon as possible") line, a short explanation for bundled orders, and
+  bundle-aware status notes (ready: "its bundle is waiting in the pool";
+  claimed / heading to pickup: "a driver has this bundle and is coming").
+- `src/lib/ready-by.ts::formatReadyBy` (Chicago time).
+- Checked: mobile typecheck and lint. Not run on a device.
+
 ### Founder's decisions (2026-12-01; all questions answered, build plan next)
 **Write no code until the founder approves the build plan.**
 
