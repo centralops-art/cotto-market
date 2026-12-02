@@ -1,27 +1,27 @@
-import { chicagoPartsOf, generatePickupSlots, weekHoursSchema, defaultWeekHours, type WeekHours } from "@cotto/shared";
+import { formatCents, generateDeliveryWindows, generatePickupSlots, weekHoursSchema, defaultWeekHours, type WeekHours } from "@cotto/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { clearCart, useCartItems, useInvalidateCart, useOpenCart } from "../../../src/lib/use-cart";
-
-const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
+import { type AddressUI, emptyAddress, toDeliveryAddress } from "../../../src/features/cart/address";
+import { AddressFields } from "../../../src/features/cart/address-fields";
+import { DeliveryTimePicker, type DeliveryTimeUI } from "../../../src/features/cart/delivery-time-picker";
+import { addDaysYMD, chicagoTodayYMD, DAY_LABELS, formatClock, formatDayClock } from "../../../src/features/cart/time";
+import { useBundleQuote, type QuotedBundle } from "../../../src/features/cart/use-bundle-quote";
 
 interface FulfillmentUI {
   type: "pickup" | "delivery";
+  // Pickup
   dayOffset: number;
   slot: Date | null;
-  addressLine1: string;
-  city: string;
-  state: string;
-  zip: string;
-  coords: { lat: number; lng: number } | null;
-  instructions: string;
-  geocoding: boolean;
-  error: string | null;
+  // Delivery: ASAP or a scheduled time (§40), its own address unless bundled.
+  time: DeliveryTimeUI;
+  bundled: boolean;
+  address: AddressUI;
 }
 
 function defaultFulfillment(): FulfillmentUI {
@@ -29,29 +29,21 @@ function defaultFulfillment(): FulfillmentUI {
     type: "pickup",
     dayOffset: 0,
     slot: null,
-    addressLine1: "",
-    city: "",
-    state: "",
-    zip: "",
-    coords: null,
-    instructions: "",
-    geocoding: false,
-    error: null,
+    time: { when: "asap", dayOffset: 0, window: null },
+    bundled: false,
+    address: emptyAddress(),
   };
 }
 
-function chicagoTodayYMD() {
-  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" });
-  const [year, month, day] = fmt.format(new Date()).split("-").map(Number);
-  return { year, month, day };
+type CartItems = NonNullable<ReturnType<typeof useCartItems>["data"]>;
+interface VendorGroup {
+  vendorId: string;
+  vendorName: string;
+  hours: WeekHours;
+  items: CartItems;
 }
 
-function addDaysYMD({ year, month, day }: { year: number; month: number; day: number }, offset: number) {
-  const anchor = new Date(Date.UTC(year, month - 1, day + offset, 12));
-  return { year: anchor.getUTCFullYear(), month: anchor.getUTCMonth() + 1, day: anchor.getUTCDate() };
-}
-
-const DAY_LABELS = ["Today", "Tomorrow"];
+const subtotalOf = (group: VendorGroup) => group.items.reduce((sum, i) => sum + i.unit_price_cents * i.quantity, 0);
 
 export default function Cart() {
   const keyboard = useKeyboardAwareScroll();
@@ -60,35 +52,29 @@ export default function Cart() {
   const itemsQuery = useCartItems(cartQuery.data?.id);
   const invalidateCart = useInvalidateCart(cartQuery.data?.id);
   const [fulfillments, setFulfillments] = useState<Record<string, FulfillmentUI>>({});
-  const [checkoutError, setCheckoutError] = useState<{ vendorId: string; message: string } | null>(null);
+  // One address for every bundled order (§40: entered once).
+  const [bundleAddress, setBundleAddress] = useState<AddressUI>(emptyAddress());
+  const [checkoutError, setCheckoutError] = useState<{ key: string; message: string } | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [clearing, setClearing] = useState(false);
 
   const items = itemsQuery.data ?? [];
-  const vendorGroups = Object.values(
-    items.reduce<Record<string, { vendorId: string; vendorName: string; hours: WeekHours; items: typeof items }>>(
-      (acc, item) => {
-        const menuItem = item.menu_items as unknown as {
-          name: string;
-          image_urls: string[];
-          vendor_id: string;
-          vendors: { storefront_name: string; hours: unknown } | null;
+  const vendorGroups: VendorGroup[] = Object.values(
+    items.reduce<Record<string, VendorGroup>>((acc, item) => {
+      const menuItem = item.menu_items as unknown as { vendors: { storefront_name: string; hours: unknown } | null };
+      const vendorId = item.vendor_id;
+      if (!acc[vendorId]) {
+        const parsedHours = weekHoursSchema.safeParse(menuItem.vendors?.hours);
+        acc[vendorId] = {
+          vendorId,
+          vendorName: menuItem.vendors?.storefront_name ?? "Vendor",
+          hours: parsedHours.success ? parsedHours.data : defaultWeekHours(),
+          items: [],
         };
-        const vendorId = item.vendor_id;
-        if (!acc[vendorId]) {
-          const parsedHours = weekHoursSchema.safeParse(menuItem.vendors?.hours);
-          acc[vendorId] = {
-            vendorId,
-            vendorName: menuItem.vendors?.storefront_name ?? "Vendor",
-            hours: parsedHours.success ? parsedHours.data : defaultWeekHours(),
-            items: [],
-          };
-        }
-        acc[vendorId].items.push(item);
-        return acc;
-      },
-      {}
-    )
+      }
+      acc[vendorId].items.push(item);
+      return acc;
+    }, {})
   );
 
   useEffect(() => {
@@ -105,16 +91,55 @@ export default function Cart() {
     });
   }, [items.length]);
 
+  const fOf = (vendorId: string) => fulfillments[vendorId] ?? defaultFulfillment();
   function updateFulfillment(vendorId: string, patch: Partial<FulfillmentUI>) {
-    setFulfillments((prev) => ({ ...prev, [vendorId]: { ...prev[vendorId], ...patch } }));
+    setFulfillments((prev) => ({ ...prev, [vendorId]: { ...(prev[vendorId] ?? defaultFulfillment()), ...patch } }));
+  }
+
+  // Bundled orders, grouped by their delivery time, in cart order.
+  const isBundled = (g: VendorGroup) => {
+    const f = fOf(g.vendorId);
+    return f.type === "delivery" && f.bundled && !!f.time.window;
+  };
+  const bundleTimes: string[] = [];
+  const bundleMembers: Record<string, VendorGroup[]> = {};
+  for (const g of vendorGroups) {
+    if (!isBundled(g)) continue;
+    const key = fOf(g.vendorId).time.window!.toISOString();
+    if (!bundleMembers[key]) {
+      bundleMembers[key] = [];
+      bundleTimes.push(key);
+    }
+    bundleMembers[key].push(g);
+  }
+
+  /** Bundling needs a time; default to one already used by another bundle, if this kitchen is open then. */
+  function toggleBundle(group: VendorGroup, on: boolean) {
+    const f = fOf(group.vendorId);
+    if (!on) {
+      updateFulfillment(group.vendorId, { bundled: false });
+      return;
+    }
+    let time: DeliveryTimeUI = { ...f.time, when: "scheduled" };
+    if (!time.window) {
+      for (const key of bundleTimes) {
+        const candidate = new Date(key);
+        for (const dayOffset of [0, 1]) {
+          const windows = generateDeliveryWindows([group.hours], addDaysYMD(chicagoTodayYMD(), dayOffset));
+          if (windows.some((w) => w.getTime() === candidate.getTime())) {
+            time = { when: "scheduled", dayOffset, window: candidate };
+            break;
+          }
+        }
+        if (time.window) break;
+      }
+    }
+    updateFulfillment(group.vendorId, { bundled: true, time });
   }
 
   async function updateQuantity(itemId: string, quantity: number) {
-    if (quantity <= 0) {
-      await supabase.from("cart_items").delete().eq("id", itemId);
-    } else {
-      await supabase.from("cart_items").update({ quantity }).eq("id", itemId);
-    }
+    if (quantity <= 0) await supabase.from("cart_items").delete().eq("id", itemId);
+    else await supabase.from("cart_items").update({ quantity }).eq("id", itemId);
     invalidateCart();
   }
 
@@ -135,60 +160,26 @@ export default function Cart() {
     }
   }
 
-  async function geocode(vendorId: string) {
-    const f = fulfillments[vendorId];
-    if (!f) return;
-    if (!f.addressLine1.trim() || !f.city.trim() || !f.state.trim() || !f.zip.trim()) {
-      updateFulfillment(vendorId, { error: "Fill in the full address first." });
-      return;
-    }
-    if (!MAPBOX_TOKEN) {
-      updateFulfillment(vendorId, { error: "Mapbox isn't configured." });
-      return;
-    }
-    updateFulfillment(vendorId, { geocoding: true, error: null });
-    try {
-      const query = encodeURIComponent(`${f.addressLine1}, ${f.city}, ${f.state} ${f.zip}`);
-      const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${query}.json?access_token=${MAPBOX_TOKEN}&limit=1&country=us`
-      );
-      const json = await res.json();
-      const feature = json.features?.[0];
-      if (!feature) {
-        updateFulfillment(vendorId, { geocoding: false, error: "Couldn't find that address." });
-        return;
-      }
-      const [lng, lat] = feature.center as [number, number];
-      updateFulfillment(vendorId, { geocoding: false, coords: { lat, lng } });
-    } catch {
-      updateFulfillment(vendorId, { geocoding: false, error: "Couldn't reach Mapbox. Try again." });
-    }
-  }
-
   // Stripe Direct charges (HANDOFF.md §39): each kitchen is its own checkout
-  // and its own charge on that cook's Stripe account.
+  // and its own charge on that cook's Stripe account. A bundled kitchen left
+  // on its own checks out here too, with the bundle's time and address.
   const checkout = useMutation({
-    mutationFn: async ({ vendorId, vendorName }: { vendorId: string; vendorName: string }) => {
+    mutationFn: async ({ vendorId, vendorName, useBundleAddress }: { vendorId: string; vendorName: string; useBundleAddress?: boolean }) => {
       if (!cartQuery.data) throw new Error("No cart");
-      const f = fulfillments[vendorId];
-      if (!f) throw new Error(`Missing fulfillment for ${vendorName}`);
+      const f = fOf(vendorId);
       let fulfillment: Record<string, unknown>;
       if (f.type === "pickup") {
         if (!f.slot) throw new Error(`Pick a pickup time for ${vendorName}`);
         fulfillment = { type: "pickup", pickupAt: f.slot.toISOString() };
       } else {
-        if (!f.coords) throw new Error(`Confirm the delivery address for ${vendorName}`);
+        const address = toDeliveryAddress(useBundleAddress ? bundleAddress : f.address);
+        if (!address) throw new Error(`Confirm the delivery address for ${vendorName}`);
+        const scheduled = f.bundled || f.time.when === "scheduled";
+        if (scheduled && !f.time.window) throw new Error(`Pick a delivery time for ${vendorName}`);
         fulfillment = {
           type: "delivery",
-          deliveryAddress: {
-            line1: f.addressLine1,
-            city: f.city,
-            state: f.state,
-            zip: f.zip,
-            lat: f.coords.lat,
-            lng: f.coords.lng,
-            instructions: f.instructions || undefined,
-          },
+          deliveryAddress: address,
+          ...(scheduled ? { deliveryWindowAt: f.time.window!.toISOString() } : {}),
         };
       }
       return invokeFunction<{
@@ -198,12 +189,7 @@ export default function Cart() {
         orderId: string;
         vendorName?: string;
         breakdown?: unknown;
-      }>("checkout-create-payment-intent", {
-        cartId: cartQuery.data.id,
-        vendorId,
-        fulfillment,
-        checkoutVersion: 2,
-      });
+      }>("checkout-create-payment-intent", { cartId: cartQuery.data.id, vendorId, fulfillment, checkoutVersion: 2 });
     },
     onSuccess: (data) => {
       router.push({
@@ -218,8 +204,29 @@ export default function Cart() {
         },
       });
     },
-    onError: (err, variables) => setCheckoutError({ vendorId: variables.vendorId, message: (err as Error).message }),
+    onError: (err, variables) => setCheckoutError({ key: variables.vendorId, message: (err as Error).message }),
   });
+
+  // One bundle: several kitchens, one driver, one delivery fee (§40).
+  const bundleCheckout = useMutation({
+    mutationFn: async ({ vendorIds, windowAt }: { key: string; vendorIds: string[]; windowAt: Date }) => {
+      if (!cartQuery.data) throw new Error("No cart");
+      const address = toDeliveryAddress(bundleAddress);
+      if (!address) throw new Error("Confirm the delivery address first.");
+      return invokeFunction<{ mode: "bundle"; clientSecret: string; bundleId: string; orderIds: string[]; breakdown: unknown }>(
+        "checkout-create-bundle",
+        { cartId: cartQuery.data.id, vendorIds, windowAt: windowAt.toISOString(), deliveryAddress: address, checkoutVersion: 3 }
+      );
+    },
+    onSuccess: (data) => {
+      router.push({
+        pathname: "/(app)/checkout",
+        params: { mode: "bundle", clientSecret: data.clientSecret, bundleId: data.bundleId, orderId: data.orderIds[0] ?? "", breakdown: JSON.stringify(data.breakdown) },
+      });
+    },
+    onError: (err, variables) => setCheckoutError({ key: variables.key, message: (err as Error).message }),
+  });
+  const busy = checkout.isPending || bundleCheckout.isPending;
 
   if (itemsQuery.isLoading || cartQuery.isLoading) {
     return (
@@ -228,6 +235,169 @@ export default function Cart() {
       </View>
     );
   }
+
+  function itemRows(group: VendorGroup) {
+    return group.items.map((item) => {
+      const menuItem = item.menu_items as unknown as { name: string };
+      return (
+        <View key={item.id} className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {/* On a narrow screen the controls drop below the name instead of squeezing it. */}
+          <Text className="shrink grow basis-[90px] text-white">{menuItem.name}</Text>
+          <View className="ml-auto flex-row items-center gap-3">
+            <Pressable onPress={() => updateQuantity(item.id, item.quantity - 1)}>
+              <Text className="text-lg text-white/70">-</Text>
+            </Pressable>
+            <Text className="w-6 text-center text-white">{item.quantity}</Text>
+            <Pressable onPress={() => updateQuantity(item.id, item.quantity + 1)}>
+              <Text className="text-lg text-white/70">+</Text>
+            </Pressable>
+            <Text className="w-16 text-right text-white/80">{formatCents(item.unit_price_cents * item.quantity)}</Text>
+            <Pressable onPress={() => removeItem(item.id)}>
+              <Text className="text-sm text-red-400">Remove</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    });
+  }
+
+  function checkoutButton(key: string, label: string, onPress: () => void) {
+    const pending =
+      (checkout.isPending && checkout.variables?.vendorId === key) || (bundleCheckout.isPending && bundleCheckout.variables?.key === key);
+    return (
+      <>
+        {checkoutError?.key === key && <Text className="text-red-400">{checkoutError.message}</Text>}
+        <Pressable
+          className="items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
+          disabled={busy}
+          onPress={() => {
+            setCheckoutError(null);
+            onPress();
+          }}
+        >
+          {pending ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">{label}</Text>}
+        </Pressable>
+      </>
+    );
+  }
+
+  /** One kitchen's card. Inside a bundle it has no address or checkout of its own. */
+  function vendorCard(group: VendorGroup, inBundle: boolean) {
+    const f = fOf(group.vendorId);
+    const slots = f.type === "pickup" ? generatePickupSlots(group.hours, addDaysYMD(chicagoTodayYMD(), f.dayOffset)) : [];
+
+    return (
+      <View key={group.vendorId} className={`gap-3 rounded-lg p-4 ${inBundle ? "border border-white/10 bg-white/5" : "bg-white/5"}`}>
+        <Text className="text-lg font-semibold text-white">{group.vendorName}</Text>
+        {itemRows(group)}
+
+        <View className="mt-2 flex-row gap-2">
+          {(["pickup", "delivery"] as const).map((type) => (
+            <Pressable
+              key={type}
+              className={`flex-1 items-center rounded-md border py-2 ${f.type === type ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
+              onPress={() => updateFulfillment(group.vendorId, { type })}
+            >
+              <Text className={f.type === type ? "text-cotto-accent" : "text-white/70"}>{type === "pickup" ? "Pickup" : "Delivery"}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {f.type === "pickup" ? (
+          <View className="gap-2">
+            <View className="flex-row flex-wrap gap-2">
+              {DAY_LABELS.map((label, i) => (
+                <Pressable
+                  key={label}
+                  className={`rounded-full border px-3 py-1.5 ${f.dayOffset === i ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
+                  onPress={() => updateFulfillment(group.vendorId, { dayOffset: i, slot: null })}
+                >
+                  <Text className={f.dayOffset === i ? "text-cotto-accent" : "text-white/70"}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {slots.length === 0 ? (
+              <Text className="text-sm text-white/50">No pickup slots left that day.</Text>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {slots.map((slot) => {
+                  const selected = f.slot?.getTime() === slot.getTime();
+                  return (
+                    <Pressable
+                      key={slot.toISOString()}
+                      className={`rounded-full border px-3 py-1.5 ${selected ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
+                      onPress={() => updateFulfillment(group.vendorId, { slot })}
+                    >
+                      <Text className={selected ? "text-cotto-accent" : "text-white/70"}>{formatClock(slot)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+        ) : (
+          <View className="gap-3">
+            <DeliveryTimePicker
+              hours={group.hours}
+              value={f.time}
+              asapAllowed={!f.bundled}
+              onChange={(patch) => updateFulfillment(group.vendorId, { time: { ...f.time, ...patch } })}
+            />
+            <View className="flex-row items-center justify-between gap-3 rounded-md bg-white/5 px-3 py-2">
+              <View className="flex-1">
+                <Text className="text-white">Bundle with my other deliveries</Text>
+                <Text className="text-xs text-white/50">One driver brings every bundled kitchen at the same time.</Text>
+              </View>
+              <Switch value={f.bundled} onValueChange={(on) => toggleBundle(group, on)} />
+            </View>
+            {f.bundled && !f.time.window && <Text className="text-sm text-white/60">Pick a delivery time to bundle this order.</Text>}
+            {!inBundle && !f.bundled && <AddressFields value={f.address} onChange={(patch) => updateFulfillment(group.vendorId, { address: { ...f.address, ...patch } })} />}
+          </View>
+        )}
+
+        {!inBundle && (
+          <View className="mt-2 gap-2 border-t border-white/10 pt-3">
+            <View className="flex-row justify-between">
+              <Text className="text-white/70">Subtotal</Text>
+              <Text className="text-white">{formatCents(subtotalOf(group))}</Text>
+            </View>
+            {checkoutButton(group.vendorId, `Check out ${group.vendorName}`, () =>
+              checkout.mutate({ vendorId: group.vendorId, vendorName: group.vendorName })
+            )}
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  /** Every bundled order at one delivery time, with the shared address and prices. */
+  function bundleSection(timeKey: string) {
+    const members = bundleMembers[timeKey];
+    return (
+      <BundleSection
+        key={`bundle-${timeKey}`}
+        cartId={cartQuery.data?.id}
+        windowAt={new Date(timeKey)}
+        members={members}
+        address={bundleAddress}
+        onAddressChange={(patch) => setBundleAddress((a) => ({ ...a, ...patch }))}
+        renderCard={(g) => vendorCard(g, true)}
+        renderCheckout={checkoutButton}
+        onCheckoutBundle={(key, vendorIds) => bundleCheckout.mutate({ key, vendorIds, windowAt: new Date(timeKey) })}
+        onCheckoutSingle={(g) => checkout.mutate({ vendorId: g.vendorId, vendorName: g.vendorName, useBundleAddress: true })}
+      />
+    );
+  }
+
+  // Bundled orders move together: each bundle renders where its first order sits.
+  const rendered = new Set<string>();
+  const sections = vendorGroups.map((group) => {
+    if (!isBundled(group)) return vendorCard(group, false);
+    const key = fOf(group.vendorId).time.window!.toISOString();
+    if (rendered.has(key)) return null;
+    rendered.add(key);
+    return bundleSection(key);
+  });
 
   return (
     <ScrollView
@@ -258,190 +428,125 @@ export default function Cart() {
           ))}
       </View>
 
-      {vendorGroups.length === 0 ? (
-        <Text className="text-white/60">Your cart is empty. Add a dish from a vendor's storefront.</Text>
-      ) : (
-        vendorGroups.map((group) => {
-          const f = fulfillments[group.vendorId] ?? defaultFulfillment();
-          const today = chicagoTodayYMD();
-          const selectedYMD = addDaysYMD(today, f.dayOffset);
-          const slots = generatePickupSlots(group.hours, selectedYMD);
-          const groupSubtotalCents = group.items.reduce((sum, i) => sum + i.unit_price_cents * i.quantity, 0);
-
-          return (
-            <View key={group.vendorId} className="gap-3 rounded-lg bg-white/5 p-4">
-              <Text className="text-lg font-semibold text-white">{group.vendorName}</Text>
-
-              {group.items.map((item) => {
-                const menuItem = item.menu_items as unknown as { name: string };
-                return (
-                  <View key={item.id} className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    {/* On a narrow screen the controls drop below the name instead of squeezing it. */}
-                    <Text className="shrink grow basis-[90px] text-white">{menuItem.name}</Text>
-                    <View className="ml-auto flex-row items-center gap-3">
-                      <Pressable onPress={() => updateQuantity(item.id, item.quantity - 1)}>
-                        <Text className="text-lg text-white/70">-</Text>
-                      </Pressable>
-                      <Text className="w-6 text-center text-white">{item.quantity}</Text>
-                      <Pressable onPress={() => updateQuantity(item.id, item.quantity + 1)}>
-                        <Text className="text-lg text-white/70">+</Text>
-                      </Pressable>
-                      <Text className="w-16 text-right text-white/80">
-                        ${((item.unit_price_cents * item.quantity) / 100).toFixed(2)}
-                      </Text>
-                      <Pressable onPress={() => removeItem(item.id)}>
-                        <Text className="text-sm text-red-400">Remove</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })}
-
-              <View className="mt-2 flex-row gap-2">
-                <Pressable
-                  className={`flex-1 items-center rounded-md border py-2 ${f.type === "pickup" ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-                  onPress={() => updateFulfillment(group.vendorId, { type: "pickup" })}
-                >
-                  <Text className={f.type === "pickup" ? "text-cotto-accent" : "text-white/70"}>Pickup</Text>
-                </Pressable>
-                <Pressable
-                  className={`flex-1 items-center rounded-md border py-2 ${f.type === "delivery" ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-                  onPress={() => updateFulfillment(group.vendorId, { type: "delivery" })}
-                >
-                  <Text className={f.type === "delivery" ? "text-cotto-accent" : "text-white/70"}>Delivery</Text>
-                </Pressable>
-              </View>
-
-              {f.type === "pickup" ? (
-                <View className="gap-2">
-                  <View className="flex-row flex-wrap gap-2">
-                    {DAY_LABELS.map((label, i) => (
-                      <Pressable
-                        key={label}
-                        className={`rounded-full border px-3 py-1.5 ${f.dayOffset === i ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-                        onPress={() => updateFulfillment(group.vendorId, { dayOffset: i, slot: null })}
-                      >
-                        <Text className={f.dayOffset === i ? "text-cotto-accent" : "text-white/70"}>{label}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  {slots.length === 0 ? (
-                    <Text className="text-sm text-white/50">No pickup slots left that day.</Text>
-                  ) : (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                      {slots.map((slot) => {
-                        const parts = chicagoPartsOf(slot);
-                        const hour12 = parts.hour % 12 === 0 ? 12 : parts.hour % 12;
-                        const ampm = parts.hour < 12 ? "AM" : "PM";
-                        const label = `${hour12}:${String(parts.minute).padStart(2, "0")} ${ampm}`;
-                        const selected = f.slot?.getTime() === slot.getTime();
-                        return (
-                          <Pressable
-                            key={slot.toISOString()}
-                            className={`rounded-full border px-3 py-1.5 ${selected ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-                            onPress={() => updateFulfillment(group.vendorId, { slot })}
-                          >
-                            <Text className={selected ? "text-cotto-accent" : "text-white/70"}>{label}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
-                  )}
-                </View>
-              ) : (
-                <View className="gap-2">
-                  <TextInput
-                    className="rounded-md bg-white/10 px-3 py-2 text-white"
-                    placeholder="Street address"
-                    placeholderTextColor="#9CA3AF"
-                    value={f.addressLine1}
-                    onChangeText={(t) => updateFulfillment(group.vendorId, { addressLine1: t, coords: null })}
-                  />
-                  <View className="flex-row gap-2">
-                    <TextInput
-                      className="flex-1 rounded-md bg-white/10 px-3 py-2 text-white"
-                      placeholder="City"
-                      placeholderTextColor="#9CA3AF"
-                      value={f.city}
-                      onChangeText={(t) => updateFulfillment(group.vendorId, { city: t, coords: null })}
-                    />
-                    <TextInput
-                      className="w-14 rounded-md bg-white/10 px-3 py-2 text-white"
-                      placeholder="IL"
-                      placeholderTextColor="#9CA3AF"
-                      maxLength={2}
-                      autoCapitalize="characters"
-                      value={f.state}
-                      onChangeText={(t) => updateFulfillment(group.vendorId, { state: t, coords: null })}
-                    />
-                    <TextInput
-                      className="w-20 rounded-md bg-white/10 px-3 py-2 text-white"
-                      placeholder="ZIP"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="number-pad"
-                      maxLength={5}
-                      value={f.zip}
-                      onChangeText={(t) => updateFulfillment(group.vendorId, { zip: t, coords: null })}
-                    />
-                  </View>
-                  <TextInput
-                    className="rounded-md bg-white/10 px-3 py-2 text-white"
-                    placeholder="Delivery instructions (optional)"
-                    placeholderTextColor="#9CA3AF"
-                    value={f.instructions}
-                    onChangeText={(t) => updateFulfillment(group.vendorId, { instructions: t })}
-                  />
-                  <Pressable
-                    className="items-center rounded-md border border-white/20 py-2 disabled:opacity-50"
-                    disabled={f.geocoding}
-                    onPress={() => geocode(group.vendorId)}
-                  >
-                    {f.geocoding ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text className="text-white">{f.coords ? "Address confirmed" : "Confirm address"}</Text>
-                    )}
-                  </Pressable>
-                </View>
-              )}
-              {f.error && <Text className="text-sm text-red-400">{f.error}</Text>}
-
-              <View className="mt-2 gap-2 border-t border-white/10 pt-3">
-                <View className="flex-row justify-between">
-                  <Text className="text-white/70">Subtotal</Text>
-                  <Text className="text-white">${(groupSubtotalCents / 100).toFixed(2)}</Text>
-                </View>
-                {checkoutError?.vendorId === group.vendorId && (
-                  <Text className="text-red-400">{checkoutError.message}</Text>
-                )}
-                <Pressable
-                  className="items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
-                  disabled={checkout.isPending}
-                  onPress={() => {
-                    setCheckoutError(null);
-                    checkout.mutate({ vendorId: group.vendorId, vendorName: group.vendorName });
-                  }}
-                >
-                  {checkout.isPending && checkout.variables?.vendorId === group.vendorId ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text className="font-semibold text-white">Check out {group.vendorName}</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          );
-        })
-      )}
+      {vendorGroups.length === 0 ? <Text className="text-white/60">Your cart is empty. Add a dish from a vendor's storefront.</Text> : sections}
 
       {vendorGroups.length > 0 && (
         <Text className="text-xs text-white/40">
-          {vendorGroups.length > 1
-            ? "Each kitchen is checked out and paid separately. "
-            : ""}
+          {vendorGroups.length > 1 ? "Each kitchen is checked out separately, except a bundle, which is paid in one go. " : ""}
           You'll see the delivery fee, tax and total before entering payment.
         </Text>
       )}
     </ScrollView>
+  );
+}
+
+function BundleSection({
+  cartId,
+  windowAt,
+  members,
+  address,
+  onAddressChange,
+  renderCard,
+  renderCheckout,
+  onCheckoutBundle,
+  onCheckoutSingle,
+}: {
+  cartId: string | undefined;
+  windowAt: Date;
+  members: VendorGroup[];
+  address: AddressUI;
+  onAddressChange: (patch: Partial<AddressUI>) => void;
+  renderCard: (g: VendorGroup) => React.ReactNode;
+  renderCheckout: (key: string, label: string, onPress: () => void) => React.ReactNode;
+  onCheckoutBundle: (key: string, vendorIds: string[]) => void;
+  onCheckoutSingle: (g: VendorGroup) => void;
+}) {
+  const deliveryAddress = toDeliveryAddress(address);
+  const quote = useBundleQuote({ cartId, vendorIds: members.map((m) => m.vendorId), windowAt, address: deliveryAddress });
+  const byId = new Map(members.map((m) => [m.vendorId, m]));
+  const names = (ids: string[]) => ids.map((id) => byId.get(id)?.vendorName ?? "Kitchen").join(", ");
+
+  function bundleBox(b: QuotedBundle, i: number, count: number) {
+    const key = `bundle-${windowAt.toISOString()}-${b.vendorIds.join(",")}`;
+    const food = b.vendorIds.reduce((sum, id) => sum + (byId.get(id) ? subtotalOf(byId.get(id)!) : 0), 0);
+    const saves = b.separateDeliveryFeeCents - b.deliveryFeeCents;
+    return (
+      <View key={key} className="gap-2 rounded-md border border-cotto-accent/40 p-3">
+        <Text className="font-semibold text-white">{count > 1 ? `Bundle ${i + 1}: ` : ""}{names(b.vendorIds)}</Text>
+        <Text className="text-sm text-white/60">
+          {b.vendorIds.length} stops, {b.routeMiles.toFixed(1)} mi route
+        </Text>
+        {/* Side by side (founder, §40): the bundle can cost more when kitchens are in opposite directions. */}
+        <View className="flex-row flex-wrap gap-2">
+          <View className="min-w-[130px] flex-1 rounded-md bg-cotto-accent/15 p-2">
+            <Text className="text-xs text-white/60">Bundled delivery</Text>
+            <Text className="font-semibold text-white">{formatCents(b.deliveryFeeCents)}</Text>
+          </View>
+          <View className="min-w-[130px] flex-1 rounded-md bg-white/5 p-2">
+            <Text className="text-xs text-white/60">Separate deliveries</Text>
+            <Text className="font-semibold text-white">{formatCents(b.separateDeliveryFeeCents)}</Text>
+          </View>
+        </View>
+        <Text className={`text-xs ${saves >= 0 ? "text-white/50" : "text-amber-300"}`}>
+          {saves > 0
+            ? `Bundling saves ${formatCents(saves)} on delivery.`
+            : saves < 0
+              ? `Bundling costs ${formatCents(-saves)} more here (the kitchens are far apart). Turn bundling off on an order to deliver it separately.`
+              : "Same delivery price either way."}
+        </Text>
+        <View className="flex-row justify-between">
+          <Text className="text-white/70">Food subtotal</Text>
+          <Text className="text-white">{formatCents(food)}</Text>
+        </View>
+        {renderCheckout(key, `Check out bundle · ${b.vendorIds.length} kitchens`, () => onCheckoutBundle(key, b.vendorIds))}
+      </View>
+    );
+  }
+
+  return (
+    <View className="gap-3 rounded-lg border border-cotto-accent/60 p-3">
+      <View className="gap-0.5">
+        <Text className="text-lg font-semibold text-cotto-accent">Bundled delivery</Text>
+        <Text className="text-sm text-white/60">Food ready {formatDayClock(windowAt)}, one driver, one delivery.</Text>
+      </View>
+      {members.map((g) => renderCard(g))}
+
+      <Text className="font-semibold text-white">Deliver to</Text>
+      <AddressFields value={address} onChange={onAddressChange} />
+
+      {members.length < 2 ? (
+        <View className="gap-2">
+          <Text className="text-sm text-white/60">
+            Pick {formatClock(windowAt)} on another delivery order and turn on bundling to share one driver.
+          </Text>
+          {renderCheckout(members[0].vendorId, `Check out ${members[0].vendorName}`, () => onCheckoutSingle(members[0]))}
+        </View>
+      ) : !deliveryAddress ? (
+        <Text className="text-sm text-white/60">Confirm the address to see bundle prices.</Text>
+      ) : quote.isLoading ? (
+        <ActivityIndicator color="#D96A3E" />
+      ) : quote.error ? (
+        <Text className="text-sm text-red-400">{(quote.error as Error).message}</Text>
+      ) : quote.data ? (
+        <View className="gap-3">
+          {quote.data.bundles.map((b, i) => bundleBox(b, i, quote.data!.bundles.length))}
+          {quote.data.singles.map((id) => {
+            const g = byId.get(id);
+            if (!g) return null;
+            const k = quote.data!.kitchens[id];
+            return (
+              <View key={id} className="gap-2 rounded-md border border-white/10 p-3">
+                <Text className="font-semibold text-white">{g.vendorName}, delivered on its own</Text>
+                <Text className="text-sm text-white/60">
+                  Too far to share a route within the {quote.data!.maxRouteMiles}-mile bundle limit. Delivery{" "}
+                  {formatCents(k?.singleDeliveryFeeCents ?? 0)}.
+                </Text>
+                {renderCheckout(g.vendorId, `Check out ${g.vendorName}`, () => onCheckoutSingle(g))}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
   );
 }
