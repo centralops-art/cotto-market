@@ -18,6 +18,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type Stripe from "npm:stripe@17";
 import { recordTaxTransaction } from "./stripe-tax.ts";
+import { cancelDeliveryBundle, settleDeliveryBundle, type BundleSettleResult } from "./bundle-checkout.ts";
 
 export type SettleResult =
   | { status: "paid" }
@@ -27,7 +28,7 @@ export type SettleResult =
   | { status: "requires_action"; clientSecret: string; stripeAccountId: string }
   | { status: "failed"; message: string };
 
-interface DirectSuborder {
+export interface DirectSuborder {
   id: string;
   order_id: string;
   vendor_id: string;
@@ -42,10 +43,12 @@ interface DirectSuborder {
   vendor_payout_cents: number;
   stripe_tax_calculation_id: string | null;
   stripe_tax_transaction_id: string | null;
+  // Bundled delivery (§40): settled with the whole bundle.
+  delivery_bundle_id: string | null;
 }
 
-const SUBORDER_COLUMNS =
-  "id, order_id, vendor_id, fulfillment, charge_model, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, subtotal_cents, tax_cents, platform_fee_cents, vendor_payout_cents, stripe_tax_calculation_id, stripe_tax_transaction_id";
+export const SUBORDER_COLUMNS =
+  "id, order_id, vendor_id, fulfillment, charge_model, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, subtotal_cents, tax_cents, platform_fee_cents, vendor_payout_cents, stripe_tax_calculation_id, stripe_tax_transaction_id, delivery_bundle_id";
 
 async function audit(service: SupabaseClient, action: string, orderId: string, reason: string, metadata: Record<string, unknown> = {}) {
   await service.from("audit_log").insert({ action, target_table: "orders", target_id: orderId, reason, metadata });
@@ -79,6 +82,10 @@ export async function cancelDirectOrder(
   const loaded = await loadOrder(service, orderId);
   if (!loaded || loaded.order.status !== "pending_payment") return;
   const { suborder } = loaded;
+  if (suborder.delivery_bundle_id) {
+    // A bundled kitchen is cancelled with its bundle.
+    return cancelDeliveryBundle(service, stripe, suborder.delivery_bundle_id, reason);
+  }
 
   if (suborder.stripe_payment_intent_id) {
     try {
@@ -123,11 +130,15 @@ export async function settleDirectOrder(
   service: SupabaseClient,
   stripe: Stripe,
   orderId: string,
-  opts: { allowCharge: boolean }
-): Promise<SettleResult> {
+  opts: { allowCharge: boolean; abandon?: boolean }
+): Promise<SettleResult | BundleSettleResult> {
   const loaded = await loadOrder(service, orderId);
   if (!loaded) throw new Error(`Order ${orderId} not found`);
   const { order, suborder } = loaded;
+  if (suborder.delivery_bundle_id) {
+    // Webhooks and retries for one bundled kitchen settle the whole bundle.
+    return settleDeliveryBundle(service, stripe, suborder.delivery_bundle_id, opts);
+  }
   if (order.status === "paid") return { status: "paid" };
   if (order.status !== "pending_payment") return { status: "cancelled" };
 
@@ -241,7 +252,7 @@ export async function settleDirectOrder(
 // Marks the order paid and does the one-time side effects. The conditional
 // update makes exactly one caller the winner, so tax recording, cart cleanup
 // and emails happen once even if several callers settle at the same time.
-async function finalizeDirectOrder(
+export async function finalizeDirectOrder(
   service: SupabaseClient,
   stripe: Stripe,
   order: { id: string; cart_id: string | null; customer_profile_id: string; total_cents: number },
