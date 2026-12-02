@@ -4,12 +4,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useAuth } from "../../src/lib/auth-context";
-import { formatDeliveryMiles, parseCheckoutBreakdownParam } from "../../src/lib/checkout-breakdown";
+import { formatDeliveryMiles, parseBundleBreakdownParam, parseCheckoutBreakdownParam } from "../../src/lib/checkout-breakdown";
 import { invokeFunction } from "../../src/lib/invoke-function";
 import { setStripeAccount } from "../../src/lib/stripe-config";
+import { formatDayClock } from "../../src/features/cart/time";
 
 type CompleteResult =
-  | { status: "paid" | "processing" | "awaiting_payment" | "cancelled"; message?: string }
+  | { status: "paid"; droppedKitchens?: { vendorId: string; message: string }[] }
+  | { status: "processing" | "awaiting_payment" | "cancelled"; message?: string }
   | { status: "requires_action"; clientSecret: string; stripeAccountId: string }
   | { status: "failed"; message: string };
 
@@ -23,23 +25,30 @@ function Row({ label, value, bold = false }: { label: string; value: string; bol
 }
 
 /**
- * One kitchen's checkout under Stripe Direct charges (HANDOFF.md §39).
+ * Checkout under Stripe Direct charges (HANDOFF.md §39).
  *
  * pickup:   PaymentSheet pays the food directly on the cook's Stripe account.
  * delivery: PaymentSheet authorizes Cotto's delivery fee and saves the card;
  *           checkout-complete then charges the food on the cook's account
  *           with that card (3DS, if asked, runs against the cook's account).
+ * bundle:   (§40) like delivery, for several kitchens at once: one delivery
+ *           fee on Cotto, then each kitchen's food on that cook's account.
+ *           A kitchen whose charge fails is dropped and the delivery fee
+ *           re-priced; the confirmation screen says which.
  */
 export default function Checkout() {
-  const { mode, clientSecret, stripeAccountId, orderId, vendorName, breakdown: breakdownParam } = useLocalSearchParams<{
-    mode: "pickup" | "delivery";
+  const { mode, clientSecret, stripeAccountId, orderId, bundleId, vendorName, breakdown: breakdownParam } = useLocalSearchParams<{
+    mode: "pickup" | "delivery" | "bundle";
     clientSecret: string;
     stripeAccountId?: string;
     orderId: string;
+    bundleId?: string;
     vendorName?: string;
     breakdown?: string;
   }>();
-  const breakdown = useMemo(() => parseCheckoutBreakdownParam(breakdownParam), [breakdownParam]);
+  const isBundle = mode === "bundle";
+  const breakdown = useMemo(() => (isBundle ? null : parseCheckoutBreakdownParam(breakdownParam)), [breakdownParam, isBundle]);
+  const bundle = useMemo(() => (isBundle ? parseBundleBreakdownParam(breakdownParam) : null), [breakdownParam, isBundle]);
   const router = useRouter();
   const { profile } = useAuth();
   const { initPaymentSheet, presentPaymentSheet, handleNextAction } = useStripe();
@@ -47,21 +56,25 @@ export default function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const isDelivery = mode === "delivery";
-  const kitchenName = vendorName || breakdown?.vendors[0]?.vendorName || "the kitchen";
+  // Bundle and delivery both pay Cotto first (the delivery fee hold).
+  const paysPlatform = mode === "delivery" || isBundle;
+  const kitchenName = isBundle
+    ? `${bundle?.kitchens.length ?? "Several"} kitchens, one delivery`
+    : vendorName || breakdown?.vendors[0]?.vendorName || "the kitchen";
+  const totalCents = isBundle ? bundle?.totalCents : breakdown?.totalCents;
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      // Pickup pays on the cook's account; delivery's PaymentSheet is on Cotto's.
-      await setStripeAccount(isDelivery ? undefined : stripeAccountId);
+      // Pickup pays on the cook's account; delivery and bundles pay Cotto's.
+      await setStripeAccount(paysPlatform ? undefined : stripeAccountId);
       const { error: initError } = await initPaymentSheet({
-        merchantDisplayName: isDelivery ? "Cotto" : kitchenName,
+        merchantDisplayName: paysPlatform ? "Cotto" : kitchenName,
         paymentIntentClientSecret: clientSecret,
         defaultBillingDetails: profile?.full_name ? { name: profile.full_name } : undefined,
-        // Delivery: the sheet's own amount is only the delivery-fee hold, so
-        // label the button with the full total the customer will pay.
-        primaryButtonLabel: isDelivery && breakdown ? `Pay ${formatCents(breakdown.totalCents)}` : undefined,
+        // The sheet's own amount is only the delivery-fee hold, so label the
+        // button with the full total the customer will pay.
+        primaryButtonLabel: paysPlatform && totalCents != null ? `Pay ${formatCents(totalCents)}` : undefined,
       });
       if (cancelled) return;
       if (initError) setError(initError.message);
@@ -71,25 +84,38 @@ export default function Checkout() {
       cancelled = true;
       void setStripeAccount();
     };
-  }, [clientSecret, stripeAccountId, isDelivery, kitchenName, breakdown, initPaymentSheet, profile?.full_name]);
+  }, [clientSecret, stripeAccountId, paysPlatform, kitchenName, totalCents, initPaymentSheet, profile?.full_name]);
+
+  function confirmationParams(dropped?: { vendorId: string }[]) {
+    if (!isBundle) return { orderId };
+    const names = (dropped ?? []).map((d) => bundle?.kitchens.find((k) => k.vendorId === d.vendorId)?.vendorName ?? "A kitchen");
+    return { bundleId: bundleId ?? "", dropped: names.join("|") };
+  }
 
   async function complete(): Promise<void> {
-    // At most a couple of rounds: one optional 3DS step, then the final settle.
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const result = await invokeFunction<CompleteResult>("checkout-complete", { orderId });
+    const body = isBundle ? { bundleId } : { orderId };
+    // One optional 3DS step per kitchen, then the final settle.
+    const rounds = isBundle ? (bundle?.kitchens.length ?? 1) * 2 + 1 : 3;
+    for (let attempt = 0; attempt < rounds; attempt++) {
+      const result = await invokeFunction<CompleteResult>("checkout-complete", body);
       if (result.status === "paid" || result.status === "processing") {
-        router.replace({ pathname: "/(app)/order-confirmation", params: { orderId } });
+        router.replace({
+          pathname: "/(app)/order-confirmation",
+          params: confirmationParams(result.status === "paid" ? result.droppedKitchens : undefined),
+        });
         return;
       }
       if (result.status === "requires_action") {
         await setStripeAccount(result.stripeAccountId);
         const { error: actionError } = await handleNextAction(result.clientSecret);
         await setStripeAccount();
-        if (actionError && actionError.code === "Canceled") {
+        if (actionError && actionError.code === "Canceled" && !isBundle) {
           // Let the server see the abandoned verification and release the hold.
-          await invokeFunction<CompleteResult>("checkout-complete", { orderId }).catch(() => null);
+          await invokeFunction<CompleteResult>("checkout-complete", body).catch(() => null);
           throw new Error("Card verification was cancelled. Your card hasn't been charged.");
         }
+        // Bundle: a cancelled verification fails that kitchen only; the next
+        // round drops it and goes ahead with the others.
         continue;
       }
       if (result.status === "failed") {
@@ -100,10 +126,10 @@ export default function Checkout() {
       }
       // awaiting_payment right after PaymentSheet succeeded: Stripe hasn't
       // caught up yet. The confirmation screen keeps checking.
-      router.replace({ pathname: "/(app)/order-confirmation", params: { orderId } });
+      router.replace({ pathname: "/(app)/order-confirmation", params: confirmationParams() });
       return;
     }
-    router.replace({ pathname: "/(app)/order-confirmation", params: { orderId } });
+    router.replace({ pathname: "/(app)/order-confirmation", params: confirmationParams() });
   }
 
   async function pay() {
@@ -133,16 +159,40 @@ export default function Checkout() {
       <Text className="text-center text-2xl font-bold text-white">Review your order</Text>
       <Text className="text-center text-white/70">{kitchenName}</Text>
 
-      {breakdown && vendor ? (
+      {isBundle && bundle ? (
+        <View className="gap-4 rounded-lg border border-white/10 p-4">
+          <Text className="text-sm text-white/60">Food ready {formatDayClock(new Date(bundle.deliveryWindowAt))}</Text>
+          <View className="gap-1">
+            {bundle.kitchens.map((k) => (
+              <Row key={k.vendorId} label={k.vendorName} value={formatCents(k.subtotalCents)} />
+            ))}
+            <Row label="Tax" value={formatCents(bundle.taxCents)} />
+          </View>
+          <View className="gap-1">
+            <Row
+              label={`Bundled delivery (${bundle.delivery.stopCount} stops, ${formatDeliveryMiles(bundle.delivery.routeMiles)})`}
+              value={formatCents(bundle.deliveryFeeCents)}
+            />
+            <Text className="text-xs text-white/40">
+              Base {formatCents(bundle.delivery.baseDeliveryFeeCents)} + distance {formatCents(bundle.delivery.distanceFeeCents)} + extra
+              stops {formatCents(bundle.delivery.stopFeesCents)}
+            </Text>
+          </View>
+          <View className="h-px bg-white/10" />
+          <Row label="Total" value={formatCents(bundle.totalCents)} bold />
+          <Text className="text-xs text-white/40">
+            You'll see one charge from each kitchen for its food, and {formatCents(bundle.deliveryFeeCents)} from Cotto for delivery. If a
+            kitchen's charge doesn't go through, that kitchen is left out and the delivery fee goes down to match.
+          </Text>
+        </View>
+      ) : breakdown && vendor ? (
         <View className="gap-4 rounded-lg border border-white/10 p-4">
           <View className="gap-1">
             <Row label="Food subtotal" value={formatCents(vendor.subtotalCents)} />
             <Row label="Tax" value={formatCents(vendor.taxCents)} />
             {vendor.fulfillment === "delivery" ? (
               <Row
-                label={
-                  vendor.deliveryMiles === null ? "Delivery fee" : `Delivery fee (${formatDeliveryMiles(vendor.deliveryMiles)})`
-                }
+                label={vendor.deliveryMiles === null ? "Delivery fee" : `Delivery fee (${formatDeliveryMiles(vendor.deliveryMiles)})`}
                 value={formatCents(vendor.deliveryFeeCents)}
               />
             ) : (
@@ -151,10 +201,10 @@ export default function Checkout() {
           </View>
           <View className="h-px bg-white/10" />
           <Row label="Total" value={formatCents(breakdown.totalCents)} bold />
-          {isDelivery && (
+          {mode === "delivery" && (
             <Text className="text-xs text-white/40">
-              You'll see two charges on your card: {formatCents(vendor.subtotalCents + vendor.taxCents)} from {kitchenName}{" "}
-              for your food, and {formatCents(vendor.deliveryFeeCents)} from Cotto for delivery.
+              You'll see two charges on your card: {formatCents(vendor.subtotalCents + vendor.taxCents)} from {kitchenName} for your food,
+              and {formatCents(vendor.deliveryFeeCents)} from Cotto for delivery.
             </Text>
           )}
         </View>
@@ -166,16 +216,12 @@ export default function Checkout() {
       {!ready ? (
         <ActivityIndicator color="#D96A3E" />
       ) : (
-        <Pressable
-          className="w-full items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
-          disabled={busy}
-          onPress={pay}
-        >
+        <Pressable className="w-full items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50" disabled={busy} onPress={pay}>
           {busy ? (
             <ActivityIndicator color="#fff" />
           ) : (
             <Text className="font-semibold text-white">
-              {breakdown ? `Continue to payment · ${formatCents(breakdown.totalCents)}` : "Continue to payment"}
+              {totalCents != null ? `Continue to payment · ${formatCents(totalCents)}` : "Continue to payment"}
             </Text>
           )}
         </Pressable>

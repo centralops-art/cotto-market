@@ -82,3 +82,43 @@ export function parseCheckoutBreakdownParam(param: string | undefined): Checkout
     return null;
   }
 }
+
+/**
+ * Bundled delivery (HANDOFF.md §40): price breakdown returned by
+ * `checkout-create-bundle`. One delivery fee for every kitchen in the bundle.
+ */
+export interface BundleBreakdown {
+  kitchens: { vendorId: string; vendorName: string; orderId: string; subtotalCents: number; taxCents: number }[];
+  delivery: {
+    baseDeliveryFeeCents: number;
+    distanceFeeCents: number;
+    stopFeesCents: number;
+    deliveryFeeCents: number;
+    routeMiles: number;
+    stopCount: number;
+  };
+  deliveryWindowAt: string;
+  subtotalCents: number;
+  taxCents: number;
+  deliveryFeeCents: number;
+  totalCents: number;
+}
+
+export function parseBundleBreakdownParam(param: string | undefined): BundleBreakdown | null {
+  if (!param) return null;
+  try {
+    const b = JSON.parse(param) as Record<string, unknown>;
+    if (!Array.isArray(b.kitchens) || b.kitchens.length === 0 || !b.delivery || typeof b.deliveryWindowAt !== "string") return null;
+    const kitchens = b.kitchens as Record<string, unknown>[];
+    if (kitchens.some((k) => typeof k.vendorId !== "string" || typeof k.vendorName !== "string" || !isCents(k.subtotalCents) || !isCents(k.taxCents))) {
+      return null;
+    }
+    const d = b.delivery as Record<string, unknown>;
+    if (![d.baseDeliveryFeeCents, d.distanceFeeCents, d.stopFeesCents, d.deliveryFeeCents].every(isCents)) return null;
+    if (typeof d.routeMiles !== "number" || typeof d.stopCount !== "number") return null;
+    if (![b.subtotalCents, b.taxCents, b.deliveryFeeCents, b.totalCents].every(isCents)) return null;
+    return b as unknown as BundleBreakdown;
+  } catch {
+    return null;
+  }
+}

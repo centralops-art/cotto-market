@@ -7,6 +7,7 @@ import { invokeFunction } from "../../../src/lib/invoke-function";
 import { MessageThread } from "../../../src/components/message-thread";
 import { PickupAddressLink } from "../../../src/components/pickup-address-link";
 import { TopBarButton } from "../../../src/components/top-bar-button";
+import { formatDayClock } from "../../../src/features/cart/time";
 
 const PICKUP_STEPS = ["received", "confirmed", "preparing", "ready", "completed"];
 const DELIVERY_STEPS = [
@@ -32,6 +33,8 @@ const STEP_LABELS: Record<string, string> = {
   en_route_to_customer: "Out for delivery",
   delivered: "Delivered",
   completed: "Completed",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
 };
 
 export default function OrderTracking() {
@@ -63,6 +66,23 @@ export default function OrderTracking() {
       const { data, error } = await supabase.rpc("suborder_driver_display_name", { so_id: id! });
       if (error) throw error;
       return data as string | null;
+    },
+  });
+
+  // Bundled delivery (§40): the other kitchens on the same driver's run.
+  const bundleId = (suborderQuery.data as { delivery_bundle_id?: string | null } | undefined)?.delivery_bundle_id ?? null;
+  const bundleStopsQuery = useQuery({
+    queryKey: ["order_tracking_bundle", bundleId],
+    enabled: !!bundleId,
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("vendor_suborders")
+        .select("id, status, vendors(storefront_name)")
+        .eq("delivery_bundle_id", bundleId!)
+        .order("bundle_stop_index");
+      if (error) throw error;
+      return (data ?? []) as unknown as { id: string; status: string; vendors: { storefront_name: string } | null }[];
     },
   });
 
@@ -108,8 +128,12 @@ export default function OrderTracking() {
     Alert.alert(
       choice === "pickup" ? "Switch to pickup?" : "Get a refund?",
       choice === "pickup"
-        ? "No driver has claimed this delivery yet. We'll refund your delivery fee and set a pickup time about 15 minutes from now."
-        : "No driver has claimed this delivery yet. We'll issue a full refund for this order.",
+        ? bundleId
+          ? "No driver has claimed your bundled delivery yet. This kitchen's order becomes a pickup about 15 minutes from now, and the bundle's delivery fee goes down for the kitchens left."
+          : "No driver has claimed this delivery yet. We'll refund your delivery fee and set a pickup time about 15 minutes from now."
+        : bundleId
+          ? "No driver has claimed your bundled delivery yet. We'll refund this kitchen's order, and the bundle's delivery fee goes down for the kitchens left."
+          : "No driver has claimed this delivery yet. We'll issue a full refund for this order.",
       [
         { text: "Cancel", style: "cancel" },
         { text: choice === "pickup" ? "Switch to pickup" : "Get refund", onPress: () => resolveOffer.mutate(choice) },
@@ -155,7 +179,26 @@ export default function OrderTracking() {
           {(suborder.delivery_address as { city: string }).city}
         </Text>
       )}
+      {suborder.fulfillment === "delivery" && (
+        <Text className="text-white/60">
+          {suborder.delivery_window_at ? `Food ready ${formatDayClock(new Date(suborder.delivery_window_at))}` : "Delivery: as soon as possible"}
+        </Text>
+      )}
       {suborder.delivery_instructions && <Text className="text-white/60">Instructions: {suborder.delivery_instructions}</Text>}
+      {bundleId && (bundleStopsQuery.data?.length ?? 0) > 0 && (
+        <View className="gap-2 rounded-lg border border-cotto-accent/40 p-4">
+          <Text className="font-semibold text-cotto-accent">Bundled delivery</Text>
+          <Text className="text-sm text-white/60">One driver picks up from every kitchen, then delivers once.</Text>
+          {bundleStopsQuery.data!.map((stop) => (
+            <View key={stop.id} className="flex-row items-center justify-between gap-3">
+              <Text className={`flex-1 ${stop.id === id ? "font-semibold text-white" : "text-white/80"}`}>
+                {stop.vendors?.storefront_name ?? "Kitchen"}
+              </Text>
+              <Text className="text-sm text-white/50">{STEP_LABELS[stop.status] ?? stop.status}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       {suborder.fulfillment === "delivery" && driverNameQuery.data && (
         <Text className="text-white/60">Driver: {driverNameQuery.data}</Text>
       )}
@@ -164,7 +207,9 @@ export default function OrderTracking() {
         <View className="gap-3 rounded-lg bg-amber-400/10 p-4">
           <Text className="font-semibold text-amber-400">No driver has claimed this delivery yet</Text>
           <Text className="text-sm text-white/70">
-            You can switch to pickup (we'll refund the delivery fee) or get a full refund.
+            {bundleId
+              ? "Choose for this kitchen: switch it to pickup, or get a refund for it. You can decide differently for each kitchen."
+              : "You can switch to pickup (we'll refund the delivery fee) or get a full refund."}
           </Text>
           <View className="flex-row gap-2">
             <Pressable

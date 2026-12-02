@@ -4452,6 +4452,44 @@ the other defaults stand.
    no-driver flow with mixed pickup/refund choices; old-build driver
    cannot claim a bundled stop; admin region fields save.
 
+**Step 6 progress (mobile, split into three PRs: 6a customer, 6b driver,
+6c cook "ready by"). Written here, not under "Progress" above, to avoid a
+merge clash with the step 5 PR.**
+- **6a, customer** (branch `feat/bundle-cart`, from `main`; needs the step 4
+  functions, already deployed):
+  - Cart: every delivery order has ASAP (default) or Schedule (Today /
+    Tomorrow, 15-min times from `generateDeliveryWindows`, 30+ min out,
+    kitchen open) and a "Bundle with my other deliveries" switch. Turning it
+    on needs a time; it picks the time of an existing bundle if this kitchen
+    is open then.
+  - Bundled orders at the same time move into one "Bundled delivery" box,
+    rendered where the first of them sits in the cart; unbundled orders stay
+    in place. The box has ONE shared address (`bundleAddress`); an order
+    switched out gets its own address field back.
+  - The box calls `checkout-quote-bundle` once the address is confirmed and
+    shows each planned bundle: kitchens, stops, route miles, **bundled vs
+    separate delivery price side by side** (amber note when bundling costs
+    more), food subtotal, "Check out bundle · N kitchens"
+    (`checkout-create-bundle`). Kitchens the quote leaves on their own get a
+    single-delivery checkout at the same time and address. One kitchen in
+    the box: hint to pick the same time on another order, plus its own
+    checkout.
+  - Checkout screen: `mode: "bundle"` (platform PaymentSheet, per-kitchen
+    food lines, delivery breakdown, `checkout-complete { bundleId }`, one 3DS
+    round per kitchen; a cancelled 3DS drops that kitchen only).
+  - Confirmation: `bundleId` (+ `dropped` names) shows the paid kitchens,
+    the charged delivery fee, and a note for kitchens left out (still in
+    the cart). All-failed bundle: "Payment didn't go through".
+  - Order tracking: "Food ready <time>" or "as soon as possible"; a
+    bundled order lists the other kitchens with their status; the
+    no-driver offer explains the per-kitchen choice.
+  - New: `src/features/cart/` (address state + fields, delivery time
+    picker, time formatting, `useBundleQuote`), bundle breakdown parser in
+    `src/lib/checkout-breakdown.ts`.
+  - Checked: mobile typecheck, lint, tests (25) pass. **Not run on a
+    device** (needs a signed-in customer); no native modules added, so the
+    dev client runs it without a new build.
+
 ---
 
 ## 41. Pick up here (2026-11-22): where things stand after the Direct charges switch
