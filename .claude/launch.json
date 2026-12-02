@@ -10,7 +10,7 @@
     {
       "name": "mobile",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "mobile", "start"],
+      "runtimeArgs": ["--filter", "mobile", "start", "--dev-client"],
       "port": 8081
     }
   ]
