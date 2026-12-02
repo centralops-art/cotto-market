@@ -4336,7 +4336,14 @@ limit).
     time. Anything picked up: never released; one dispatch email when no
     stop has progressed for 20 min (may fire while a driver waits on a late
     kitchen; it's only an email).
-  - Not deployed. `deno check`: only the 6 pre-existing `apiVersion`
+  - **Deployed to the test backend 2026-12-01** (founder: deploy, then
+    step 6), from this branch: `reprice-delivery-bundle`,
+    `update-delivery-status`, `update-suborder-status`,
+    `resolve-delivery-offer`, `cron-unclaimed-delivery-check`,
+    `cron-stuck-delivery-watchdog`. Signed-out calls get 401 and
+    `reprice-delivery-bundle` refuses anything but the service role (403).
+    The admin refund change goes live when this PR merges (Vercel).
+    `deno check`: only the 6 pre-existing `apiVersion`
     errors. Admin typecheck and lint clean. No end-to-end run yet (needs
     the step 6 app screens).
 
