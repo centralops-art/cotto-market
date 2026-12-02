@@ -248,7 +248,7 @@ both places.
 
 **Deploying an edge function**: `pnpm exec supabase functions deploy <name>
 --project-ref hlwatggikosoeejskujq` (add `--no-verify-jwt` only for
-`stripe-webhook`).
+`stripe-webhook` and `stripe-connect-webhook`; without it Stripe's calls are rejected).
 
 ---
 
@@ -4281,13 +4281,21 @@ limit).
       pre-existing in every Stripe function). **Careful:** running Deno
       inside the repo rewrites the root `package.json` (adds
       `workspaces`); check a copy outside the repo instead.
-    - **Not deployed or run live.** Needs 0073 on hosted, then deploy
-      `checkout-quote-bundle`, `checkout-create-bundle`,
-      `checkout-create-payment-intent`, `checkout-complete`,
-      `stripe-webhook`, `stripe-connect-webhook`,
-      `cron-direct-checkout-cleanup`. Current builds don't call the new
-      functions; the single-checkout change is optional and backward
-      compatible.
+    - **Applied and deployed to the test backend 2026-12-01** (founder's
+      OK): 0073 pushed, types regenerated into PR #66; the 7 functions
+      deployed from `feat/bundle-checkout`. **The two Stripe webhooks were
+      first deployed without `--no-verify-jwt` and rejected calls for ~2
+      minutes** before being redeployed with it (Stripe retries failed
+      deliveries, so nothing should be lost). **Always deploy
+      `stripe-webhook` and `stripe-connect-webhook` with `--no-verify-jwt`.**
+      After redeploy both answer "Missing stripe-signature header" (400) to
+      an unsigned call. Signed-out calls to the quote, create-bundle,
+      complete and single-checkout functions return 401 "Not signed in";
+      a one-kitchen bundle is refused (400).
+    - Not yet run end to end (needs a signed-in customer and the step 6
+      cart). The cleanup cron wasn't invoked by hand (its 5-minute schedule
+      runs it; failures land in `audit_log` as
+      `direct_checkout_cleanup_failed` / `bundle_checkout_cleanup_failed`).
 
 **Facts found while planning (they shape the plan):**
 - **Delivery has no scheduled time today.** Only pickup has 15-minute
