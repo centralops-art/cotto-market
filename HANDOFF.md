@@ -4124,6 +4124,32 @@ Changes after payment:
 Superseded suggestions: the 3-stop cap (replaced by the 10-mile route
 limit).
 
+### Step 6b, driver screens (branch `feat/bundle-driver`, from `main`)
+Kept in its own block so it doesn't clash with the 6a / step 5 PRs.
+- Deliveries tab, Available: bundles from `pool_delivery_bundles()` show
+  first, with a BUNDLE badge, stop count and route miles, every kitchen
+  name, "N of M kitchens ready", ready-by time, distance to the nearest
+  ready kitchen, and the estimated whole-run payout. "Claim bundle" calls
+  `claim_delivery_bundle` (with the chosen family driver) through the same
+  kitchen-conflict confirm as single claims, then opens the bundle screen.
+  Single cards now skip bundled kitchens (`delivery_bundle_id is null`).
+- My Queue: a bundle's kitchens collapse into one row ("Bundle · N
+  kitchens", "k of N picked up" / "Out for delivery"); the queue query now
+  includes kitchens still preparing (they hold a claim row in a bundle).
+- History: bundle claims (`delivery_bundle_claims`) listed with the one
+  payout; single history skips bundled kitchens.
+- New `app/(app)/deliveries/bundle/[id].tsx`: each kitchen with status,
+  pickup address (`suborder_pickup_location`), items, Open in Maps and
+  "Heading here" / "Picked up" (`update-delivery-status { suborderId }`);
+  drop-off address and map; "Out for delivery" (enabled once every kitchen
+  still in the run is picked up) then "Mark everything delivered"
+  (`{ bundleId, newStatus }`); release before the first pickup
+  (`release_delivery_bundle_claim`); change family driver before the first
+  pickup (`set_delivery_bundle_driver`); payout; message thread with the
+  customer (on the first kitchen's order).
+- `deliveries/[id].tsx` sends a bundled kitchen to the bundle screen.
+- Checked: mobile typecheck, lint, tests pass. Not run on a device.
+
 ### Technical challenges
 - **New `delivery_bundles` table** above suborders (customer, address,
   region, ordered stops, billed miles, fee breakdown, delivery PI id,
