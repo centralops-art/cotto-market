@@ -32,6 +32,23 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+// Bundled delivery (HANDOFF.md §40): one row per bundle from pool_delivery_bundles (0072).
+interface PoolBundle {
+  delivery_bundle_id: string;
+  delivery_window_at: string;
+  stop_count: number;
+  ready_stop_count: number;
+  route_miles: number;
+  driver_payout_estimate_cents: number;
+  dropoff_lat: number;
+  dropoff_lng: number;
+  stops: { suborder_id: string; vendor_id: string; storefront_name: string; status: string; stop_index: number; lat: number; lng: number }[];
+}
+
+function formatReadyBy(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+
 const QUEUE_STATUS_LABELS: Record<string, string> = {
   claimed: "Claimed",
   en_route_to_pickup: "Heading to pickup",
@@ -201,7 +218,8 @@ export default function Deliveries() {
         .from("vendor_suborders")
         .select("id, vendor_id, delivery_fee_cents, delivery_lat, delivery_lng, ready_at, vendors(storefront_name)")
         .eq("fulfillment", "delivery")
-        .eq("status", "ready");
+        .eq("status", "ready")
+        .is("delivery_bundle_id", null);
       if (error) throw error;
 
       // Kitchen coordinates aren't readable from vendors directly (§44);
@@ -224,6 +242,17 @@ export default function Deliveries() {
     },
   });
 
+  const bundlePoolQuery = useQuery({
+    queryKey: ["delivery_pool_bundles", vendor?.id],
+    enabled: !!vendor && locationStatus === "granted" && tab === "available",
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("pool_delivery_bundles");
+      if (error) throw error;
+      return (data ?? []) as unknown as PoolBundle[];
+    },
+  });
+
   // Base table is vendor_suborders, not delivery_claims -- a successfully
   // delivered/completed claim's released_at stays null forever (it was
   // never released, it finished normally), so filtering on delivery_claims
@@ -238,10 +267,10 @@ export default function Deliveries() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("vendor_suborders")
-        .select("id, status, vendors(storefront_name), delivery_claims!inner(id, claimed_at, driver_display_name)")
+        .select("id, status, delivery_bundle_id, vendors(storefront_name), delivery_claims!inner(id, claimed_at, driver_display_name)")
         .eq("delivery_claims.driver_vendor_id", vendor!.id)
         .is("delivery_claims.released_at", null)
-        .in("status", ["claimed", "en_route_to_pickup", "picked_up", "en_route_to_customer"])
+        .in("status", ["received", "confirmed", "preparing", "ready", "claimed", "en_route_to_pickup", "picked_up", "en_route_to_customer"])
         .order("claimed_at", { foreignTable: "delivery_claims", ascending: true });
       if (error) throw error;
       return data;
@@ -258,12 +287,45 @@ export default function Deliveries() {
           "id, status, vendors(storefront_name), delivery_claims!inner(id, claimed_at, delivered_at, released_at, driver_payout_cents)"
         )
         .eq("delivery_claims.driver_vendor_id", vendor!.id)
+        .is("delivery_bundle_id", null)
         .not("status", "in", "(claimed,en_route_to_pickup,picked_up,en_route_to_customer)")
         .order("claimed_at", { foreignTable: "delivery_claims", ascending: false })
         .limit(50);
       if (error) throw error;
       return data;
     },
+  });
+
+  const bundleHistoryQuery = useQuery({
+    queryKey: ["delivery_bundle_claims_history", vendor?.id],
+    enabled: !!vendor && tab === "history",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("delivery_bundle_claims")
+        .select("id, claimed_at, delivered_at, released_at, driver_payout_cents, delivery_bundle_id")
+        .eq("driver_vendor_id", vendor!.id)
+        .or("released_at.not.is.null,delivered_at.not.is.null")
+        .order("claimed_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const claimBundle = useMutation({
+    mutationFn: async (bundleId: string) => {
+      const { error } = await supabase.rpc(
+        "claim_delivery_bundle",
+        effectiveMemberId ? { p_bundle_id: bundleId, delivering_member_id: effectiveMemberId } : { p_bundle_id: bundleId }
+      );
+      if (error) throw error;
+    },
+    onSuccess: async (_data, bundleId) => {
+      await queryClient.invalidateQueries({ queryKey: ["delivery_pool_bundles", vendor?.id] });
+      await queryClient.invalidateQueries({ queryKey: ["delivery_claims_queue", vendor?.id] });
+      router.push({ pathname: "/(app)/deliveries/bundle/[id]", params: { id: bundleId } });
+    },
+    onError: (err) => Alert.alert("Couldn't claim this bundle", (err as Error).message),
   });
 
   const claim = useMutation({
@@ -289,13 +351,13 @@ export default function Deliveries() {
     onError: (err) => Alert.alert("Couldn't claim this order", (err as Error).message),
   });
 
-  function confirmAndClaim(suborderId: string, isOwnOrder: boolean) {
+  function confirmAndClaim(suborderId: string, isOwnOrder: boolean, doClaim: () => void = () => claim.mutate(suborderId)) {
     const openCount = openKitchenOrdersQuery.data ?? 0;
     // Delivering your own order (often a family member while the cook keeps
     // cooking) is exempt from the kitchen-conflict rule -- claim_delivery
     // skips it server-side too (migration 0060).
     if (openCount === 0 || isOwnOrder) {
-      claim.mutate(suborderId);
+      doClaim();
       return;
     }
     const regionName = vendor?.regions?.name ?? "This region";
@@ -312,13 +374,13 @@ export default function Deliveries() {
       `You still have ${openCount} ${plural} in your own kitchen queue. Claiming this delivery won't block you from finishing them, but juggling both may slow you down.`,
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Claim", onPress: () => claim.mutate(suborderId) },
+        { text: "Claim", onPress: doClaim },
       ]
     );
   }
 
   async function onRefresh() {
-    await Promise.all([requestLocation(), poolQuery.refetch()]);
+    await Promise.all([requestLocation(), poolQuery.refetch(), bundlePoolQuery.refetch()]);
   }
 
   const cards = (poolQuery.data ?? [])
@@ -342,6 +404,27 @@ export default function Deliveries() {
       };
     })
     .sort((a, b) => (a.distanceToPickup ?? Infinity) - (b.distanceToPickup ?? Infinity));
+
+  const bundleCards = (bundlePoolQuery.data ?? []).map((b) => {
+    const ready = b.stops.filter((st) => st.status === "ready");
+    const nearestReady = coords
+      ? Math.min(...ready.map((st) => haversineMiles(coords, { lat: st.lat, lng: st.lng })))
+      : null;
+    return { ...b, distanceToPickup: nearestReady != null && Number.isFinite(nearestReady) ? nearestReady : null };
+  });
+
+  // Queue: bundled kitchens collapse into one row per bundle.
+  const queueRows: ({ kind: "single"; so: NonNullable<typeof queueQuery.data>[number] } | { kind: "bundle"; bundleId: string; stops: NonNullable<typeof queueQuery.data> })[] = [];
+  for (const so of queueQuery.data ?? []) {
+    const bundleId = (so as { delivery_bundle_id: string | null }).delivery_bundle_id;
+    if (!bundleId) {
+      if (["claimed", "en_route_to_pickup", "picked_up", "en_route_to_customer"].includes(so.status)) queueRows.push({ kind: "single", so });
+      continue;
+    }
+    const existing = queueRows.find((r) => r.kind === "bundle" && r.bundleId === bundleId);
+    if (existing && existing.kind === "bundle") existing.stops.push(so);
+    else queueRows.push({ kind: "bundle", bundleId, stops: [so] });
+  }
 
   if (vendorQuery.isLoading || profileQuery.isLoading) {
     return (
@@ -421,10 +504,43 @@ export default function Deliveries() {
           <Text className="mt-6 text-white/60">Turn on Delivery Mode to see available orders.</Text>
         ) : locationStatus !== "granted" || poolQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" className="mt-6" />
-        ) : cards.length === 0 ? (
+        ) : cards.length === 0 && bundleCards.length === 0 ? (
           <Text className="mt-6 text-white/60">No available orders right now.</Text>
         ) : (
-          cards.map((card) => (
+          [
+            ...bundleCards.map((b) => (
+              <View key={`bundle-${b.delivery_bundle_id}`} className="gap-2 rounded-lg border border-cotto-accent/60 bg-white/5 p-4">
+                <View className="flex-row flex-wrap items-center gap-2">
+                  <View className="rounded-full bg-cotto-accent px-2 py-0.5">
+                    <Text className="text-xs font-bold text-white">BUNDLE</Text>
+                  </View>
+                  <Text className="flex-1 font-semibold text-white">
+                    {b.stop_count} stops · {Number(b.route_miles).toFixed(1)} mi route
+                  </Text>
+                  <Text className="font-semibold text-cotto-accent">Est. {formatCents(b.driver_payout_estimate_cents)}</Text>
+                </View>
+                <Text className="text-sm text-white/70">{b.stops.map((st) => st.storefront_name).join(" → ")}</Text>
+                <Text className="text-sm text-white/60">
+                  {b.ready_stop_count} of {b.stop_count} kitchens ready · food ready by {formatReadyBy(b.delivery_window_at)}
+                  {b.distanceToPickup != null ? ` · ${b.distanceToPickup.toFixed(1)} mi to nearest ready kitchen` : ""}
+                </Text>
+                <Text className="text-xs text-white/40">
+                  One payout for the whole run. You pick up every kitchen, then deliver once. Kitchens not ready yet join your claim when they are.
+                </Text>
+                <Pressable
+                  className="mt-1 items-center rounded-lg bg-cotto-accent py-2 disabled:opacity-50"
+                  disabled={claimBundle.isPending || claim.isPending}
+                  onPress={() =>
+                    confirmAndClaim(b.delivery_bundle_id, b.stops.every((st) => st.vendor_id === vendor?.id), () =>
+                      claimBundle.mutate(b.delivery_bundle_id)
+                    )
+                  }
+                >
+                  {claimBundle.isPending ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Claim bundle</Text>}
+                </Pressable>
+              </View>
+            )),
+            ...cards.map((card) => (
             <View key={card.id} className="gap-2 rounded-lg bg-white/5 p-4">
               <View className="flex-row items-start justify-between gap-3">
                 <Text className="flex-1 font-semibold text-white">
@@ -447,16 +563,36 @@ export default function Deliveries() {
                 {claim.isPending ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Claim</Text>}
               </Pressable>
             </View>
-          ))
+          )),
+          ]
         ))}
 
       {tab === "queue" &&
         (queueQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" className="mt-6" />
-        ) : !queueQuery.data || queueQuery.data.length === 0 ? (
+        ) : queueRows.length === 0 ? (
           <Text className="mt-6 text-white/60">No claimed deliveries right now.</Text>
         ) : (
-          queueQuery.data.map((so) => {
+          queueRows.map((row) => {
+            if (row.kind === "bundle") {
+              const pickedUp = row.stops.filter((st) => ["picked_up", "en_route_to_customer"].includes(st.status)).length;
+              return (
+                <Pressable
+                  key={`bundle-${row.bundleId}`}
+                  className="gap-1 rounded-lg border border-cotto-accent/60 bg-white/5 p-4"
+                  onPress={() => router.push({ pathname: "/(app)/deliveries/bundle/[id]", params: { id: row.bundleId } })}
+                >
+                  <Text className="font-semibold text-white">Bundle · {row.stops.length} kitchens</Text>
+                  <Text className="text-sm text-white/60">
+                    {row.stops.map((st) => (st.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "Kitchen").join(", ")}
+                  </Text>
+                  <Text className="text-sm text-white/60">
+                    {row.stops.some((st) => st.status === "en_route_to_customer") ? "Out for delivery" : `${pickedUp} of ${row.stops.length} picked up`}
+                  </Text>
+                </Pressable>
+              );
+            }
+            const so = row.so;
             const vendorInfo = so.vendors as unknown as { storefront_name: string } | null;
             const activeClaim = ((so.delivery_claims ?? []) as unknown as { driver_display_name: string | null }[])[0];
             return (
@@ -478,10 +614,20 @@ export default function Deliveries() {
       {tab === "history" &&
         (historyQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" className="mt-6" />
-        ) : !historyQuery.data || historyQuery.data.length === 0 ? (
+        ) : (historyQuery.data?.length ?? 0) === 0 && (bundleHistoryQuery.data?.length ?? 0) === 0 ? (
           <Text className="mt-6 text-white/60">No delivery history yet.</Text>
         ) : (
-          historyQuery.data.map((so) => {
+          [
+            ...(bundleHistoryQuery.data ?? []).map((bc) => (
+              <View key={`bundle-${bc.id}`} className="flex-row items-center justify-between gap-3 rounded-lg bg-white/5 p-4">
+                <View className="flex-1">
+                  <Text className="font-semibold text-white">Bundled delivery</Text>
+                  <Text className="text-sm text-white/60">{bc.released_at ? "Released" : "Delivered"}</Text>
+                </View>
+                {bc.delivered_at && <Text className="font-semibold text-cotto-accent">{formatCents(bc.driver_payout_cents)}</Text>}
+              </View>
+            )),
+            ...(historyQuery.data ?? []).map((so) => {
             const vendorInfo = so.vendors as unknown as { storefront_name: string } | null;
             // Filtered with !inner and a driver_vendor_id eq, so this array
             // always has at least one row here -- take the most relevant
@@ -505,7 +651,8 @@ export default function Deliveries() {
                 {claim?.delivered_at && <Text className="font-semibold text-cotto-accent">{formatCents(claim.driver_payout_cents)}</Text>}
               </View>
             );
-          })
+          }),
+          ]
         ))}
     </ScrollView>
   );

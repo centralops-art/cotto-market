@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../../src/lib/supabase";
@@ -133,7 +133,13 @@ export default function DeliveryClaimDetail() {
     onError: (err) => setError((err as Error).message),
   });
 
-  if (suborderQuery.isLoading || !suborderQuery.data) {
+  // A bundled kitchen (§40) is handled on the bundle's own screen.
+  const bundleId = (suborderQuery.data as { delivery_bundle_id?: string | null } | undefined)?.delivery_bundle_id ?? null;
+  useEffect(() => {
+    if (bundleId) router.replace({ pathname: "/(app)/deliveries/bundle/[id]", params: { id: bundleId } });
+  }, [bundleId, router]);
+
+  if (suborderQuery.isLoading || !suborderQuery.data || bundleId) {
     return (
       <View className="flex-1 items-center justify-center bg-cotto-dark">
         <ActivityIndicator color="#D96A3E" />
