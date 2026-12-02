@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { formatReadyBy } from "../../../src/lib/ready-by";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 
@@ -40,7 +41,7 @@ export default function Kitchen() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("vendor_suborders")
-        .select("id, status, fulfillment, pickup_at, created_at, order_items(id)")
+        .select("id, status, fulfillment, pickup_at, delivery_window_at, delivery_bundle_id, created_at, order_items(id)")
         .eq("vendor_id", vendorQuery.data!.id)
         .not("status", "in", "(completed,cancelled,refunded)")
         .order("created_at", { ascending: true });
@@ -76,7 +77,9 @@ export default function Kitchen() {
               onPress={() => router.push({ pathname: "/(app)/kitchen/[id]", params: { id: so.id } })}
             >
               <View className="flex-row items-center justify-between gap-3">
-                <Text className="flex-1 font-semibold text-white">{so.fulfillment === "pickup" ? "Pickup" : "Delivery"} order</Text>
+                <Text className="flex-1 font-semibold text-white">
+                  {so.fulfillment === "pickup" ? "Pickup" : so.delivery_bundle_id ? "Bundled delivery" : "Delivery"} order
+                </Text>
                 <View className="rounded-full bg-cotto-accent/20 px-3 py-1">
                   <Text className="text-xs font-semibold text-cotto-accent">{STATUS_LABELS[so.status] ?? so.status}</Text>
                 </View>
@@ -84,6 +87,7 @@ export default function Kitchen() {
               <Text className="text-sm text-white/60">
                 {itemCount} item{itemCount === 1 ? "" : "s"}
                 {so.fulfillment === "pickup" && so.pickup_at ? ` · Pickup ${new Date(so.pickup_at).toLocaleString()}` : ""}
+                {so.fulfillment === "delivery" ? (so.delivery_window_at ? ` · Ready by ${formatReadyBy(so.delivery_window_at)}` : " · ASAP") : ""}
               </Text>
               <Text className="text-xs text-white/40">Received {new Date(so.created_at).toLocaleString()}</Text>
             </Pressable>
