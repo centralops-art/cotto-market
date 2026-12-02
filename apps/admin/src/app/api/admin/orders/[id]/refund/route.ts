@@ -15,6 +15,8 @@ interface DirectSuborder {
   delivery_payment_intent_id: string | null;
   stripe_tax_transaction_id: string | null;
   stripe_tax_reversal_id: string | null;
+  status: string;
+  delivery_bundle_id: string | null;
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -43,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { data: directSuborders } = await admin.service
     .from("vendor_suborders")
     .select(
-      "id, subtotal_cents, tax_cents, delivery_fee_cents, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, stripe_tax_transaction_id, stripe_tax_reversal_id"
+      "id, subtotal_cents, tax_cents, delivery_fee_cents, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, stripe_tax_transaction_id, stripe_tax_reversal_id, status, delivery_bundle_id"
     )
     .eq("order_id", id)
     .eq("charge_model", "direct");
@@ -238,6 +240,8 @@ async function refundDirectOrder(
     });
   }
 
+  const bundleRepriceError = isFullRefund ? await leaveBundle(admin, order.id, suborder) : undefined;
+
   const emailError = await emailCustomer(admin.service, order.customer_profile_id, refundedCents, isFullRefund);
   return NextResponse.json({
     ok: true,
@@ -245,8 +249,52 @@ async function refundDirectOrder(
     refundIds,
     emailError,
     deliveryRefundError,
+    bundleRepriceError,
     transferReversalResults: [],
   });
+}
+
+// Bundled delivery (HANDOFF.md §40): a fully refunded kitchen that hasn't
+// been picked up leaves the bundle. Its own delivery fee is $0 (the bundle
+// holds the fee), so the bundle is re-priced by the reprice-delivery-bundle
+// edge function -- the same code the cook-cancel and no-driver paths use --
+// which refunds the delivery difference and lowers the driver's unpaid
+// payout. Once picked up, the food is in the car and the delivery goes ahead
+// unchanged.
+const BEFORE_PICKUP = new Set(["received", "confirmed", "preparing", "ready", "claimed", "en_route_to_pickup"]);
+
+async function leaveBundle(
+  admin: NonNullable<Awaited<ReturnType<typeof requireAdmin>>>,
+  orderId: string,
+  suborder: DirectSuborder
+): Promise<string | undefined> {
+  if (!suborder.delivery_bundle_id || !BEFORE_PICKUP.has(suborder.status)) return undefined;
+  const { error: statusError } = await admin.service.from("vendor_suborders").update({ status: "refunded" }).eq("id", suborder.id);
+  if (statusError) return statusError.message;
+
+  let error: string | undefined;
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/reprice-delivery-bundle`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ bundleId: suborder.delivery_bundle_id, reason: `admin refunded order ${orderId}` }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.error) error = body.error ?? `reprice-delivery-bundle returned ${res.status}`;
+  } catch (err) {
+    error = (err as Error).message;
+  }
+  if (error) {
+    await admin.service.from("audit_log").insert({
+      actor_profile_id: admin.user.id,
+      action: "bundle_reprice_failed",
+      target_table: "delivery_bundles",
+      target_id: suborder.delivery_bundle_id,
+      reason: error,
+      metadata: { order_id: orderId, vendor_suborder_id: suborder.id },
+    });
+  }
+  return error;
 }
 
 async function reverseTax(
