@@ -257,6 +257,7 @@ export type Database = {
         Row: {
           base_delivery_fee_cents: number
           cancelled_at: string | null
+          cart_id: string | null
           charged_delivery_fee_cents: number | null
           created_at: string
           customer_profile_id: string
@@ -288,6 +289,7 @@ export type Database = {
         Insert: {
           base_delivery_fee_cents: number
           cancelled_at?: string | null
+          cart_id?: string | null
           charged_delivery_fee_cents?: number | null
           created_at?: string
           customer_profile_id: string
@@ -318,6 +320,7 @@ export type Database = {
         Update: {
           base_delivery_fee_cents?: number
           cancelled_at?: string | null
+          cart_id?: string | null
           charged_delivery_fee_cents?: number | null
           created_at?: string
           customer_profile_id?: string
@@ -346,6 +349,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "delivery_bundles_cart_id_fkey"
+            columns: ["cart_id"]
+            isOneToOne: false
+            referencedRelation: "carts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "delivery_bundles_customer_profile_id_fkey"
             columns: ["customer_profile_id"]
