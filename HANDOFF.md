@@ -1,10 +1,11 @@
 # Cotto Marketplace — Handoff (Phase 11 merged, Phase 12 in progress)
 
-Last updated: 2026-11-30. **Start at §48: current store builds are iOS 13 /
-Android vc 11 (Stripe test mode), gate-tested 2026-11-30, all passed. Stage 2
-column lock (0071) applied the same day. Next: bundled delivery (§40: founder
-answered every question 2026-12-01; next step is the build plan for the
-founder's approval, no code before that), then the region framework.** Then §47
+Last updated: 2026-12-01. **Start at §40: bundled + scheduled delivery is
+built (steps 1-6 merged, PRs #63-#72; 0072/0073 and every function on the test
+backend) and passed the founder's Android dev-client test 2026-12-01. Next:
+§40 step 7, the production build (iOS 14 / Android vc 12) and gate test,
+including iOS text fitting at the founder's iPhone settings. Then the region
+framework.** Store builds before that: iOS 13 / Android vc 11 (§48). Then §47
 (open items) and §44-§46 (kitchen privacy). For the Stripe Direct charges background see §39 and §41.
 Before that:
 §33 (iOS launch crash fix, build 8), §34 (keyboard fix), §35 (next build
@@ -4184,7 +4185,15 @@ Kept in its own block so it doesn't clash with the 6a / step 5 PRs.
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; steps 1-4 merged, step 5 in review)
+### Build plan (approved 2026-12-01; steps 1-6 merged, next: step 7 build)
+
+**Dev-client test 2026-12-01 (founder, Android): all passed.** Every
+function and display performed as expected (cart bundling, shared address,
+side-by-side prices, bundle checkout, cook ready-by, driver bundle card,
+pickups, delivery, payout). iOS not run on the dev client; the founder checks
+iOS text fitting on the production build (step 7). Metro for the dev client:
+`.claude/launch.json`'s "mobile" now starts with `--dev-client`; after a
+Metro restart scan a fresh QR (an old one points at the old session).
 
 **Progress:**
 - **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
