@@ -4185,7 +4185,35 @@ Kept in its own block so it doesn't clash with the 6a / step 5 PRs.
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; steps 1-6 merged, next: step 7 build)
+### Build plan (approved 2026-12-01; steps 1-6 merged, step 7 build started)
+
+**Step 7 build started 2026-12-01** from `../cotto-build` at `1f95f66`
+(detached at `origin/main`, `credentials/` present; eas-cli 27.5.0).
+Pre-checks: `expo install --check` up to date, expo-doctor 21/21, all 5
+`EXPO_PUBLIC_*` EAS production variables match local `.env` (Stripe test
+key). Auto-submit:
+- iOS 1.0.0 (14): build `9562b4fe-436d-4268-9eab-26524ff81616`, submission
+  `774037ec-162b-41dc-8f72-844a39012ed9`. Add it to the tester group by hand
+  ("Skipping TestFlight setup", §27).
+- Android vc 12 (internal): build `e86cfa2d-53a3-4343-ba24-33058f04394e`,
+  submission `b5f236f2-5525-44d8-8d5b-896509efbe07`. Don't query the Play API
+  while it submits.
+
+**Gate test for this build** (both phones, Stripe test mode):
+1. Two- and three-kitchen bundles: bundled vs separate prices, one address,
+   checkout, confirmation, cook "ready by", driver claim on first ready,
+   per-kitchen pickup, one delivery, one payout = split of the full fee.
+2. Route over the region limit splits into bundle 2 / a single delivery.
+3. Toggle an order out of a bundle (own address back); single scheduled
+   delivery (cook sees "ready by", unclaimed timers start at that time).
+4. A kitchen cancels after payment: customer refunded the delivery
+   difference, driver payout lowered (admin order page shows both).
+5. No driver: per-kitchen pickup or refund; when none is left the whole
+   delivery fee is refunded.
+6. iOS 13 / vc 11 driver can't claim a single kitchen of a bundle.
+7. iPhone at Larger Text + Bold: cart bundle box, checkout, driver bundle
+   screen and kitchen order screen fit (check at 320pt, §48 A).
+8. Admin: region page saves stop fee / route limit; bundled order panel.
 
 **Dev-client test 2026-12-01 (founder, Android): all passed.** Every
 function and display performed as expected (cart bundling, shared address,
