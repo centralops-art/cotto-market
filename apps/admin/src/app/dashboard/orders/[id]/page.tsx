@@ -20,6 +20,32 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     .eq("order_id", id)
     .order("created_at");
 
+  // Bundled delivery (HANDOFF.md §40): every kitchen in the bundle is its own
+  // order; the delivery fee, payment and driver payout live on the bundle.
+  const bundleId = suborders?.find((s) => s.delivery_bundle_id)?.delivery_bundle_id ?? null;
+  const bundle = bundleId
+    ? (await admin.service.from("delivery_bundles").select("*").eq("id", bundleId).single()).data
+    : null;
+  const bundleStops = bundle
+    ? (
+        await admin.service
+          .from("vendor_suborders")
+          .select("id, order_id, status, bundle_stop_index, vendors(storefront_name)")
+          .eq("delivery_bundle_id", bundle.id)
+          .order("bundle_stop_index")
+      ).data ?? []
+    : [];
+  const bundleClaim = bundle
+    ? (
+        await admin.service
+          .from("delivery_bundle_claims")
+          .select("driver_display_name, driver_payout_cents, cotto_delivery_fee_cents, stripe_transfer_id, vendors(storefront_name)")
+          .eq("delivery_bundle_id", bundle.id)
+          .is("released_at", null)
+          .maybeSingle()
+      ).data
+    : null;
+
   return (
     <main className="mx-auto max-w-2xl p-8">
       <Link href="/dashboard/orders" className="text-sm text-muted-foreground hover:underline">
@@ -60,7 +86,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <p className="mt-1 text-sm text-muted-foreground">
               {suborder.fulfillment === "pickup"
                 ? `Pickup at ${suborder.pickup_at ? new Date(suborder.pickup_at).toLocaleString() : "--"}`
-                : `Delivery to ${(suborder.delivery_address as { line1?: string })?.line1 ?? "--"}`}
+                : `Delivery to ${(suborder.delivery_address as { line1?: string })?.line1 ?? "--"}, ${
+                    suborder.delivery_window_at ? `ready by ${new Date(suborder.delivery_window_at).toLocaleString()}` : "ASAP"
+                  }`}
             </p>
             {(() => {
               // Active (or completed -- never released) claim. A family
@@ -97,6 +125,73 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
         ))}
       </div>
+
+      {bundle && (
+        <section className="mt-6 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Bundled delivery</h2>
+            <StatusBadge status={bundle.status} />
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {bundleStops.length} kitchens, food ready by {new Date(bundle.delivery_window_at).toLocaleString()}. This
+            order&apos;s delivery fee is $0; the bundle&apos;s fee is below.
+          </p>
+          <ol className="mt-3 flex flex-col gap-1 text-sm">
+            {bundleStops.map((stop) => (
+              <li key={stop.id} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 flex-1 truncate">
+                  {stop.bundle_stop_index}.{" "}
+                  {stop.order_id === order.id ? (
+                    <strong>{(stop.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "Vendor"}</strong>
+                  ) : (
+                    <Link href={`/dashboard/orders/${stop.order_id}`} className="hover:underline">
+                      {(stop.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "Vendor"}
+                    </Link>
+                  )}
+                </span>
+                <StatusBadge status={stop.status} />
+              </li>
+            ))}
+          </ol>
+          <dl className="mt-4 grid grid-cols-[180px_1fr] gap-y-1 text-sm">
+            <dt className="text-muted-foreground">Route</dt>
+            <dd>
+              {Number(bundle.route_miles).toFixed(1)} mi (farthest kitchen direct: {Number(bundle.first_stop_direct_miles).toFixed(1)} mi;
+              limit {Number(bundle.max_bundle_route_miles)} mi)
+            </dd>
+            <dt className="text-muted-foreground">Base fee</dt>
+            <dd>${(bundle.base_delivery_fee_cents / 100).toFixed(2)}</dd>
+            <dt className="text-muted-foreground">Distance fee</dt>
+            <dd>
+              ${(bundle.distance_fee_cents / 100).toFixed(2)} (${(bundle.per_mile_fee_cents / 100).toFixed(2)}/mi,{" "}
+              {Number(bundle.free_delivery_miles)} free mi on the farthest kitchen only)
+            </dd>
+            <dt className="text-muted-foreground">Stop fees</dt>
+            <dd>
+              ${(bundle.stop_fees_cents / 100).toFixed(2)} (${(bundle.stop_fee_cents / 100).toFixed(2)} per stop after the first)
+            </dd>
+            <dt className="text-muted-foreground">Bundle delivery fee</dt>
+            <dd className="font-medium">${(bundle.delivery_fee_cents / 100).toFixed(2)}</dd>
+            <dt className="text-muted-foreground">Charged / refunded</dt>
+            <dd>
+              {bundle.charged_delivery_fee_cents == null ? "--" : `$${(bundle.charged_delivery_fee_cents / 100).toFixed(2)}`} / $
+              {(bundle.refunded_delivery_fee_cents / 100).toFixed(2)}
+            </dd>
+            <dt className="text-muted-foreground">Delivery Payment Intent</dt>
+            <dd className="truncate">{bundle.delivery_payment_intent_id ?? "--"}</dd>
+            <dt className="text-muted-foreground">Driver</dt>
+            <dd>
+              {bundleClaim
+                ? `${bundleClaim.driver_display_name ?? `owner of ${(bundleClaim.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "a vendor"}`}, payout $${(
+                    bundleClaim.driver_payout_cents / 100
+                  ).toFixed(2)} (Cotto $${(bundleClaim.cotto_delivery_fee_cents / 100).toFixed(2)})${
+                    bundleClaim.stripe_transfer_id ? ", paid" : ""
+                  }`
+                : "Not claimed"}
+            </dd>
+          </dl>
+        </section>
+      )}
 
       <OrderActions orderId={order.id} status={order.status} totalCents={order.total_cents} />
     </main>

@@ -4147,7 +4147,7 @@ limit).
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; steps 1-2 done, next: step 3)
+### Build plan (approved 2026-12-01; steps 1-2 merged, step 3 in review)
 
 **Progress:**
 - **Step 1 (migration): `0072_delivery_bundles.sql`**, PR #63, branch
@@ -4215,6 +4215,27 @@ limit).
     (Deno, §5).
   - 87 shared tests pass (19 new in `bundles.test.ts`, 7 new in
     `fees.test.ts`); typecheck and lint clean.
+  - Merged as PR #64 (`c70bb54`).
+- **Step 3 (admin):** branch `feat/admin-bundled-delivery`.
+  - Region settings: new "Bundled delivery" section with Stop fee ($) and
+    Max bundle route (miles), validated in the form and the API route
+    (stop fee whole cents ≥ 0, route > 0).
+  - Order detail: delivery suborders show "ready by <time>" or "ASAP".
+    A bundled order shows a Bundled delivery panel: bundle status, every
+    stop in billing order (links to the other kitchens' orders) with
+    status, route and limit, base / distance / stop fees, bundle fee,
+    charged / refunded, delivery PI, and the driver with the whole-bundle
+    payout.
+  - **Refunds of a bundled stop are unchanged for now:** the admin refund
+    route refunds that kitchen's food only (the stop's own delivery fee is
+    $0). Re-pricing the bundle and refunding the delivery difference
+    (and lowering the payout) lands in step 5, from both the cook-cancel
+    and the admin-refund paths. No bundles exist before step 4.
+  - Verified: typecheck and lint clean; both pages compile and load on the
+    local dev server (signed out, they send you to login). Not seen signed
+    in: admin needs the founder's email link + authenticator code. Founder
+    to check on the Vercel preview: region page shows $2.50 / 10 mi and
+    saves; any order page still loads.
 
 **Facts found while planning (they shape the plan):**
 - **Delivery has no scheduled time today.** Only pickup has 15-minute

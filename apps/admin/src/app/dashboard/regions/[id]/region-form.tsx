@@ -13,6 +13,8 @@ type Region = {
   per_mile_fee_cents: number;
   free_delivery_miles: number;
   delivery_payout_split_pct: number;
+  stop_fee_cents: number;
+  max_bundle_route_miles: number;
   claim_window_t1_minutes: number;
   claim_window_t2_minutes: number;
   claim_window_t3_minutes: number;
@@ -29,6 +31,8 @@ export function RegionForm({ region }: { region: Region }) {
   const [perMileFee, setPerMileFee] = useState(String(region.per_mile_fee_cents / 100));
   const [freeMiles, setFreeMiles] = useState(String(region.free_delivery_miles));
   const [payoutSplit, setPayoutSplit] = useState(String(region.delivery_payout_split_pct));
+  const [stopFee, setStopFee] = useState(String(region.stop_fee_cents / 100));
+  const [maxRouteMiles, setMaxRouteMiles] = useState(String(region.max_bundle_route_miles));
   const [t1, setT1] = useState(String(region.claim_window_t1_minutes));
   const [t2, setT2] = useState(String(region.claim_window_t2_minutes));
   const [t3, setT3] = useState(String(region.claim_window_t3_minutes));
@@ -74,6 +78,14 @@ export function RegionForm({ region }: { region: Region }) {
     if (Number.isNaN(freeMilesN) || freeMilesN < 0) {
       return setError("Free delivery miles must be a non-negative number");
     }
+    const stopFeeCents = Math.round(Number(stopFee) * 100);
+    if (stopFee.trim() === "" || Number.isNaN(stopFeeCents) || stopFeeCents < 0) {
+      return setError("Stop fee must be a non-negative dollar amount");
+    }
+    const maxRouteMilesN = Number(maxRouteMiles);
+    if (maxRouteMiles.trim() === "" || Number.isNaN(maxRouteMilesN) || maxRouteMilesN <= 0) {
+      return setError("Max bundle route must be more than 0 miles");
+    }
 
     setLoading(true);
     const res = await fetch(`/api/admin/regions/${region.id}`, {
@@ -87,6 +99,8 @@ export function RegionForm({ region }: { region: Region }) {
         per_mile_fee_cents: perMileFeeCents,
         free_delivery_miles: freeMilesN,
         delivery_payout_split_pct: payoutSplitN,
+        stop_fee_cents: stopFeeCents,
+        max_bundle_route_miles: maxRouteMilesN,
         claim_window_t1_minutes: t1n,
         claim_window_t2_minutes: t2n,
         claim_window_t3_minutes: t3n,
@@ -209,6 +223,40 @@ export function RegionForm({ region }: { region: Region }) {
               className="w-32 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
               value={payoutSplit}
               onChange={(e) => setPayoutSplit(e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">Bundled delivery</h2>
+        <p className="mb-2 text-sm text-muted-foreground">
+          One driver picks up from several kitchens, then delivers once. Bundle fee = base fee + (per-mile fee × the
+          farthest kitchen&apos;s one-way miles beyond the free radius) + (per-mile fee × every extra mile the other
+          stops add) + the stop fee for each stop after the first. A bundle&apos;s route can&apos;t be longer than the
+          max; extra orders start a new bundle.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <label className="flex flex-col gap-1 text-sm">
+            Stop fee ($)
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              className="w-32 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+              value={stopFee}
+              onChange={(e) => setStopFee(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Max bundle route (miles)
+            <input
+              type="number"
+              min={0.1}
+              step="0.1"
+              className="w-32 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+              value={maxRouteMiles}
+              onChange={(e) => setMaxRouteMiles(e.target.value)}
             />
           </label>
         </div>
