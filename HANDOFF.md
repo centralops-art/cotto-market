@@ -5244,6 +5244,8 @@ next EAS build, plus migration 0076).**
   Dry run on the test project (rolled back): 6 active kitchens with
   coordinates; Evanston 5 mi = 4, 10 mi = 5; Loop 5 mi = 0, 25 mi = 5;
   7 mi (not allowed) = 0; no match farther than 6 mi from a 5-mi query.
-  `database.ts` has the function type added by hand.
+  **Applied to the test project 2026-12-02.** Called with the anon key over
+  REST as the app does: Evanston 5 mi = 4 ids, Loop 5 mi = 0, 7 mi = 0;
+  response is `[{vendor_id}]` only. `database.ts` matches `gen types`.
 - Checked: mobile `tsc`, `eslint`, `vitest` (25 tests). Not yet run on a
   phone.
