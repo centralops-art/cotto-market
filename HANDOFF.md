@@ -5046,3 +5046,13 @@ change it there.**
 Open the "unpublished" and "active" tabs and click Send on each row without
 a "sent" date. Then approve a test vendor to check the email arrives with
 the link and the row shows as sent.
+
+**Phone layout fix (2026-12-02, PR #77 merged `d29149e`).** The founder
+opened the vendor list on a phone after #75: the Discord buttons ran off the
+right edge and kitchen names wrapped one word per line. Below Tailwind's `sm`
+breakpoint (640px) each row now stacks: name and badges on top, Send Discord
+invite / Copy link underneath. From `sm` up it stays one row. Checked by
+rendering the same row markup with the app's compiled CSS at 375px and
+1024px (no overflow at either); not yet on the signed-in page (MFA).
+**For new admin list rows with buttons: stack below `sm`
+(`flex-col sm:flex-row`), and give the text side `min-w-0` so it can shrink.**
