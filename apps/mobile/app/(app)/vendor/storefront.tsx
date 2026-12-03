@@ -2,6 +2,7 @@ import type { ServiceAddressInput, SocialLinks, StorefrontBasicsInput, ThemePale
 import { useRouter } from "expo-router";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
+import { supabase } from "../../../src/lib/supabase";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { AddressSection } from "../../../src/features/storefront-editor/address-section";
 import { HeaderBasicsSection } from "../../../src/features/storefront-editor/header-basics-section";
@@ -9,6 +10,7 @@ import { HoursSection } from "../../../src/features/storefront-editor/hours-sect
 import { SocialLinksSection } from "../../../src/features/storefront-editor/social-links-section";
 import { TeamMembersSection } from "../../../src/features/storefront-editor/team-members-section";
 import { ThemeLayoutSection } from "../../../src/features/storefront-editor/theme-layout-section";
+import { VendorTypesSection } from "../../../src/features/storefront-editor/vendor-types-section";
 import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function StorefrontEditor() {
@@ -44,6 +46,18 @@ export default function StorefrontEditor() {
             patchVendor({ storefront_name: values.storefrontName, tagline: values.tagline || null })
           }
           onHeaderImageUploaded={async (url: string) => patchVendor({ header_image_url: url })}
+        />
+
+        <VendorTypesSection
+          value={vendor.vendor_types}
+          onSave={async (types) => {
+            const previousTypes = vendor.vendor_types;
+            await patchVendor({ vendor_types: types });
+            // Best-effort admin heads-up; the change is already saved.
+            supabase.functions
+              .invoke("notify-vendor-types-changed", { body: { vendorId: vendor.id, previousTypes } })
+              .catch(() => {});
+          }}
         />
 
         <SocialLinksSection

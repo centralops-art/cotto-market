@@ -227,6 +227,7 @@ changes hosted schema, or `apps/mobile`/`apps/admin` typecheck will drift.
 | `stripe-connect-status` | Reports account model, onboarding status and Stripe Tax readiness | anon+JWT |
 | `stripe-connect-tax-setup` (§39) | Sets Stripe Tax head office + IL registration on the cook's own account from their IDOR account ID; sets `vendors.stripe_tax_ready_at` | anon+JWT (owns_vendor via RLS) |
 | `notify-vendor-submitted` | Emails admin allow-list when a vendor submits for review | anon+JWT |
+| `notify-vendor-types-changed` | Emails admin allow-list when a non-draft vendor changes `vendor_types` in the storefront editor (heads-up only; change is already saved). Body `{vendorId, previousTypes}`; current types read from the DB, `previousTypes` is display-only. Skips drafts and no-op saves. | anon+JWT (explicit `owner_profile_id` check) |
 | `cron-cfpm-expiry-check` | pg_cron-triggered; auto-suspends vendors with expired CFPM certs, 60-day admin warning email | service-role (cron) |
 | `checkout-create-payment-intent` | Computes subtotal/delivery fee (Mapbox)/platform fee/Stripe Tax per vendor, writes `orders`+`vendor_suborders`+`order_items` as `pending_payment`, creates the platform PaymentIntent | anon+JWT (caller's own cart) |
 | `stripe-webhook` | Verifies Stripe signature, idempotent on `orders.status`, fires per-vendor Transfers, flips order→paid + cart→checked_out, sends emails | **no JWT verification** (`--no-verify-jwt`, Stripe calls it directly with its own signature) |
