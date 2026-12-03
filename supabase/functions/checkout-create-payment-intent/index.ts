@@ -208,14 +208,6 @@ Deno.serve(async (req) => {
       return { menu_item_id: item.menu_item_id, quantity: item.quantity, unit_price_cents: mi.price_cents, name: mi.name };
     });
 
-    const { data: region, error: regionError } = await service
-      .from("regions")
-      .select("*")
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-    if (regionError || !region) throw regionError ?? new Error("No active region configured");
-
     const { data: settings, error: settingsError } = await service
       .from("system_settings")
       .select("default_platform_fee_pct")
@@ -228,14 +220,23 @@ Deno.serve(async (req) => {
     const { data: vendor, error: vendorError } = await service
       .from("vendors")
       .select(
-        "id, storefront_name, status, platform_fee_pct, stripe_account_id, stripe_account_model, stripe_charges_enabled, stripe_tax_ready_at, address_line1, city, state, zip, lat, lng, hours"
+        "id, storefront_name, status, region_id, platform_fee_pct, stripe_account_id, stripe_account_model, stripe_charges_enabled, stripe_tax_ready_at, address_line1, city, state, zip, lat, lng, hours"
       )
       .eq("id", vendorId)
       .maybeSingle();
     if (vendorError) throw vendorError;
-    if (!vendor || vendor.status !== "active") {
+    if (!vendor || vendor.status !== "active" || !vendor.region_id) {
       return json({ error: `${vendor?.storefront_name ?? "This kitchen"} is no longer available.` }, 409);
     }
+
+    // Fees and rules come from the kitchen's own region (§50), so one cart
+    // can check out kitchens from different regions, each on its own terms.
+    const { data: region, error: regionError } = await service
+      .from("regions")
+      .select("*")
+      .eq("id", vendor.region_id)
+      .single();
+    if (regionError || !region) throw regionError ?? new Error(`Region ${vendor.region_id} not found`);
 
     const notReady = { error: `${vendor.storefront_name} isn't set up to take payments yet. Please try again later.`, code: "kitchen_not_ready" };
     if (!vendor.stripe_account_id || vendor.stripe_account_model !== "full" || !vendor.stripe_tax_ready_at) {
