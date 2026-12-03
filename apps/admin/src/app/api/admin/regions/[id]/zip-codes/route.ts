@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/require-admin";
-import { parseZips, previewZipChange, saveRegionZips } from "@/lib/region-zips";
+import { emailReleasedVendors, parseZips, previewZipChange, saveRegionZips, waitlistedVendorIds } from "@/lib/region-zips";
 
 // Sets a region's ZIP list (HANDOFF.md §50). dryRun returns the preview only.
 // A ZIP taken from another region is a move (its vendors follow) and needs
@@ -45,16 +45,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Some ZIPs move from another region. Confirm the move first.", preview }, { status: 409 });
   }
 
+  const candidates = await waitlistedVendorIds(admin.service, preview.added.map((a) => a.zip));
   const saveError = await saveRegionZips(admin.service, id, zips);
   if (saveError) return NextResponse.json({ error: saveError, preview }, { status: 409 });
+
+  // Waitlisted vendors in newly served ZIPs are now pending review: tell them.
+  const { data: region } = await admin.service.from("regions").select("name").eq("id", id).single();
+  const released = await emailReleasedVendors(admin.service, candidates, region?.name ?? "your region");
 
   await admin.service.from("audit_log").insert({
     actor_profile_id: admin.user.id,
     action: "region_zip_codes_updated",
     target_table: "regions",
     target_id: id,
-    metadata: { zip_codes: zips, added: preview.added, removed: preview.removed },
+    metadata: { zip_codes: zips, added: preview.added, removed: preview.removed, released_emails_sent: released.sent },
   });
 
-  return NextResponse.json({ ok: true, preview });
+  return NextResponse.json({ ok: true, preview, releasedEmailsSent: released.sent, emailErrors: released.errors });
 }
