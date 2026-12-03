@@ -1,5 +1,6 @@
 // Emails the admin allow-list (system_settings.admin_allow_list) when a
-// vendor submits their cook application for review. Requires the
+// vendor submits their cook application for review, or, when the kitchen ZIP
+// is in no active region, that they were waitlisted (HANDOFF.md §50). Requires the
 // RESEND_API_KEY secret (`supabase secrets set RESEND_API_KEY=re_...`).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
     const callerId = caller?.id ?? "00000000-0000-0000-0000-000000000000";
     const { data: vendor, error: vendorError } = await supabase
       .from("vendors")
-      .select("id, storefront_name, status")
+      .select("id, storefront_name, status, zip, city")
       .eq("id", vendorId)
       .eq("owner_profile_id", callerId)
       .single();
@@ -47,7 +48,9 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (vendor.status !== "pending_review") {
+    // A submission from a ZIP no active region covers lands as 'waitlisted'
+    // (migration 0075, HANDOFF.md §50): admin gets a waitlist email instead.
+    if (vendor.status !== "pending_review" && vendor.status !== "waitlisted") {
       return new Response(JSON.stringify({ error: "Vendor is not pending review" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -77,8 +80,19 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: "Cotto <notifications@cottomarket.com>",
         to: settings.admin_allow_list,
-        subject: `New vendor pending review: ${vendor.storefront_name}`,
-        text: `${vendor.storefront_name} has submitted a cook application and is waiting for review.\n\nOpen the admin dashboard to approve or reject.`,
+        ...(vendor.status === "waitlisted"
+          ? {
+              subject: `Vendor waitlisted: ${vendor.storefront_name} (ZIP ${vendor.zip ?? "unknown"})`,
+              text:
+                `${vendor.storefront_name} submitted a cook application from ZIP ${vendor.zip ?? "unknown"}` +
+                `${vendor.city ? ` (${vendor.city})` : ""}, which no active region covers, so they're on the waitlist.\n\n` +
+                `To review them, add the ZIP to a region (or create a new region with it). They then move to pending review ` +
+                `and get an email saying so.\n\nhttps://admin.cottomarket.com/dashboard/vendors?status=waitlisted`,
+            }
+          : {
+              subject: `New vendor pending review: ${vendor.storefront_name}`,
+              text: `${vendor.storefront_name} has submitted a cook application and is waiting for review.\n\nOpen the admin dashboard to approve or reject.`,
+            }),
       }),
     });
     if (!emailRes.ok) {

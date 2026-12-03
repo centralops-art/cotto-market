@@ -1,4 +1,5 @@
 import type { createServiceRoleClient } from "@/lib/supabase/server";
+import { sendEmail } from "@/lib/resend";
 
 // Region ZIP lists (HANDOFF.md §50). The database enforces the rules
 // (migration 0075); this module only previews what a change would do so the
@@ -87,4 +88,52 @@ export async function previewZipChange(service: Service, regionId: string | null
 export async function saveRegionZips(service: Service, regionId: string, zips: string[]): Promise<string | null> {
   const { error } = await service.rpc("admin_set_region_zip_codes", { p_region_id: regionId, p_zip_codes: zips });
   return error ? error.message : null;
+}
+
+/** Waitlisted vendors in these ZIPs (read before a save that may release them). */
+export async function waitlistedVendorIds(service: Service, zips: string[]): Promise<string[]> {
+  if (!zips.length) return [];
+  const { data, error } = await service
+    .from("vendors")
+    .select("id")
+    .eq("status", "waitlisted")
+    .in("zip", zips)
+    .is("deleted_at", null);
+  if (error) throw error;
+  return (data ?? []).map((v) => v.id);
+}
+
+/**
+ * After a ZIP save: emails each vendor from `candidateIds` that the save moved
+ * to pending review (their area opened). Best-effort; returns how many were
+ * sent and any errors, which never undo the save.
+ */
+export async function emailReleasedVendors(
+  service: Service,
+  candidateIds: string[],
+  regionName: string
+): Promise<{ sent: number; errors: string[] }> {
+  if (!candidateIds.length) return { sent: 0, errors: [] };
+  const { data: released, error } = await service
+    .from("vendors")
+    .select("id, storefront_name, email")
+    .in("id", candidateIds)
+    .eq("status", "pending_review");
+  if (error) return { sent: 0, errors: [error.message] };
+
+  let sent = 0;
+  const errors: string[] = [];
+  for (const v of released ?? []) {
+    if (!v.email) continue;
+    const result = await sendEmail({
+      to: v.email,
+      subject: "Cotto is now in your area",
+      text:
+        `Good news, ${v.storefront_name}! Cotto now serves your area (${regionName}), so your cook application ` +
+        `is off the waitlist and being reviewed. We'll email you as soon as it's approved.`,
+    });
+    if (result.error) errors.push(`${v.storefront_name}: ${result.error}`);
+    else sent++;
+  }
+  return { sent, errors };
 }

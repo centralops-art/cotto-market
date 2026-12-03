@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/require-admin";
-import { parseZips, previewZipChange, saveRegionZips } from "@/lib/region-zips";
+import { emailReleasedVendors, parseZips, previewZipChange, saveRegionZips, waitlistedVendorIds } from "@/lib/region-zips";
 
 // Creates a region (HANDOFF.md §50, founder decision 6): every setting is
 // copied from an existing region (North Shore Chicago by default, chosen in
@@ -64,13 +64,17 @@ export async function POST(request: Request) {
     .single();
   if (insertError || !created) return NextResponse.json({ error: insertError?.message ?? "Couldn't create the region" }, { status: 500 });
 
+  let released = { sent: 0, errors: [] as string[] };
   if (zips.length) {
+    const candidates = await waitlistedVendorIds(admin.service, zips);
     const saveError = await saveRegionZips(admin.service, created.id, zips);
     if (saveError) {
       // Nothing can point at a region this new yet, so undo it cleanly.
       await admin.service.from("regions").delete().eq("id", created.id);
       return NextResponse.json({ error: saveError, preview }, { status: 409 });
     }
+    // Waitlisted vendors in these ZIPs are now pending review: tell them.
+    released = await emailReleasedVendors(admin.service, candidates, name);
   }
 
   await admin.service.from("audit_log").insert({
@@ -78,8 +82,8 @@ export async function POST(request: Request) {
     action: "region_created",
     target_table: "regions",
     target_id: created.id,
-    metadata: { name, slug, copied_from: source.id, zip_codes: zips, added: preview.added },
+    metadata: { name, slug, copied_from: source.id, zip_codes: zips, added: preview.added, released_emails_sent: released.sent },
   });
 
-  return NextResponse.json({ ok: true, id: created.id, preview });
+  return NextResponse.json({ ok: true, id: created.id, preview, releasedEmailsSent: released.sent, emailErrors: released.errors });
 }

@@ -5187,3 +5187,26 @@ app only, live on admin.cottomarket.com once merged).**
 - Not done here: an active/inactive switch for regions (not requested).
 - Checked: admin `tsc`, `next lint`, `next build` (all new routes compile).
   **Not yet seen signed in** (admin login needs the founder's MFA).
+
+**Step 4: waitlist emails (2026-12-02, branch `feat/region-emails`).**
+- **Admin, when a vendor is waitlisted:** `notify-vendor-submitted` (which
+  every app build already calls after the self-submit) now also accepts a
+  `waitlisted` vendor and sends "Vendor waitlisted: <name> (ZIP 60xxx)"
+  with a link to the Waitlisted tab, instead of erroring. Pending-review
+  submissions get the same email as before. **Deployed to the test
+  project 2026-12-02** (smoke check: 401 with no login; anon key with no
+  user gets "Vendor not found or not yours").
+- **Vendor, when their area opens:** the admin ZIP save and New region
+  routes note the waitlisted vendors in the ZIPs being added, save, then
+  email each one now in `pending_review` ("Cotto is now in your area ...
+  your cook application is off the waitlist and being reviewed"), to
+  `vendors.email`, via the admin app's Resend helper. Best-effort: a failed
+  email never undoes the save; the editor shows how many were emailed and
+  any failures; the audit row records `released_emails_sent`.
+  Code: `emailReleasedVendors` / `waitlistedVendorIds` in
+  `apps/admin/src/lib/region-zips.ts`. Live with the admin deploy on merge.
+- Not covered: a waitlisted vendor who changes their own kitchen ZIP to a
+  served one also moves to pending review (0075), but nobody is emailed;
+  step 5 has the app call `notify-vendor-submitted` after that save.
+- Checked: admin `tsc`, `next lint`, `next build`. Emails not yet sent for
+  real (needs a waitlisted test vendor).

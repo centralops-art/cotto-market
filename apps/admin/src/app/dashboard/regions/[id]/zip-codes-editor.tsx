@@ -10,7 +10,7 @@ type OtherRegion = { id: string; name: string; zip_codes: string[] };
 
 async function post(url: string, body: unknown) {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return (await res.json()) as { ok?: boolean; error?: string; preview?: ZipChangePreview };
+  return (await res.json()) as { ok?: boolean; error?: string; preview?: ZipChangePreview; releasedEmailsSent?: number; emailErrors?: string[] };
 }
 
 /**
@@ -54,7 +54,9 @@ export function ZipCodesEditor({ regionId, zipCodes, otherRegions }: { regionId:
     }
     setPreview(null);
     setPreviewedText(null);
-    setSaved("ZIP codes saved.");
+    const emailed = result.releasedEmailsSent ?? 0;
+    setSaved(`ZIP codes saved.${emailed ? ` Emailed ${emailed} vendor(s) that their area is open.` : ""}`);
+    if (result.emailErrors?.length) setError(`Some emails failed: ${result.emailErrors.join("; ")}`);
     router.refresh();
   }
 
