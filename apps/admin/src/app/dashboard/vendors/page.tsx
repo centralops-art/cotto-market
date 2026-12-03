@@ -68,13 +68,21 @@ export default async function VendorsPage({
       <div className="flex flex-col gap-2">
         {vendors?.length ? (
           vendors.map((vendor) => (
-            <div key={vendor.id} className="flex items-center gap-4 rounded-lg border border-border p-4 hover:bg-muted">
-              <Link href={`/dashboard/vendors/${vendor.id}`} className="flex flex-1 items-center justify-between">
-                <div>
+            // Phones: name + badges on top, Discord buttons on their own line
+            // below. From sm up: one row.
+            <div
+              key={vendor.id}
+              className="flex flex-col gap-3 rounded-lg border border-border p-4 hover:bg-muted sm:flex-row sm:items-center sm:gap-4"
+            >
+              <Link
+                href={`/dashboard/vendors/${vendor.id}`}
+                className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
                   <p className="font-medium">{vendor.storefront_name}</p>
                   <p className="text-sm text-muted-foreground">{vendor.vendor_types?.join(", ") || "No type set"}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={vendor.status} />
                   {vendor.vendor_delivery_profiles?.status && vendor.vendor_delivery_profiles.status !== "not_started" && (
                     <StatusBadge status={vendor.vendor_delivery_profiles.status} />
