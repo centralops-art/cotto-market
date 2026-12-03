@@ -5210,3 +5210,42 @@ app only, live on admin.cottomarket.com once merged).**
   step 5 has the app call `notify-vendor-submitted` after that save.
 - Checked: admin `tsc`, `next lint`, `next build`. Emails not yet sent for
   real (needs a waitlisted test vendor).
+
+**Step 5: mobile app (2026-12-02, branch `feat/region-mobile`; ships in the
+next EAS build, plus migration 0076).**
+- **Signup:** once the address is saved, a kitchen ZIP no active region
+  covers (`zip` set, `region_id` empty) shows "Cotto isn't in ZIP X yet"
+  on the remaining onboarding steps; they can still finish and submit
+  (lands on `waitlisted`, admin gets the waitlist email from step 4).
+- **Account:** `waitlisted` shows "You're on the waitlist: Cotto isn't in ZIP
+  X yet..." and a **Change Kitchen Address** button (opens the storefront
+  editor; not the vendor dashboard, whose Publish button a waitlisted
+  vendor can't use). "Become a Vendor" no longer picks the first active
+  region; the row starts with no region and 0075 sets it from the ZIP.
+- **Waitlisted vendor moves into a served ZIP** (storefront editor address
+  save): the app re-reads `my_vendor`, and if it's now `pending_review`
+  calls `notify-vendor-submitted` (admin "pending review" email). Closes
+  the step 4 gap. An approved vendor saving a ZIP outside every region gets
+  0075's error ("ZIP X is not in a Cotto delivery region yet.").
+- **Cart:** a kitchen delivered on its own shows why, from the quote's
+  `singleReasons`: different delivery area / too far for the bundle limit /
+  no other kitchen. Older servers without the field fall back to "too far".
+- **Browse distance filter:** "Any distance / Within 5 / 10 / 25 mi" chips
+  under the type filters, only when location is available (services on and
+  permission not refused; founder decision 9). Permission is asked when a
+  distance is first picked; refusing it, or a 10 s timeout, hides the
+  filter and shows everyone. The phone's position is rounded to 3 decimals
+  (~100 m) before it's sent. Hook: `src/features/browse/use-distance-location.ts`.
+- **0076 `vendors_within_miles(lat, lng, miles)`:** returns only the ids of
+  active kitchens within the radius, never a distance. Answers only 5, 10
+  or 25 miles, and measures from kitchen coordinates rounded to 2 decimals
+  (~0.5-0.7 mi), so a kitchen can't be pinpointed by asking from several
+  spots (no more precise than its public ZIP). Straight-line miles.
+  Dry run on the test project (rolled back): 6 active kitchens with
+  coordinates; Evanston 5 mi = 4, 10 mi = 5; Loop 5 mi = 0, 25 mi = 5;
+  7 mi (not allowed) = 0; no match farther than 6 mi from a 5-mi query.
+  **Applied to the test project 2026-12-02.** Called with the anon key over
+  REST as the app does: Evanston 5 mi = 4 ids, Loop 5 mi = 0, 7 mi = 0;
+  response is `[{vendor_id}]` only. `database.ts` matches `gen types`.
+- Checked: mobile `tsc`, `eslint`, `vitest` (25 tests). Not yet run on a
+  phone.

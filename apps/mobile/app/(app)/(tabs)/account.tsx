@@ -53,21 +53,13 @@ export default function Account() {
         throw new Error("Your profile hasn't finished loading yet -- try signing out and back in.");
       }
 
-      const { data: region, error: regionError } = await supabase
-        .from("regions")
-        .select("id")
-        .eq("is_active", true)
-        .limit(1)
-        .maybeSingle();
-      if (regionError) throw regionError;
-      if (!region) throw new Error("No active region is configured yet.");
-
       // Starts as 'draft' (table default) -- the onboarding wizard fills in
-      // the rest and self-submits to 'pending_review' when complete.
+      // the rest and self-submits to 'pending_review' when complete. No
+      // region yet: the database sets it from the kitchen ZIP once the
+      // address is saved (migration 0075, HANDOFF §50).
       const storefrontName = `${profile.full_name}'s Kitchen`;
       const { error } = await supabase.from("vendors").insert({
         owner_profile_id: session!.user.id,
-        region_id: region.id,
         storefront_name: storefrontName,
         slug: slugify(storefrontName),
       });
@@ -168,6 +160,18 @@ export default function Account() {
           </Pressable>
         ) : vendor.status === "pending_review" ? (
           <Text className="text-white/80">Application pending review.</Text>
+        ) : vendor.status === "waitlisted" ? (
+          <View className="gap-2">
+            <Text className="text-white/80">
+              {`You're on the waitlist: Cotto isn't in ZIP ${vendor.zip} yet. We'll email you as soon as we open in your area, then review your application.`}
+            </Text>
+            <Pressable
+              className="items-center rounded-lg border border-white/20 py-3"
+              onPress={() => router.push("/(app)/vendor/storefront")}
+            >
+              <Text className="font-semibold text-white">Change Kitchen Address</Text>
+            </Pressable>
+          </View>
         ) : vendor.status === "suspended" ? (
           <Text className="text-red-400">Your vendor account is suspended.</Text>
         ) : (

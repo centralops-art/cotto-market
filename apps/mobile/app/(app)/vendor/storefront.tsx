@@ -80,16 +80,25 @@ export default function StorefrontEditor() {
             zip: vendor.zip ?? "",
           }}
           defaultCoords={vendor.lat != null && vendor.lng != null ? { lat: vendor.lat, lng: vendor.lng } : null}
-          onSaveAddress={async (values: ServiceAddressInput & { lat: number; lng: number }) =>
-            patchVendor({
+          onSaveAddress={async (values: ServiceAddressInput & { lat: number; lng: number }) => {
+            const wasWaitlisted = vendor.status === "waitlisted";
+            await patchVendor({
               address_line1: values.addressLine1,
               city: values.city,
               state: values.state,
               zip: values.zip,
               lat: values.lat,
               lng: values.lng,
-            })
-          }
+            });
+            // A waitlisted kitchen that moved into a served ZIP is now
+            // pending review (0075): tell the admin team, best-effort (§50).
+            if (wasWaitlisted) {
+              const { data: now } = await supabase.rpc("my_vendor").maybeSingle();
+              if (now?.status === "pending_review") {
+                supabase.functions.invoke("notify-vendor-submitted", { body: { vendorId: vendor.id } }).catch(() => {});
+              }
+            }
+          }}
         />
 
         <TeamMembersSection vendorId={vendor.id} />
