@@ -1,7 +1,7 @@
-import { ALLERGENS, ALLERGEN_LABELS, type Allergen } from "@cotto/shared";
+import { ALLERGENS, ALLERGEN_LABELS, VENDOR_DISCORD_INVITE_URL, type Allergen } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Alert, Text, View, Pressable, ActivityIndicator, ScrollView, Switch } from "react-native";
+import { Alert, Linking, Text, View, Pressable, ActivityIndicator, ScrollView, Switch } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { useAuth } from "../../../src/lib/auth-context";
@@ -194,6 +194,22 @@ export default function Account() {
         </Pressable>
       )}
       {becomeVendor.isError && <Text className="text-red-400">{(becomeVendor.error as Error).message}</Text>}
+
+      {/* Approved vendors only (same point the approval email sends the invite). */}
+      {(vendor?.status === "unpublished" || vendor?.status === "active") && (
+        <Pressable
+          className="gap-1 rounded-lg border border-white/20 bg-white/5 p-4"
+          accessibilityRole="link"
+          accessibilityLabel="Join the Cotto vendor Discord"
+          onPress={() => Linking.openURL(VENDOR_DISCORD_INVITE_URL)}
+        >
+          <Text className="font-semibold text-white">Join the vendor Discord</Text>
+          <Text className="text-sm text-white/70">
+            Ask questions, get updates from the Cotto team, and swap tips with other cooks.
+          </Text>
+          <Text className="text-sm text-cotto-accent underline">Open the invite</Text>
+        </Pressable>
+      )}
 
       {vendor?.status === "active" && (
         <View className="mt-4 gap-2">

@@ -9,4 +9,5 @@ export * from "./social-links";
 export * from "./pickup-slots";
 export * from "./bundles";
 export * from "./legal";
+export * from "./discord";
 export type { Database } from "./types/database";

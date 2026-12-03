@@ -5056,3 +5056,12 @@ rendering the same row markup with the app's compiled CSS at 375px and
 1024px (no overflow at either); not yet on the signed-in page (MFA).
 **For new admin list rows with buttons: stack below `sm`
 (`flex-col sm:flex-row`), and give the text side `min-w-0` so it can shrink.**
+
+**In the app too (2026-12-02, branch `feat/mobile-vendor-discord-link`;
+ships in the next EAS build, no OTA).** Approved vendors (unpublished or
+active) see a "Join the vendor Discord" card on the Account screen, under
+the storefront button; tapping it opens the invite. The URL moved to
+`packages/shared/src/discord.ts` (`VENDOR_DISCORD_INVITE_URL`), which
+`apps/admin/src/lib/discord.ts` re-exports: **change the invite there only.**
+Gate test for that build: as an approved vendor the card shows and opens
+Discord; as a draft / pending / suspended vendor or a customer it doesn't.
