@@ -1472,7 +1472,7 @@ export type Database = {
           platform_fee_pct: number | null
           preorder_hours: NonNullable<Json>
           published_at: string | null
-          region_id: string
+          region_id: string | null
           rejected_reason: string | null
           search_tsv: unknown
           slug: string
@@ -1519,7 +1519,7 @@ export type Database = {
           platform_fee_pct?: number | null
           preorder_hours?: NonNullable<Json>
           published_at?: string | null
-          region_id: string
+          region_id?: string | null
           rejected_reason?: string | null
           search_tsv?: never
           slug: string
@@ -1565,7 +1565,7 @@ export type Database = {
           platform_fee_pct?: number | null
           preorder_hours?: NonNullable<Json>
           published_at?: string | null
-          region_id?: string
+          region_id?: string | null
           rejected_reason?: string | null
           search_tsv?: never
           slug?: string
@@ -1649,6 +1649,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_region_for_zip: { Args: { p_zip: string }; Returns: string }
+      admin_set_region_zip_codes: {
+        Args: { p_region_id: string; p_zip_codes: string[] }
+        Returns: undefined
+      }
       approved_team_driver_name: {
         Args: { p_team_member_id: string; p_vendor_id: string }
         Returns: string
@@ -1760,7 +1765,7 @@ export type Database = {
           platform_fee_pct: number | null
           preorder_hours: NonNullable<Json>
           published_at: string | null
-          region_id: string
+          region_id: string | null
           rejected_reason: string | null
           search_tsv: unknown
           slug: string
@@ -2066,6 +2071,7 @@ export type Database = {
         | "suspended"
         | "unpublished"
         | "draft"
+        | "waitlisted"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2270,6 +2276,7 @@ export const Constants = {
         "suspended",
         "unpublished",
         "draft",
+        "waitlisted",
       ],
     },
   },
