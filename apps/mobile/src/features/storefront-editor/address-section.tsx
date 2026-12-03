@@ -40,7 +40,7 @@ export function AddressSection({ defaultValues, defaultCoords, onSaveAddress }: 
     const { addressLine1, city, state, zip } = getValues();
     const parsed = serviceAddressSchema.safeParse({ addressLine1, city, state, zip });
     if (!parsed.success) {
-      setError("Fill in the address fields first.");
+      setError(parsed.error.issues[0]?.message ?? "Fill in the address fields first.");
       return;
     }
     if (!MAPBOX_TOKEN) {
