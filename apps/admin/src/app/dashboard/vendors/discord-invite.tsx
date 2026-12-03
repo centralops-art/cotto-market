@@ -44,8 +44,8 @@ export function DiscordInvite({
 
   if (compact) {
     return (
-      <div className="flex flex-col items-end gap-1">
-        <div className="flex items-center gap-2">
+      <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+        <div className="flex flex-wrap items-center gap-2">
           {lastSentAt ? (
             <span className="text-xs text-muted-foreground">{sentLabel}</span>
           ) : (
