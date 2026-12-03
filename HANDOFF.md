@@ -2513,7 +2513,7 @@ Also verified live:
 as commit `9f55c34`). Phase 12 (polish, store submission, launch readiness)
 is next.
 
-**Known gap, flagged proactively by the founder, not urgent:** the region
+**Resolved 2026-12-02 by the region framework (§50): New region page, ZIP editor, vendors placed by kitchen ZIP.** Original note: **Known gap, flagged proactively by the founder, not urgent:** the region
 settings CRUD built this phase only supports editing the existing region —
 there's no "create a new region" flow anywhere in the admin app (`regions`
 has always been treated as a single-row fixture, seeded directly, per §3).
@@ -4918,7 +4918,7 @@ production build and the gate test below.
 before the Stripe live cutover:**
 1. Bundled delivery (§40). Only planned so far, no code. Ask the six
    questions in §40 before any code.
-2. Region framework: create and manage more than one region (§21 / Phase 11
+2. Region framework (**done 2026-12-02, §50**): create and manage more than one region (§21 / Phase 11
    left no "create region" flow, and the mobile vendor sign-up takes the
    first active region). Ask the founder for scope before any code.
 
@@ -5067,7 +5067,7 @@ the storefront button; tapping it opens the invite. The URL moved to
 Gate test for that build: as an approved vendor the card shows and opens
 Discord; as a draft / pending / suspended vendor or a customer it doesn't.
 
-## 50. Region framework (2026-12-02; founder-approved plan; ships before the next EAS build)
+## 50. Region framework (2026-12-02; all six steps merged; app part ships in the next EAS build)
 
 **Why:** more regions set up like North Shore Chicago, and ZIP lists that
 can grow or be consolidated. Before this, `regions` was one row: new vendors
@@ -5249,3 +5249,50 @@ next EAS build, plus migration 0076).**
   response is `[{vendor_id}]` only. `database.ts` matches `gen types`.
 - Checked: mobile `tsc`, `eslint`, `vitest` (25 tests). Not yet run on a
   phone.
+
+**Step 6: status and test list (2026-12-02). Region build complete in code.**
+All six steps merged: #81 (0074/0075), #82 (checkout), #83 (admin),
+#84 (emails), #85 (mobile + 0076), plus this list. On the hosted test
+project: 0074-0076 applied; `checkout-create-payment-intent`,
+`checkout-create-bundle`, `checkout-quote-bundle`, `notify-vendor-submitted`
+deployed. Admin live on admin.cottomarket.com. App changes ship in the next
+EAS build together with the vendor type editor (#80, `notify-vendor-types-changed`
+deployed) and the Discord card (§49).
+
+**Before the build (admin, signed in; nothing here needs the new app):**
+1. Regions: "New region" with a test name and an unused ZIP, copied from
+   North Shore Chicago; its settings match NSC; it shows as active.
+2. ZIP editor on the test region: Preview, then save adding a ZIP; preview
+   a NSC ZIP that has vendors as "moves here from North Shore Chicago, with
+   N vendors" (don't save it unless you mean to move them).
+3. On NSC, remove a ZIP that has vendors: refused, with the "Move to" prompt.
+4. Vendors: Waitlisted tab loads; rows show ZIP and region.
+5. Afterwards empty the test region's ZIPs (there's no delete button).
+
+**Gate test for the next build** (both phones, Stripe test mode):
+1. *Waitlist:* new vendor account, kitchen ZIP outside every region: the
+   "Cotto isn't in ZIP X yet" notice after the address step; submit; Account
+   shows the waitlist message; admin gets "Vendor waitlisted" email; the
+   vendor is on the Waitlisted tab.
+2. *Release:* add that ZIP to the test region in admin: preview says 1
+   waitlisted vendor goes to pending review; save says "Emailed 1 vendor";
+   the vendor gets "Cotto is now in your area"; Account shows pending review.
+3. *Own move:* another waitlisted test vendor uses Change Kitchen Address
+   to a served ZIP: becomes pending review, admin gets the pending-review email.
+4. *Approved vendor outside regions:* changing the kitchen address to an
+   unserved ZIP is refused with "not in a Cotto delivery region yet".
+5. *Placement:* a new vendor in an NSC ZIP lands in NSC (admin row) and
+   goes through approval as before.
+6. *Checkout:* pickup and delivery from an NSC kitchen; delivery fee matches
+   NSC's settings. If a test region has an approved kitchen: a cart with one
+   kitchen from each region checks out each separately at its own region's
+   fee; bundling them shows "different delivery area" and doesn't bundle.
+7. *Bundles in one region* still quote and check out as in §40's gate test.
+8. *Distance filter:* location on, "Within 5 mi" near Evanston narrows the
+   list, "Any distance" shows all; on a fresh install refuse location: the
+   filter disappears and everyone shows; turn Location Services off: no filter.
+9. *Vendor types (#80):* Edit Storefront > Vendor type, change and save;
+   browse filter reflects it; admin gets "Vendor type changed" email.
+10. *Discord card (§49 gate test).*
+11. Larger Text + Bold on the iPhone: onboarding notice, Account waitlist
+    block and the distance chips fit (320pt, §48 A).
