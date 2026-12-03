@@ -2003,6 +2003,12 @@ export type Database = {
           zip: string
         }[]
       }
+      vendors_within_miles: {
+        Args: { p_lat: number; p_lng: number; p_miles: number }
+        Returns: {
+          vendor_id: string
+        }[]
+      }
     }
     Enums: {
       cart_status: "open" | "abandoned" | "checked_out"

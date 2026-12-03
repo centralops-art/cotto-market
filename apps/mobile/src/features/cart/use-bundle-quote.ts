@@ -18,8 +18,10 @@ export interface BundleQuote {
   maxRouteMiles: number;
   kitchens: Record<string, { directMiles: number; singleDeliveryFeeCents: number }>;
   bundles: QuotedBundle[];
-  /** Kitchens left over: alone, or too far to share a route. */
+  /** Kitchens left over: alone, too far to share a route, or in another region. */
   singles: string[];
+  /** Why each single is on its own (HANDOFF §50). Missing on servers before step 2. */
+  singleReasons?: Record<string, "route_too_long" | "different_region" | "alone">;
 }
 
 /** checkout-quote-bundle for one delivery time's bundled kitchens (cart order). */

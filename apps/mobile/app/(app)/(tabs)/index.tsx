@@ -6,6 +6,10 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View 
 import { CottageFoodDisclaimerModal, useCottageFoodDisclaimer } from "../../../src/components/cottage-food-disclaimer-modal";
 import { supabase } from "../../../src/lib/supabase";
 import { PUBLIC_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
+import { useDistanceLocation } from "../../../src/features/browse/use-distance-location";
+
+const DISTANCE_OPTIONS = [5, 10, 25] as const;
+type DistanceMiles = (typeof DISTANCE_OPTIONS)[number];
 
 // Browse's own filter-pill order -- Food Truck first after All, per the
 // founder. Distinct from VENDOR_TYPES (vendor onboarding's type-selection
@@ -18,6 +22,10 @@ export default function Browse() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [vendorType, setVendorType] = useState<VendorType | null>(null);
   const cottageFoodDisclaimer = useCottageFoodDisclaimer();
+  const distance = useDistanceLocation();
+  const [radius, setRadius] = useState<DistanceMiles | null>(null);
+  // Location turned off (or refused): no filter, show everyone (§50).
+  const activeRadius = distance.availability === "available" && distance.coords ? radius : null;
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedQuery(queryText.trim()), 300);
@@ -29,8 +37,25 @@ export default function Browse() {
   }, [vendorType]);
 
   const vendorsQuery = useQuery({
-    queryKey: ["browse_vendors", debouncedQuery, vendorType],
+    queryKey: ["browse_vendors", debouncedQuery, vendorType, activeRadius, distance.coords],
     queryFn: async () => {
+      const vendors = await loadVendors();
+      if (!activeRadius || !distance.coords) return vendors;
+      // Server-side: kitchen locations are private, so only matching ids come back.
+      const { data: nearby, error: nearbyError } = await supabase.rpc("vendors_within_miles", {
+        p_lat: distance.coords.lat,
+        p_lng: distance.coords.lng,
+        p_miles: activeRadius,
+      });
+      if (nearbyError) throw nearbyError;
+      const nearbyIds = new Set((nearby ?? []).map((row) => row.vendor_id));
+      return vendors.filter((v) => nearbyIds.has(v.id));
+    },
+  });
+
+  async function loadVendors() {
+    {
+      // Block kept from the original queryFn (search + item matches).
       let vendorRows = supabase.from("vendors").select(PUBLIC_VENDOR_COLUMNS).eq("status", "active");
       if (vendorType) vendorRows = vendorRows.contains("vendor_types", [vendorType]);
       if (debouncedQuery) vendorRows = vendorRows.textSearch("search_tsv", debouncedQuery, { type: "websearch" });
@@ -61,8 +86,13 @@ export default function Browse() {
       if (extraError) throw extraError;
 
       return [...(directMatches ?? []), ...(extraVendors ?? [])];
-    },
-  });
+    }
+  }
+
+  async function pickRadius(miles: DistanceMiles | null) {
+    if (miles === null || miles === radius) return setRadius(null);
+    if (await distance.locate()) setRadius(miles);
+  }
 
   return (
     <View className="flex-1 bg-cotto-dark">
@@ -95,6 +125,28 @@ export default function Browse() {
             </Pressable>
           ))}
         </ScrollView>
+
+        {/* Distance filter: only for customers with location on (§50). */}
+        {distance.availability === "available" && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: "center" }}>
+            {([null, ...DISTANCE_OPTIONS] as const).map((miles) => {
+              const on = (activeRadius ?? null) === miles;
+              return (
+                <Pressable
+                  key={miles ?? "any"}
+                  disabled={distance.locating}
+                  onPress={() => pickRadius(miles)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  className={`rounded-full border px-3 py-1.5 ${on ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
+                >
+                  <Text className={on ? "text-cotto-accent" : "text-white/70"}>{miles ? `Within ${miles} mi` : "Any distance"}</Text>
+                </Pressable>
+              );
+            })}
+            {distance.locating && <ActivityIndicator color="#D96A3E" />}
+          </ScrollView>
+        )}
 
         {vendorsQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" />

@@ -534,12 +534,18 @@ function BundleSection({
             const g = byId.get(id);
             if (!g) return null;
             const k = quote.data!.kitchens[id];
+            const reason = quote.data!.singleReasons?.[id] ?? "route_too_long";
+            const why =
+              reason === "different_region"
+                ? "It's in a different delivery area from your other kitchens, so it can't share their route."
+                : reason === "alone"
+                  ? "No other kitchen to share a route with."
+                  : `Too far to share a route within the ${quote.data!.maxRouteMiles}-mile bundle limit.`;
             return (
               <View key={id} className="gap-2 rounded-md border border-white/10 p-3">
                 <Text className="font-semibold text-white">{g.vendorName}, delivered on its own</Text>
                 <Text className="text-sm text-white/60">
-                  Too far to share a route within the {quote.data!.maxRouteMiles}-mile bundle limit. Delivery{" "}
-                  {formatCents(k?.singleDeliveryFeeCents ?? 0)}.
+                  {why} Delivery {formatCents(k?.singleDeliveryFeeCents ?? 0)}.
                 </Text>
                 {renderCheckout(g.vendorId, `Check out ${g.vendorName}`, () => onCheckoutSingle(g))}
               </View>
