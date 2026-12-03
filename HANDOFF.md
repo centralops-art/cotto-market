@@ -5193,7 +5193,9 @@ app only, live on admin.cottomarket.com once merged).**
   every app build already calls after the self-submit) now also accepts a
   `waitlisted` vendor and sends "Vendor waitlisted: <name> (ZIP 60xxx)"
   with a link to the Waitlisted tab, instead of erroring. Pending-review
-  submissions get the same email as before. Edge function: **deploy needed**.
+  submissions get the same email as before. **Deployed to the test
+  project 2026-12-02** (smoke check: 401 with no login; anon key with no
+  user gets "Vendor not found or not yours").
 - **Vendor, when their area opens:** the admin ZIP save and New region
   routes note the waitlisted vendors in the ZIPs being added, save, then
   email each one now in `pending_review` ("Cotto is now in your area ...
