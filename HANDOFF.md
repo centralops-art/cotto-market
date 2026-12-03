@@ -5134,3 +5134,27 @@ second region's kitchens would be rejected), and nothing read `zip_codes`.
   publish toggle keeps region; CHECK; vendor ZIP change moves region;
   owner self-submit through RLS + guard placed by ZIP. NSC now lists 13
   ZIPs (60014 and 60025 added). Admin and mobile typecheck clean.
+
+**Step 2: checkout uses each kitchen's region (2026-12-02, branch
+`feat/region-checkout`; edge functions only, no migration or app build).**
+- `checkout-create-payment-intent` (one kitchen per checkout): reads the
+  kitchen first, then its region (`vendor.region_id`) for delivery fees and
+  the order's `region_id`. A cart with kitchens in two regions checks out
+  each kitchen on its own region's terms (decision 7). A kitchen with no
+  region is "no longer available".
+- `checkout-create-bundle`: every kitchen must share one region, else 409
+  `mixed_regions` ("can't share a delivery. Refresh your cart."); that
+  region prices the bundle and is stored on it and its orders.
+- `checkout-quote-bundle`: groups the kitchens by region, plans bundles
+  within each region (cart order kept), and prices each kitchen's
+  separate delivery with its own region. New response fields: per bundle
+  `regionId` and `maxRouteMiles`; top-level `singleReasons`
+  (`route_too_long` / `different_region` / `alone`). Top-level
+  `maxRouteMiles` stays (first kitchen's region) for app builds before
+  §50, which show every single as "too far to share a route"; step 5 makes
+  the app use `singleReasons`.
+- Nothing else picked "the first active region" except the app's
+  Become a Vendor insert, which `set_vendor_region` corrects (step 5
+  removes it). Delivery claims already compare driver and kitchen regions.
+- **Not yet deployed** (needs founder's OK); Deno type-check not run here
+  (no Deno installed), code reviewed by hand.

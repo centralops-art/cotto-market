@@ -100,8 +100,20 @@ Deno.serve(async (req) => {
       .eq("cart_id", cartId);
     if (itemsError) throw itemsError;
 
-    const { data: region, error: regionError } = await service.from("regions").select("*").eq("is_active", true).limit(1).maybeSingle();
-    if (regionError || !region) throw regionError ?? new Error("No active region configured");
+    // A bundle is one driver's route, so every kitchen in it must share a
+    // region (§50); that region's settings price it. prepareKitchen below
+    // re-checks each kitchen against it.
+    const { data: kitchenRegions, error: kitchenRegionsError } = await service.from("vendors").select("region_id").in("id", ids);
+    if (kitchenRegionsError) throw kitchenRegionsError;
+    const regionIds = [...new Set((kitchenRegions ?? []).map((v) => v.region_id))];
+    if (regionIds.length !== 1 || !regionIds[0]) {
+      return json(
+        { error: "These kitchens are in different delivery regions, so they can't share a delivery. Refresh your cart.", code: "mixed_regions" },
+        409
+      );
+    }
+    const { data: region, error: regionError } = await service.from("regions").select("*").eq("id", regionIds[0]).single();
+    if (regionError || !region) throw regionError ?? new Error(`Region ${regionIds[0]} not found`);
     const { data: settings, error: settingsError } = await service
       .from("system_settings")
       .select("default_platform_fee_pct")
