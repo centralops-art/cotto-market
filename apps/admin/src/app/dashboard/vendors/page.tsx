@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
 import { StatusBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { DISCORD_INVITE_AUDIT_ACTION } from "@/lib/discord";
+import { DiscordInvite } from "./discord-invite";
 
 const STATUS_TABS = ["pending_review", "draft", "unpublished", "active", "suspended", "all"] as const;
 
@@ -21,10 +23,25 @@ export default async function VendorsPage({
 
   let query = admin.service
     .from("vendors")
-    .select("id, storefront_name, status, created_at, vendor_types, vendor_delivery_profiles(status), vendor_team_drivers(status)")
+    .select("id, storefront_name, email, status, created_at, vendor_types, vendor_delivery_profiles(status), vendor_team_drivers(status)")
     .order("created_at", { ascending: false });
   if (activeTab !== "all") query = query.eq("status", activeTab);
   const { data: vendors } = await query;
+
+  // Latest Discord invite per vendor (rows come newest-first, so the first one
+  // seen for each vendor wins).
+  const inviteSentAt = new Map<string, string>();
+  if (vendors?.length) {
+    const { data: invites } = await admin.service
+      .from("audit_log")
+      .select("target_id, created_at")
+      .eq("action", DISCORD_INVITE_AUDIT_ACTION)
+      .in("target_id", vendors.map((v) => v.id))
+      .order("created_at", { ascending: false });
+    for (const row of invites ?? []) {
+      if (row.target_id && !inviteSentAt.has(row.target_id)) inviteSentAt.set(row.target_id, row.created_at);
+    }
+  }
 
   return (
     <main className="mx-auto max-w-4xl p-8">
@@ -51,27 +68,31 @@ export default async function VendorsPage({
       <div className="flex flex-col gap-2">
         {vendors?.length ? (
           vendors.map((vendor) => (
-            <Link
-              key={vendor.id}
-              href={`/dashboard/vendors/${vendor.id}`}
-              className="flex items-center justify-between rounded-lg border border-border p-4 hover:bg-muted"
-            >
-              <div>
-                <p className="font-medium">{vendor.storefront_name}</p>
-                <p className="text-sm text-muted-foreground">{vendor.vendor_types?.join(", ") || "No type set"}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge status={vendor.status} />
-                {vendor.vendor_delivery_profiles?.status && vendor.vendor_delivery_profiles.status !== "not_started" && (
-                  <StatusBadge status={vendor.vendor_delivery_profiles.status} />
-                )}
-                {vendor.vendor_team_drivers?.some((d) => d.status === "pending_review") && (
-                  <span className="inline-flex items-center rounded-full bg-yellow-500/15 px-2.5 py-0.5 text-xs font-medium text-yellow-600 dark:text-yellow-400">
-                    family driver to review
-                  </span>
-                )}
-              </div>
-            </Link>
+            <div key={vendor.id} className="flex items-center gap-4 rounded-lg border border-border p-4 hover:bg-muted">
+              <Link href={`/dashboard/vendors/${vendor.id}`} className="flex flex-1 items-center justify-between">
+                <div>
+                  <p className="font-medium">{vendor.storefront_name}</p>
+                  <p className="text-sm text-muted-foreground">{vendor.vendor_types?.join(", ") || "No type set"}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={vendor.status} />
+                  {vendor.vendor_delivery_profiles?.status && vendor.vendor_delivery_profiles.status !== "not_started" && (
+                    <StatusBadge status={vendor.vendor_delivery_profiles.status} />
+                  )}
+                  {vendor.vendor_team_drivers?.some((d) => d.status === "pending_review") && (
+                    <span className="inline-flex items-center rounded-full bg-yellow-500/15 px-2.5 py-0.5 text-xs font-medium text-yellow-600 dark:text-yellow-400">
+                      family driver to review
+                    </span>
+                  )}
+                </div>
+              </Link>
+              <DiscordInvite
+                vendorId={vendor.id}
+                hasEmail={!!vendor.email}
+                lastSentAt={inviteSentAt.get(vendor.id) ?? null}
+                compact
+              />
+            </div>
           ))
         ) : (
           <p className="text-muted-foreground">No vendors in this status.</p>

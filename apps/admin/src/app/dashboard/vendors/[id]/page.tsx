@@ -6,6 +6,8 @@ import { VendorActions } from "./vendor-actions";
 import { DeliveryProfileActions } from "./delivery-profile-actions";
 import { FeeSettings } from "./fee-settings";
 import { AvailabilityList } from "./availability-list";
+import { DiscordInvite } from "../discord-invite";
+import { DISCORD_INVITE_AUDIT_ACTION } from "@/lib/discord";
 
 export default async function VendorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
@@ -22,6 +24,15 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
   }
 
   const { data: settings } = await admin.service.from("system_settings").select("default_platform_fee_pct").eq("id", 1).single();
+
+  const { data: lastInvite } = await admin.service
+    .from("audit_log")
+    .select("created_at")
+    .eq("action", DISCORD_INVITE_AUDIT_ACTION)
+    .eq("target_id", vendor.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   const { data: deliveryProfile } = await admin.service
     .from("vendor_delivery_profiles")
@@ -127,6 +138,8 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <VendorActions vendorId={vendor.id} status={vendor.status} />
+
+      <DiscordInvite vendorId={vendor.id} hasEmail={!!vendor.email} lastSentAt={lastInvite?.created_at ?? null} />
 
       <FeeSettings
         vendorId={vendor.id}

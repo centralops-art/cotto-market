@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/require-admin";
 import { sendEmail } from "@/lib/resend";
+import { DISCORD_INVITE_AUDIT_ACTION, VENDOR_DISCORD_INVITE_URL } from "@/lib/discord";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
@@ -32,14 +33,29 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     target_id: id,
   });
 
+  // The approval email carries the vendor Discord invite, so every approved
+  // vendor gets it automatically. On success it's logged like a manual send,
+  // so the vendor list shows it as sent.
   let emailError: string | undefined;
   if (vendor.email) {
     const result = await sendEmail({
       to: vendor.email,
       subject: "Your Cotto vendor application was approved",
-      text: `Good news, ${vendor.storefront_name}! Your cook application was approved. Open the Cotto app to build your storefront.`,
+      text:
+        `Good news, ${vendor.storefront_name}! Your cook application was approved. Open the Cotto app to build your storefront.\n\n` +
+        `Join the Cotto vendor community on Discord to ask questions, get updates from the Cotto team, and swap tips with other cooks:\n` +
+        `${VENDOR_DISCORD_INVITE_URL}`,
     });
     emailError = result.error;
+    if (!result.error) {
+      await admin.service.from("audit_log").insert({
+        actor_profile_id: admin.user.id,
+        action: DISCORD_INVITE_AUDIT_ACTION,
+        target_table: "vendors",
+        target_id: id,
+        metadata: { to: vendor.email, via: "approval_email" },
+      });
+    }
   }
 
   return NextResponse.json({ ok: true, emailError });
