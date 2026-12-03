@@ -5163,3 +5163,27 @@ second region's kitchens would be rejected), and nothing read `zip_codes`.
   login check, as before). Deno type-check not run (no Deno here), code
   reviewed by hand. Not yet exercised with a real cart: the founder's
   dev-client test of a checkout and a bundle quote covers it.
+
+**Step 3: admin screens (2026-12-02, branch `feat/region-admin`; admin
+app only, live on admin.cottomarket.com once merged).**
+- **Regions list:** "New region" button.
+- **New region** (`/dashboard/regions/new`, `POST /api/admin/regions`):
+  name, "Copy settings from" (defaults to `north-shore-chicago`), optional
+  ZIPs. Copies every setting except id/name/slug/ZIPs/is_active/timestamps;
+  slug from the name (`-2`, `-3` if taken); starts **active**. ZIPs go
+  through `admin_set_region_zip_codes`; if that fails the new region is
+  deleted again. Audit action `region_created`.
+- **ZIP editor** on each region page (`POST /api/admin/regions/[id]/zip-codes`,
+  `{ zipCodes, dryRun, confirmMoves }`): "Preview changes" lists each ZIP
+  added (new, or moving from another region with N vendors, orange) and
+  removed, plus waitlisted vendors that will go to pending review. Saving
+  needs a fresh preview, a confirm tick for moves, and no blocked removals.
+  A ZIP that can't be removed (it has non-draft vendors) gets a "Move to
+  [region]" prompt, which adds it to that region (a move). Audit action
+  `region_zip_codes_updated`. Preview logic: `apps/admin/src/lib/region-zips.ts`;
+  the database rules (0075) are the real guard.
+- **Vendors list:** new **Waitlisted** tab (with a note on how to release
+  them); every row shows the kitchen ZIP and region; orange `waitlisted` badge.
+- Not done here: an active/inactive switch for regions (not requested).
+- Checked: admin `tsc`, `next lint`, `next build` (all new routes compile).
+  **Not yet seen signed in** (admin login needs the founder's MFA).

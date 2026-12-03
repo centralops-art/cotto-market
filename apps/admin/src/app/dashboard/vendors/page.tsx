@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { DISCORD_INVITE_AUDIT_ACTION } from "@/lib/discord";
 import { DiscordInvite } from "./discord-invite";
 
-const STATUS_TABS = ["pending_review", "draft", "unpublished", "active", "suspended", "all"] as const;
+const STATUS_TABS = ["pending_review", "waitlisted", "draft", "unpublished", "active", "suspended", "all"] as const;
 
 export default async function VendorsPage({
   searchParams,
@@ -23,7 +23,7 @@ export default async function VendorsPage({
 
   let query = admin.service
     .from("vendors")
-    .select("id, storefront_name, email, status, created_at, vendor_types, vendor_delivery_profiles(status), vendor_team_drivers(status)")
+    .select("id, storefront_name, email, status, zip, created_at, vendor_types, regions(name), vendor_delivery_profiles(status), vendor_team_drivers(status)")
     .order("created_at", { ascending: false });
   if (activeTab !== "all") query = query.eq("status", activeTab);
   const { data: vendors } = await query;
@@ -65,6 +65,16 @@ export default async function VendorsPage({
         ))}
       </nav>
 
+      {activeTab === "waitlisted" && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          These kitchens are in ZIPs no active region covers. Add the ZIP to a region (or{" "}
+          <Link href="/dashboard/regions/new" className="underline">
+            create a region
+          </Link>{" "}
+          with it) and they move to pending review automatically.
+        </p>
+      )}
+
       <div className="flex flex-col gap-2">
         {vendors?.length ? (
           vendors.map((vendor) => (
@@ -81,6 +91,9 @@ export default async function VendorsPage({
                 <div className="min-w-0">
                   <p className="font-medium">{vendor.storefront_name}</p>
                   <p className="text-sm text-muted-foreground">{vendor.vendor_types?.join(", ") || "No type set"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {vendor.zip ? `ZIP ${vendor.zip}` : "No address yet"} · {vendor.regions?.name ?? "No region"}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={vendor.status} />

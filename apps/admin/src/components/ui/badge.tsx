@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 const STATUS_STYLES: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
   pending_review: "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400",
+  waitlisted: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
   active: "bg-green-500/15 text-green-600 dark:text-green-400",
   unpublished: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
   suspended: "bg-destructive/15 text-destructive",

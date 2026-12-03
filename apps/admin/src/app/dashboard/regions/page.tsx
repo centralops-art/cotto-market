@@ -16,7 +16,15 @@ export default async function RegionsPage() {
       <Link href="/dashboard" className="text-sm text-muted-foreground hover:underline">
         &larr; Back to dashboard
       </Link>
-      <h1 className="mb-6 mt-4 text-2xl font-bold">Regions</h1>
+      <div className="mb-6 mt-4 flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold">Regions</h1>
+        <Link
+          href="/dashboard/regions/new"
+          className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          New region
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-2">
         {regions?.length ? (
