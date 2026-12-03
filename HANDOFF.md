@@ -5066,3 +5066,71 @@ the storefront button; tapping it opens the invite. The URL moved to
 `apps/admin/src/lib/discord.ts` re-exports: **change the invite there only.**
 Gate test for that build: as an approved vendor the card shows and opens
 Discord; as a draft / pending / suspended vendor or a customer it doesn't.
+
+## 50. Region framework (2026-12-02; founder-approved plan; ships before the next EAS build)
+
+**Why:** more regions set up like North Shore Chicago, and ZIP lists that
+can grow or be consolidated. Before this, `regions` was one row: new vendors
+got "the first active region", checkout used "the first active region" (a
+second region's kitchens would be rejected), and nothing read `zip_codes`.
+
+**Founder's decisions (2026-12-02):**
+1. Vendors are placed in a region automatically by kitchen ZIP.
+2. Moving a ZIP to another region moves every vendor in it.
+3. A kitchen ZIP in no active region: the vendor is waitlisted until admin
+   adds the ZIP to a region (or creates one with it).
+4. Customers see every vendor, with an optional distance filter.
+5. A ZIP belongs to at most one region.
+6. A new region starts with a copy of North Shore Chicago's settings.
+7. One checkout may mix regions as separate deliveries, each at its own
+   region's fees; a bundle must stay within one region.
+8. Removing a ZIP that still has vendors is blocked; move it instead.
+9. Customers with location off don't get the distance filter.
+10. Existing vendors whose ZIP no region listed (test project: 60014, 60025)
+    stay put: their ZIPs are added to their current region (0075 backfill).
+
+**Build plan (one PR per step):**
+1. Database rules (0074, 0075). *This PR.*
+2. Checkout and bundles use each kitchen's own region.
+3. Admin: New region (copy of NSC), ZIP editor with move preview, Waitlisted tab.
+4. Emails: admin when a vendor is waitlisted; vendor when their area opens.
+5. Mobile: waitlist notice at the address step and on Account; browse
+   distance filter (server-side distance, kitchen coordinates stay private).
+6. Test project, HANDOFF, region checks added to the next build's gate test.
+
+**Step 1: database (0074 + 0075).**
+- 0074 adds `vendor_status` value `waitlisted` (own migration, like 0011).
+- 0075: backfill (decision 10); `vendors.region_id` nullable but only for
+  `draft`/`waitlisted` (CHECK `vendors_region_required`);
+  `active_region_for_zip(zip)`; `normalize_region_zip_codes` (BEFORE on
+  regions: trim, de-dupe, sort, 5 digits, refuses a ZIP another region
+  has); `apply_region_zip_changes` (deferred constraint trigger, runs at
+  commit: moved ZIP -> vendors follow; removed ZIP with non-draft vendors
+  -> error; ZIP added to an active region, or region activated ->
+  waitlisted vendors in it go to `pending_review`); `set_vendor_region`
+  (BEFORE on vendors at insert / ZIP change / draft->pending_review: sets
+  region from ZIP; no active region -> draft stays regionless, submit
+  becomes `waitlisted`, an approved vendor's ZIP change is refused);
+  `admin_set_region_zip_codes(region, zips)` (service-role RPC; takes the
+  ZIPs from other regions in the same transaction, i.e. a move).
+- **GOTCHA:** `set_vendor_region` must sort after
+  `guard_vendor_owner_update` (triggers fire alphabetically) so the guard's
+  "owners can't change region_id" check only sees the owner's payload.
+- **GOTCHA:** direct SQL that moves vendors (e.g. editing `zip_codes` from
+  the CLI) hits the owner guard unless run as service role:
+  `set local request.jwt.claims = '{"role":"service_role"}'`.
+- Old app builds keep working: they still insert with the first active
+  region (corrected from the ZIP when the address is saved) and show a
+  waitlisted vendor the generic "Build Your Storefront" button.
+- `database.ts` updated (region_id nullable, `waitlisted`, two
+  functions); identical to `gen types --linked` after applying.
+- **Applied to the hosted test project 2026-12-02** (0074, then 0075).
+  Before applying, 0075 ran on the test project in a transaction that was
+  always aborted, with 15 rule tests, all passing: backfill; ZIP clean-up;
+  duplicate ZIP refused; bad ZIP refused; placement by ZIP; draft outside
+  regions has no region; submit outside -> waitlisted; ZIP added ->
+  waitlisted to pending_review; ZIP move -> active vendor follows; removal
+  with a vendor refused; approved vendor ZIP outside regions refused;
+  publish toggle keeps region; CHECK; vendor ZIP change moves region;
+  owner self-submit through RLS + guard placed by ZIP. NSC now lists 13
+  ZIPs (60014 and 60025 added). Admin and mobile typecheck clean.
