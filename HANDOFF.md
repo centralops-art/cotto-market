@@ -5156,5 +5156,10 @@ second region's kitchens would be rejected), and nothing read `zip_codes`.
 - Nothing else picked "the first active region" except the app's
   Become a Vendor insert, which `set_vendor_region` corrects (step 5
   removes it). Delivery claims already compare driver and kitchen regions.
-- **Not yet deployed** (needs founder's OK); Deno type-check not run here
-  (no Deno installed), code reviewed by hand.
+- **Deployed to the hosted test project 2026-12-02** (all three). Smoke
+  check: each boots and returns 401 with no login; with the anon key and
+  no user, payment-intent and quote say "Not signed in", create-bundle
+  rejects the one-kitchen body first (its input check runs before the
+  login check, as before). Deno type-check not run (no Deno here), code
+  reviewed by hand. Not yet exercised with a real cart: the founder's
+  dev-client test of a checkout and a bundle quote covers it.
