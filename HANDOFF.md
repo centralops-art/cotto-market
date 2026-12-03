@@ -5019,3 +5019,30 @@ photo picking get checked on both phones in the gate test (item 5).
    a vendor is draft / pending review.
 5. After the Expo patches (D): the app opens on both phones; pick a dish or
    header photo; a driver's map / location and a vendor's address lookup work.
+
+---
+
+## 49. Vendor Discord invite (2026-12-02, PR #75 merged `303e880`; admin only, no app build or migration)
+
+Founder's request: every new vendor gets the invite to the Cotto Discord
+server, joining with the Vendor role. The invite link never expires and is
+set up on the Discord side: `https://discord.gg/MgPHQS3ReH`. It lives in one
+place, `apps/admin/src/lib/discord.ts`. **If the invite is ever replaced,
+change it there.**
+- **Automatic:** the vendor approval email (`api/admin/vendors/[id]/approve`)
+  now includes the link. When that email sends, it's logged to `audit_log`
+  as `vendor_discord_invite_sent` (metadata `via: "approval_email"`).
+- **Manual:** the vendor list rows and the vendor page have **Send Discord
+  invite** (emails it via Resend, `POST /api/admin/vendors/[id]/discord-invite`,
+  `requireAdmin` so MFA applies) and **Copy link** (for vendors with no
+  email). Rows show "Discord invite sent <date>" from the latest
+  `audit_log` row; resending asks first.
+- No migration: uses the existing `audit_log` table. Emails need
+  `RESEND_API_KEY` in Vercel, same as the other admin emails.
+- Typecheck and lint passed; CI passed. Not yet clicked through in the admin
+  console (login needs the founder's MFA).
+
+**Founder to do:** vendors approved before 2026-12-02 never got the link.
+Open the "unpublished" and "active" tabs and click Send on each row without
+a "sent" date. Then approve a test vendor to check the email arrives with
+the link and the row shows as sent.
