@@ -34,7 +34,7 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
     const { addressLine1, city, state, zip } = getValues();
     const parsed = serviceAddressSchema.safeParse({ addressLine1, city, state, zip });
     if (!parsed.success) {
-      setFormError("Fill in the address fields first.");
+      setFormError(parsed.error.issues[0]?.message ?? "Fill in the address fields first.");
       return;
     }
     if (!MAPBOX_TOKEN) {

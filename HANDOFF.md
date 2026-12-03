@@ -5296,3 +5296,31 @@ deployed) and the Discord card (§49).
 10. *Discord card (§49 gate test).*
 11. Larger Text + Bold on the iPhone: onboarding notice, Account waitlist
     block and the distance chips fit (320pt, §48 A).
+
+## 51. Kitchens outside Illinois (2026-12-03; interim check now, multi-state planned)
+
+*Why:* sales-tax setup (`stripe-connect-tax-setup`) registers Illinois only,
+so a kitchen in another state (founder's test: Tallahassee, FL 32307) went
+through all of signup and was refused at the last step.
+
+*Interim (this PR, ships in the next EAS build):* the kitchen address form
+(onboarding step and Edit Storefront > Address) refuses any state but IL
+with "Cotto is only open to kitchens in Illinois for now."
+`SUPPORTED_KITCHEN_STATES` in `packages/shared/src/vendor-onboarding.ts`;
+widen it together with the tax function. App-side only: the database still
+accepts other states (the tax function remains the hard stop), and existing
+out-of-state test vendors are untouched until they edit their address.
+
+*Multi-state plan (not built, needs founder answers):* each region gets a
+state and time zone; per-state tax registration and tax ID wording; per-state
+cottage food agreement text and food safety certificate rule; kitchen-local
+time instead of America/Chicago; admin to manage it. Open questions: which
+state next and when; who collects sales tax outside IL (cook vs Cotto as
+marketplace facilitator, tax advisor); certificate everywhere or per state;
+who writes each state's agreement text; any region outside Central time;
+waitlist or refuse out-of-state kitchens once states can be added; driver
+license state.
+
+*Next build gate test:* 12. Vendor signup with a FL address: refused at the
+address step with the Illinois message (on Locate on map and on Next); an IL
+address outside North Shore Chicago (e.g. 60601) is waitlisted as before.

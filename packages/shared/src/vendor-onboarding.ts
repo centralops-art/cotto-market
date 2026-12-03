@@ -22,10 +22,28 @@ export const businessBasicsSchema = z.object({
 });
 export type BusinessBasicsInput = z.infer<typeof businessBasicsSchema>;
 
+/**
+ * States whose kitchens can sign up. Sales-tax setup (stripe-connect-tax-setup)
+ * only registers Illinois today, so a kitchen anywhere else would get through
+ * signup and then be refused at the last step. Interim until multi-state
+ * support is built (HANDOFF §51); widen this list together with that function.
+ */
+export const SUPPORTED_KITCHEN_STATES = ["IL"] as const;
+export const UNSUPPORTED_KITCHEN_STATE_MESSAGE =
+  "Cotto is only open to kitchens in Illinois for now. We'll let you know as we expand.";
+
+export function isSupportedKitchenState(state: string): boolean {
+  return (SUPPORTED_KITCHEN_STATES as readonly string[]).includes(state.trim().toUpperCase());
+}
+
 export const serviceAddressSchema = z.object({
   addressLine1: z.string().trim().min(1, "Street address is required"),
   city: z.string().trim().min(1, "City is required"),
-  state: z.string().trim().length(2, "Use a 2-letter state code"),
+  state: z
+    .string()
+    .trim()
+    .length(2, "Use a 2-letter state code")
+    .refine(isSupportedKitchenState, UNSUPPORTED_KITCHEN_STATE_MESSAGE),
   zip: z.string().trim().regex(/^\d{5}$/, "Enter a 5-digit ZIP"),
 });
 export type ServiceAddressInput = z.infer<typeof serviceAddressSchema>;
