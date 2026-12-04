@@ -173,6 +173,9 @@ export default function Checkout() {
               label={`Bundled delivery (${bundle.delivery.stopCount} stops, ${formatDeliveryMiles(bundle.delivery.routeMiles)})`}
               value={formatCents(bundle.deliveryFeeCents)}
             />
+            {bundle.retailDeliveryFeeCents > 0 && (
+              <Row label={bundle.retailDeliveryFeeLabel ?? "Retail delivery fee"} value={formatCents(bundle.retailDeliveryFeeCents)} />
+            )}
             <Text className="text-xs text-white/40">
               Base {formatCents(bundle.delivery.baseDeliveryFeeCents)} + distance {formatCents(bundle.delivery.distanceFeeCents)} + extra
               stops {formatCents(bundle.delivery.stopFeesCents)}
@@ -181,7 +184,7 @@ export default function Checkout() {
           <View className="h-px bg-white/10" />
           <Row label="Total" value={formatCents(bundle.totalCents)} bold />
           <Text className="text-xs text-white/40">
-            You'll see one charge from each kitchen for its food, and {formatCents(bundle.deliveryFeeCents)} from Cotto for delivery. If a
+            You'll see one charge from each kitchen for its food, and {formatCents(bundle.deliveryFeeCents + bundle.retailDeliveryFeeCents)} from Cotto for delivery. If a
             kitchen's charge doesn't go through, that kitchen is left out and the delivery fee goes down to match.
           </Text>
         </View>
@@ -198,13 +201,16 @@ export default function Checkout() {
             ) : (
               <Row label="Pickup" value="Free" />
             )}
+            {breakdown.retailDeliveryFeeCents > 0 && (
+              <Row label={breakdown.retailDeliveryFeeLabel ?? "Retail delivery fee"} value={formatCents(breakdown.retailDeliveryFeeCents)} />
+            )}
           </View>
           <View className="h-px bg-white/10" />
           <Row label="Total" value={formatCents(breakdown.totalCents)} bold />
           {mode === "delivery" && (
             <Text className="text-xs text-white/40">
               You'll see two charges on your card: {formatCents(vendor.subtotalCents + vendor.taxCents)} from {kitchenName} for your food,
-              and {formatCents(vendor.deliveryFeeCents)} from Cotto for delivery.
+              and {formatCents(vendor.deliveryFeeCents + breakdown.retailDeliveryFeeCents)} from Cotto for delivery.
             </Text>
           )}
         </View>

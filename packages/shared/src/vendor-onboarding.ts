@@ -23,17 +23,20 @@ export const businessBasicsSchema = z.object({
 export type BusinessBasicsInput = z.infer<typeof businessBasicsSchema>;
 
 /**
- * States whose kitchens can sign up. Sales-tax setup (stripe-connect-tax-setup)
- * only registers Illinois today, so a kitchen anywhere else would get through
- * signup and then be refused at the last step. Interim until multi-state
- * support is built (HANDOFF §51); widen this list together with that function.
+ * US states + DC (the `states` table, 0077). A kitchen anywhere in the US
+ * can sign up: in a state Cotto hasn't opened, the database waitlists it
+ * (0078), and the app says so (HANDOFF §54 B step 5). This replaced the
+ * Illinois-only check from §51.
  */
-export const SUPPORTED_KITCHEN_STATES = ["IL"] as const;
-export const UNSUPPORTED_KITCHEN_STATE_MESSAGE =
-  "Cotto is only open to kitchens in Illinois for now. We'll let you know as we expand.";
+export const US_STATE_CODES = [
+  "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS",
+  "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC",
+  "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+] as const;
+export const INVALID_STATE_MESSAGE = "Enter a US state code, like IL";
 
-export function isSupportedKitchenState(state: string): boolean {
-  return (SUPPORTED_KITCHEN_STATES as readonly string[]).includes(state.trim().toUpperCase());
+export function isUsStateCode(state: string): boolean {
+  return (US_STATE_CODES as readonly string[]).includes(state.trim().toUpperCase());
 }
 
 export const serviceAddressSchema = z.object({
@@ -43,7 +46,7 @@ export const serviceAddressSchema = z.object({
     .string()
     .trim()
     .length(2, "Use a 2-letter state code")
-    .refine(isSupportedKitchenState, UNSUPPORTED_KITCHEN_STATE_MESSAGE),
+    .refine(isUsStateCode, INVALID_STATE_MESSAGE),
   zip: z.string().trim().regex(/^\d{5}$/, "Enter a 5-digit ZIP"),
 });
 export type ServiceAddressInput = z.infer<typeof serviceAddressSchema>;

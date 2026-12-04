@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../src/lib/supabase";
 import { useAuth } from "../../src/lib/auth-context";
+import { useStateInfo, waitlistReason } from "../../src/lib/use-state-info";
 import { ProgressBar } from "../../src/features/vendor-onboarding/progress-bar";
 import { BusinessBasicsStep } from "../../src/features/vendor-onboarding/business-basics-step";
 import { ServiceAddressStep, type GeocodedAddress } from "../../src/features/vendor-onboarding/service-address-step";
@@ -33,6 +34,7 @@ export default function VendorOnboarding() {
   });
 
   const vendor = vendorQuery.data;
+  const kitchenState = useStateInfo(vendor?.state);
 
   useEffect(() => {
     // Nothing left to do here once submitted (or if there's somehow no vendor yet).
@@ -75,14 +77,14 @@ export default function VendorOnboarding() {
       >
         <ProgressBar step={step} />
 
-        {/* Address saved, but no active region covers the ZIP (0075 left
-            region_id empty): they can still finish and land on the waitlist. */}
+        {/* Address saved, but no active region covers it (region_id empty):
+            the state isn't open (0078) or no region has the ZIP (0075). They
+            can still finish and land on the waitlist. */}
         {step >= 2 && vendor.zip && !vendor.region_id && (
           <View className="mb-4 gap-1 rounded-lg border border-cotto-accent/40 bg-cotto-accent/10 p-4">
-            <Text className="font-semibold text-white">Cotto isn't in ZIP {vendor.zip} yet</Text>
+            <Text className="font-semibold text-white">{waitlistReason(kitchenState, vendor.zip).title}</Text>
             <Text className="text-sm text-white/70">
-              You can still finish your application. We'll put you on the waitlist and email you as soon as Cotto
-              opens in your area, then review your application.
+              {`You can still finish your application. We'll put you on the waitlist and email you as soon as Cotto opens in ${waitlistReason(kitchenState, vendor.zip).where}, then review your application.`}
             </Text>
           </View>
         )}

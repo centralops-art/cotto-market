@@ -1,19 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { UNSUPPORTED_KITCHEN_STATE_MESSAGE, isSupportedKitchenState, serviceAddressSchema } from "./vendor-onboarding";
+import { INVALID_STATE_MESSAGE, US_STATE_CODES, isUsStateCode, serviceAddressSchema } from "./vendor-onboarding";
 
 const address = { addressLine1: "1 Main St", city: "Evanston", state: "IL", zip: "60201" };
 
-describe("kitchen address state (interim Illinois-only, HANDOFF §51)", () => {
-  it("accepts Illinois in any case", () => {
-    expect(isSupportedKitchenState("IL")).toBe(true);
-    expect(isSupportedKitchenState(" il ")).toBe(true);
-    expect(serviceAddressSchema.safeParse({ ...address, state: "il" }).success).toBe(true);
+describe("kitchen address state (any US state, HANDOFF §54 B step 5)", () => {
+  it("lists the 50 states and DC", () => {
+    expect(US_STATE_CODES).toHaveLength(51);
+    expect(new Set(US_STATE_CODES).size).toBe(51);
   });
 
-  it("refuses other states with the Illinois message", () => {
-    const parsed = serviceAddressSchema.safeParse({ ...address, city: "Tallahassee", state: "FL", zip: "32307" });
+  it("accepts any US state in any case", () => {
+    expect(isUsStateCode("IL")).toBe(true);
+    expect(isUsStateCode(" fl ")).toBe(true);
+    expect(isUsStateCode("dc")).toBe(true);
+    expect(serviceAddressSchema.safeParse({ ...address, city: "Tallahassee", state: "fl", zip: "32307" }).success).toBe(true);
+  });
+
+  it("refuses codes that aren't US states", () => {
+    const parsed = serviceAddressSchema.safeParse({ ...address, state: "XX" });
     expect(parsed.success).toBe(false);
-    expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe(UNSUPPORTED_KITCHEN_STATE_MESSAGE);
+    expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe(INVALID_STATE_MESSAGE);
+    expect(isUsStateCode("PR")).toBe(false);
   });
 
   it("still asks for a 2-letter code first", () => {
