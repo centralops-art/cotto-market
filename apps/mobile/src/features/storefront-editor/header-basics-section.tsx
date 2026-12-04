@@ -108,7 +108,7 @@ export function HeaderBasicsSection({
       <Pressable
         className="items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
         disabled={isSubmitting}
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => void handleSubmit(onSubmit)()}
       >
         {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Save header & basics</Text>}
       </Pressable>

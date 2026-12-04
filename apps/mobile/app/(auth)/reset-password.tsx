@@ -111,7 +111,7 @@ export default function ResetPassword() {
       <Pressable
         className="mt-2 items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
         disabled={isSubmitting}
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => void handleSubmit(onSubmit)()}
       >
         {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Update password</Text>}
       </Pressable>

@@ -76,7 +76,7 @@ export default function SignIn() {
       <Pressable
         className="mt-2 items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
         disabled={isSubmitting}
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => void handleSubmit(onSubmit)()}
       >
         {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Sign in</Text>}
       </Pressable>
