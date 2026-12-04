@@ -1865,6 +1865,10 @@ export type Database = {
         }
       }
       owns_vendor: { Args: { target_vendor_id: string }; Returns: boolean }
+      placement_region: {
+        Args: { p_state: string; p_zip: string }
+        Returns: string
+      }
       pool_delivery_bundles: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1881,10 +1885,6 @@ export type Database = {
           stop_count: number
           stops: Json
         }[]
-      }
-      placement_region: {
-        Args: { p_state: string; p_zip: string }
-        Returns: string
       }
       pool_pickup_coords: {
         Args: { so_ids: string[] }
