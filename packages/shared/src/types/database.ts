@@ -927,7 +927,9 @@ export type Database = {
           name: string
           per_mile_fee_cents: number
           slug: string
+          state: string
           stop_fee_cents: number
+          time_zone: string
           updated_at: string
           zip_codes: string[]
         }
@@ -951,7 +953,9 @@ export type Database = {
           name: string
           per_mile_fee_cents?: number
           slug: string
+          state: string
           stop_fee_cents?: number
+          time_zone: string
           updated_at?: string
           zip_codes?: string[]
         }
@@ -974,11 +978,21 @@ export type Database = {
           name?: string
           per_mile_fee_cents?: number
           slug?: string
+          state?: string
           stop_fee_cents?: number
+          time_zone?: string
           updated_at?: string
           zip_codes?: string[]
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "regions_state_fkey"
+            columns: ["state"]
+            isOneToOne: false
+            referencedRelation: "states"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       review_items: {
         Row: {
@@ -1087,6 +1101,61 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      states: {
+        Row: {
+          admin_notes: string | null
+          code: string
+          created_at: string
+          delivery_fee_taxed: boolean
+          is_open: boolean
+          name: string
+          rdf_cents: number
+          rdf_effective_from: string | null
+          rdf_exempt_rule: string
+          rdf_min_order_cents: number
+          tax_id_example: string | null
+          tax_id_label: string
+          tax_id_pattern: string | null
+          time_zone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notes?: string | null
+          code: string
+          created_at?: string
+          delivery_fee_taxed?: boolean
+          is_open?: boolean
+          name: string
+          rdf_cents?: number
+          rdf_effective_from?: string | null
+          rdf_exempt_rule?: string
+          rdf_min_order_cents?: number
+          tax_id_example?: string | null
+          tax_id_label: string
+          tax_id_pattern?: string | null
+          time_zone: string
+          updated_at?: string
+        }
+        Update: {
+          admin_notes?: string | null
+          code?: string
+          created_at?: string
+          delivery_fee_taxed?: boolean
+          is_open?: boolean
+          name?: string
+          rdf_cents?: number
+          rdf_effective_from?: string | null
+          rdf_exempt_rule?: string
+          rdf_min_order_cents?: number
+          tax_id_example?: string | null
+          tax_id_label?: string
+          tax_id_pattern?: string | null
+          time_zone?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       system_settings: {
         Row: {
@@ -1739,6 +1808,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_valid_time_zone: { Args: { p_tz: string }; Returns: boolean }
       my_vendor: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1811,6 +1881,10 @@ export type Database = {
           stop_count: number
           stops: Json
         }[]
+      }
+      placement_region: {
+        Args: { p_state: string; p_zip: string }
+        Returns: string
       }
       pool_pickup_coords: {
         Args: { so_ids: string[] }

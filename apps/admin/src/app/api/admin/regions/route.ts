@@ -59,7 +59,9 @@ export async function POST(request: Request) {
   for (const key of ["id", "name", "slug", "zip_codes", "is_active", "created_at", "updated_at"] as const) delete settings[key];
   const { data: created, error: insertError } = await admin.service
     .from("regions")
-    .insert({ ...settings, name, slug, zip_codes: [], is_active: true })
+    // State and time zone come from the copied region too (0078) until the
+    // form gets its own state picker (HANDOFF §54 B step 6).
+    .insert({ ...settings, state: source.state, time_zone: source.time_zone, name, slug, zip_codes: [], is_active: true })
     .select("id")
     .single();
   if (insertError || !created) return NextResponse.json({ error: insertError?.message ?? "Couldn't create the region" }, { status: 500 });
