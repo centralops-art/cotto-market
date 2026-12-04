@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/require-admin";
 
 const bodySchema = z
   .object({
+    // Display name only; the slug stays (New region finds its template by slug).
+    name: z.string().trim().min(2, "Give the region a name").max(80).optional(),
     dispatch_contact_name: z.string().trim().nullable(),
     dispatch_phone: z.string().trim().nullable(),
     dispatch_emails: z.array(z.string().email()),
@@ -18,6 +20,10 @@ const bodySchema = z
     claim_window_t2_minutes: z.number().int().min(1),
     claim_window_t3_minutes: z.number().int().min(1),
     delivery_conflict_rule: z.enum(["soft_warning", "hard_block"]),
+    // Multi-state (HANDOFF §54 B step 6). The database refuses a state
+    // change while the region has kitchens and checks the time zone (0078).
+    state: z.string().regex(/^[A-Z]{2}$/, "Choose a state").optional(),
+    time_zone: z.string().trim().min(1, "Choose a time zone").optional(),
   })
   // Mirrors the DB check constraint (migration 0051) -- validated here too so
   // the admin gets a clear message instead of a raw Postgres constraint error.
@@ -38,8 +44,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
-  const { data: region, error: regionError } = await admin.service.from("regions").select("id").eq("id", id).single();
+  const { data: region, error: regionError } = await admin.service.from("regions").select("id, name").eq("id", id).single();
   if (regionError || !region) return NextResponse.json({ error: "Region not found" }, { status: 404 });
+
+  const newName = parsed.data.name;
+  if (newName && newName.toLowerCase() !== region.name.toLowerCase()) {
+    const { data: sameName } = await admin.service.from("regions").select("id").ilike("name", newName).neq("id", id).limit(1);
+    if (sameName?.length) return NextResponse.json({ error: `A region named "${newName}" already exists` }, { status: 409 });
+  }
 
   const { error: updateError } = await admin.service.from("regions").update(parsed.data).eq("id", id);
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
@@ -49,7 +61,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     action: "region_settings_updated",
     target_table: "regions",
     target_id: id,
-    metadata: parsed.data,
+    metadata: newName && newName !== region.name ? { ...parsed.data, renamed_from: region.name } : parsed.data,
   });
 
   return NextResponse.json({ ok: true });

@@ -3,9 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { US_TIME_ZONES } from "@/lib/states";
 
 type Region = {
   id: string;
+  name: string;
+  state: string;
+  time_zone: string;
   dispatch_contact_name: string | null;
   dispatch_emails: string[];
   dispatch_phone: string | null;
@@ -21,8 +25,13 @@ type Region = {
   delivery_conflict_rule: "soft_warning" | "hard_block";
 };
 
-export function RegionForm({ region }: { region: Region }) {
+export type StateOption = { code: string; name: string; time_zone: string };
+
+export function RegionForm({ region, states, vendorCount }: { region: Region; states: StateOption[]; vendorCount: number }) {
   const router = useRouter();
+  const [name, setName] = useState(region.name);
+  const [stateCode, setStateCode] = useState(region.state);
+  const [timeZone, setTimeZone] = useState(region.time_zone);
   const [contactName, setContactName] = useState(region.dispatch_contact_name ?? "");
   const [contactPhone, setContactPhone] = useState(region.dispatch_phone ?? "");
   const [emails, setEmails] = useState<string[]>(region.dispatch_emails);
@@ -87,11 +96,14 @@ export function RegionForm({ region }: { region: Region }) {
       return setError("Max bundle route must be more than 0 miles");
     }
 
+    if (name.trim().length < 2) return setError("Give the region a name");
+
     setLoading(true);
     const res = await fetch(`/api/admin/regions/${region.id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        name: name.trim(),
         dispatch_contact_name: contactName.trim() || null,
         dispatch_phone: contactPhone.trim() || null,
         dispatch_emails: emails,
@@ -105,6 +117,8 @@ export function RegionForm({ region }: { region: Region }) {
         claim_window_t2_minutes: t2n,
         claim_window_t3_minutes: t3n,
         delivery_conflict_rule: conflictRule,
+        state: stateCode,
+        time_zone: timeZone,
       }),
     });
     const result = await res.json();
@@ -118,6 +132,66 @@ export function RegionForm({ region }: { region: Region }) {
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       {saved && <p className="text-sm text-green-600 dark:text-green-400">Saved.</p>}
+
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">Name</h2>
+        <label className="flex flex-col gap-1 text-sm">
+          Region name
+          <input
+            className="rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+          />
+        </label>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Shown in the admin and in emails to kitchens. Renaming doesn&apos;t move any ZIPs or kitchens.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">State and time zone</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Kitchens are placed here only if their address is in this state and the state is open. Kitchen hours, pickup
+          and delivery times use this time zone.
+          {vendorCount > 0 ? " The state can't change while the region has kitchens." : ""}
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <label className="flex flex-col gap-1 text-sm">
+            State
+            <select
+              className="w-56 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+              value={stateCode}
+              disabled={vendorCount > 0}
+              onChange={(e) => {
+                setStateCode(e.target.value);
+                const next = states.find((s) => s.code === e.target.value);
+                if (next) setTimeZone(next.time_zone);
+              }}
+            >
+              {states.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Time zone
+            <select
+              className="w-72 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+              value={timeZone}
+              onChange={(e) => setTimeZone(e.target.value)}
+            >
+              {(US_TIME_ZONES.includes(timeZone as (typeof US_TIME_ZONES)[number]) ? [...US_TIME_ZONES] : [timeZone, ...US_TIME_ZONES]).map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
 
       <section>
         <h2 className="mb-2 text-lg font-semibold">Dispatch contact</h2>

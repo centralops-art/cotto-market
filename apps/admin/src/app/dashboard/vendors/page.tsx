@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
+import { waitlistReason } from "@/lib/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { DISCORD_INVITE_AUDIT_ACTION } from "@/lib/discord";
@@ -23,10 +24,17 @@ export default async function VendorsPage({
 
   let query = admin.service
     .from("vendors")
-    .select("id, storefront_name, email, status, zip, created_at, vendor_types, regions(name), vendor_delivery_profiles(status), vendor_team_drivers(status)")
+    .select("id, storefront_name, email, status, zip, state, created_at, vendor_types, regions(name), vendor_delivery_profiles(status), vendor_team_drivers(status)")
     .order("created_at", { ascending: false });
   if (activeTab !== "all") query = query.eq("status", activeTab);
   const { data: vendors } = await query;
+
+  // Waitlist reason (HANDOFF §54 B step 6): state not open, or ZIP not served.
+  const states = new Map<string, { name: string; is_open: boolean }>();
+  if (activeTab === "waitlisted" || activeTab === "all") {
+    const { data: stateRows } = await admin.service.from("states").select("code, name, is_open");
+    for (const s of stateRows ?? []) states.set(s.code, { name: s.name, is_open: s.is_open });
+  }
 
   // Latest Discord invite per vendor (rows come newest-first, so the first one
   // seen for each vendor wins).
@@ -67,11 +75,14 @@ export default async function VendorsPage({
 
       {activeTab === "waitlisted" && (
         <p className="mb-4 text-sm text-muted-foreground">
-          These kitchens are in ZIPs no active region covers. Add the ZIP to a region (or{" "}
+          These kitchens are in a state that isn&apos;t open, or in a ZIP no active region covers. Open the state on{" "}
+          <Link href="/dashboard/states" className="underline">
+            States
+          </Link>, or add the ZIP to a region of that state (or{" "}
           <Link href="/dashboard/regions/new" className="underline">
             create a region
           </Link>{" "}
-          with it) and they move to pending review automatically.
+          with it), and they move to pending review automatically.
         </p>
       )}
 
@@ -92,8 +103,12 @@ export default async function VendorsPage({
                   <p className="font-medium">{vendor.storefront_name}</p>
                   <p className="text-sm text-muted-foreground">{vendor.vendor_types?.join(", ") || "No type set"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {vendor.zip ? `ZIP ${vendor.zip}` : "No address yet"} · {vendor.regions?.name ?? "No region"}
+                    {vendor.zip ? `ZIP ${vendor.zip}` : "No address yet"}
+                    {vendor.state ? `, ${vendor.state.trim().toUpperCase()}` : ""} · {vendor.regions?.name ?? "No region"}
                   </p>
+                  {vendor.status === "waitlisted" && (
+                    <p className="text-xs text-yellow-600 dark:text-yellow-400">Waitlisted: {waitlistReason(vendor, states)}</p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={vendor.status} />
