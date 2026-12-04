@@ -5353,3 +5353,39 @@ folder to the same Vercel project, `cotto-web`, and is gitignored.
   deploys it.
 - **The old `cotto-web` folder:** keep it until one deploy from `apps/web` is
   confirmed, then archive it so nobody edits the wrong copy.
+
+## 53. Website vendor browse page (2026-12-03, `apps/web/vendors.html`)
+
+`cottomarket.com/vendors` shows live kitchens and dishes from the production
+database. It is a static page that reads Supabase in the visitor's browser
+with the anon key, so it follows the same rules as the app's Browse screen
+and needs no migration or edge function:
+
+- **Who shows up:** RLS returns only `status = 'active'` vendors (waitlisted,
+  pending and suspended kitchens never appear) and only their menus. Dishes
+  must be `is_available` and not deleted, as in the app's storefront.
+- **Privacy:** it selects `id, storefront_name, tagline, vendor_types,
+  header_image_url, theme_palette, social_links`, a subset of the app's
+  `PUBLIC_VENDOR_COLUMNS`. Asking for a revoked column (address, ZIP, phone,
+  ...) fails with 401, checked during testing. Distance uses
+  `vendors_within_miles` (0076), which returns vendor ids only, and the page
+  rounds the visitor's location to 3 decimals before sending it.
+- **Filters:** Kitchens/Dishes view, search (same `search_tsv` full-text
+  search as the app), vendor type, distance 5/10/25 mi (browser location),
+  leave out allergens, max price, hide sold out, sort dishes by price. All
+  except distance are kept in the URL, so a filtered view can be shared
+  (e.g. `/vendors?view=dishes&type=home_cook&leave_out=peanuts`).
+- **Home Cook filter** shows the cottage food disclaimer from
+  `system_settings.cottage_food_disclaimer_md`, like the app.
+- **Ordering** still happens in the app; buttons go to `/sign-up`.
+- **Search engines can't see the listings** (they load in the browser). If
+  that matters later, render the page on the server (Vercel function or
+  scheduled rebuild).
+- **Tested 2026-12-03 against production:** 6 active kitchens, 16 dishes; all
+  filters, search, the menu popup, distance (4 kitchens within 5 mi of
+  Evanston, 0 near Miami), phone width.
+- **Before announcing it:** the live kitchens are currently test kitchens
+  ("Beta Test Kitchen 1's Kitchen", "Cotto Tester Kitchen", ...). Suspend or
+  remove them, or launch the page once real vendors are active. The home
+  page's own "Browse the market" section is part of the page-builder bundle
+  and isn't connected to this page; link `/vendors` from it there.
