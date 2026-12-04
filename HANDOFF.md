@@ -5544,8 +5544,9 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    bundle pricing windows, emails and the CFPM cron use the region's
    `time_zone` instead of America/Chicago. Reuse the DST-tested helpers in
    `pickup-slots.ts`, generalized to take a zone (§3).
-   **Status 2026-12-04: PR #96 open (stacked on #94), functions NOT
-   deployed.** Shared helpers take a zone (`zonedPartsOf`,
+   **Status 2026-12-04: PR #96 open (stacked on #94); the four functions
+   below DEPLOYED 2026-12-04 (founder OK; smoke-checked: 401 without auth,
+   input errors with the anon key).** Shared helpers take a zone (`zonedPartsOf`,
    `zonedWallTimeToUTC`, `todayInZone`; Chicago default). Checkout
    functions check hours in the kitchen's region zone (the bundle quote per
    kitchen); create-bundle returns `timeZone`; the app generates and shows
@@ -5553,7 +5554,10 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    unchanged (13:00 UTC = local date in every US zone). Deploy together:
    `checkout-create-payment-intent`, `checkout-create-bundle`,
    `checkout-quote-bundle` (all import `_shared/bundle-pricing.ts`) and
-   `resolve-delivery-offer`. **For new code: never hard-code
+   `resolve-delivery-offer`. `cron-unclaimed-delivery-check`,
+   `reprice-delivery-bundle` and `update-suborder-status` also bundle
+   `bundle-pricing.ts` (via `bundle-reprice.ts`) but use only the unchanged
+   fee and distance math, so they were not redeployed. **For new code: never hard-code
    America/Chicago; read the kitchen's `regions.time_zone`.**
 4. *Retail delivery fee.* Checkout adds the state's RDF as its own line on
    Cotto's delivery charge when the state has one and the order isn't
