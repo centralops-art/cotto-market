@@ -5597,6 +5597,16 @@ the cart address `IL` placeholder. `America/Chicago` is used in
 6. *Admin.* States page (open/close a state, tax ID wording, RDF settings,
    advisor notes); region form gets state + time zone; Waitlisted tab shows
    the reason (ZIP or state).
+   **Status 2026-12-04: PR #100 open (stacked on #97); admin only, no
+   migration or function changes; not clicked through yet (admin needs MFA
+   sign-in).** Dashboard > States: open/close a state (opening emails the
+   kitchens 0078 releases, via `emailReleasedVendors`; closing with placed
+   kitchens is refused), default time zone, tax ID label/format/example,
+   delivery-fee-taxed flag (recorded only, checkout doesn't read it), RDF
+   amount/minimum/rule/start date, admin notes. Region page and New region:
+   state + time zone pickers (state locked while the region has kitchens).
+   ZIP preview counts releases only for kitchens in the region's state when
+   it is open. Vendors > Waitlisted shows each kitchen's reason.
 7. *Test.* Open WI, NY and FL with test regions; testers in NY and FL go
    through signup, tax setup, pickup and delivery in Eastern time.
 
