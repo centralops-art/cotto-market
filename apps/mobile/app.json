@@ -19,7 +19,8 @@
       [
         "@stripe/stripe-react-native",
         {
-          "merchantIdentifier": "merchant.market.cotto.app"
+          "merchantIdentifier": "merchant.market.cotto.app",
+          "disableSPM": true
         }
       ],
       [
@@ -37,6 +38,7 @@
         }
       ],
       "./plugins/withDisableSentryAutoUpload.js",
+      "./plugins/withSkipReleaseLint.js",
       "expo-status-bar"
     ],
     "ios": {
