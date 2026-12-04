@@ -233,9 +233,11 @@ export async function settleDirectOrder(
   }
 
   // 3. Food succeeded: capture the delivery authorization.
+  let deliveryCaptured = deliveryPi?.status === "succeeded";
   if (deliveryPi && deliveryPi.status === "requires_capture") {
     try {
       await stripe.paymentIntents.capture(deliveryPi.id, {}, { idempotencyKey: `capture-delivery-${suborder.id}` });
+      deliveryCaptured = true;
     } catch (err) {
       // The food is already charged, so the order goes ahead regardless;
       // flag the uncollected delivery fee for manual follow-up.
@@ -243,6 +245,16 @@ export async function settleDirectOrder(
         delivery_payment_intent_id: deliveryPi.id,
       });
     }
+  }
+  if (deliveryCaptured) {
+    // Retail delivery fee (§54 B step 4) is now collected: it counts in the
+    // remittance report from here. No-op when the suborder has none.
+    await service
+      .from("vendor_suborders")
+      .update({ retail_delivery_fee_collected_at: new Date().toISOString() })
+      .eq("id", suborder.id)
+      .gt("retail_delivery_fee_cents", 0)
+      .is("retail_delivery_fee_collected_at", null);
   }
 
   await finalizeDirectOrder(service, stripe, order, suborder, foodPi);

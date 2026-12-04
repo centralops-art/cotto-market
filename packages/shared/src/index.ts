@@ -8,6 +8,7 @@ export * from "./storefront";
 export * from "./social-links";
 export * from "./pickup-slots";
 export * from "./bundles";
+export * from "./retail-delivery-fee";
 export * from "./legal";
 export * from "./discord";
 export type { Database } from "./types/database";

@@ -54,7 +54,7 @@ export async function refundSuborder(
   // to select these columns.
   const { data: payment } = await service
     .from("vendor_suborders")
-    .select("charge_model, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id")
+    .select("charge_model, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, retail_delivery_fee_cents, retail_delivery_fee_refunded_cents")
     .eq("id", suborder.id)
     .maybeSingle();
   const isDirect = payment?.charge_model === "direct";
@@ -62,7 +62,11 @@ export async function refundSuborder(
     return { ok: false, error: "Order has no payment to refund" };
   }
 
-  const amountCents = suborder.subtotal_cents + suborder.delivery_fee_cents + suborder.tax_cents;
+  // Retail delivery fee (§54 B step 4) rides on the delivery charge and goes
+  // back with it: no delivery happened.
+  const rdfCents = Math.max(0, (payment?.retail_delivery_fee_cents ?? 0) - (payment?.retail_delivery_fee_refunded_cents ?? 0));
+  const deliveryRefundCents = suborder.delivery_fee_cents + rdfCents;
+  const amountCents = suborder.subtotal_cents + deliveryRefundCents + suborder.tax_cents;
   if (amountCents <= 0) return { ok: false, error: "Nothing to refund on this suborder" };
 
   // Atomic race guard: only proceed if this suborder is still ('ready',
@@ -121,12 +125,18 @@ export async function refundSuborder(
   // Direct: the delivery fee was a separate platform charge. The food refund
   // already went through, so a failure here is logged for follow-up rather
   // than undoing the whole refund.
-  if (isDirect && suborder.delivery_fee_cents > 0 && payment?.delivery_payment_intent_id) {
+  if (isDirect && deliveryRefundCents > 0 && payment?.delivery_payment_intent_id) {
     try {
       await stripe.refunds.create(
-        { payment_intent: payment.delivery_payment_intent_id, amount: suborder.delivery_fee_cents },
+        { payment_intent: payment.delivery_payment_intent_id, amount: deliveryRefundCents },
         { idempotencyKey: `unclaimed-refund-delivery-${suborder.id}-cycle-${suborder.delivery_cycle}` }
       );
+      if (rdfCents > 0) {
+        await service
+          .from("vendor_suborders")
+          .update({ retail_delivery_fee_refunded_cents: payment.retail_delivery_fee_cents })
+          .eq("id", suborder.id);
+      }
     } catch (err) {
       reversalError = `Delivery fee refund failed: ${(err as Error).message}`;
       await service.from("audit_log").insert({

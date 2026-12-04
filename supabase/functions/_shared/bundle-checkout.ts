@@ -36,6 +36,9 @@ interface BundleRow {
   customer_profile_id: string;
   delivery_payment_intent_id: string | null;
   delivery_fee_cents: number;
+  // State retail delivery fee (§54 B step 4), captured with the delivery fee
+  // but kept out of it (and out of charged_delivery_fee_cents).
+  retail_delivery_fee_cents: number;
   delivery_lat: number;
   delivery_lng: number;
   base_delivery_fee_cents: number;
@@ -301,26 +304,34 @@ export async function settleDeliveryBundle(
     };
   }
 
+  const rdfCents = bundle.retail_delivery_fee_cents ?? 0;
+  let deliveryCaptured = deliveryPi.status === "succeeded";
   if (deliveryPi.status === "requires_capture") {
     try {
       await stripe.paymentIntents.capture(
         deliveryPi.id,
-        { amount_to_capture: fee },
-        { idempotencyKey: `capture-bundle-${bundleId}-${fee}` }
+        { amount_to_capture: fee + rdfCents },
+        { idempotencyKey: `capture-bundle-${bundleId}-${fee}-${rdfCents}` }
       );
+      deliveryCaptured = true;
     } catch (err) {
       // Food is already charged, so the bundle goes ahead; flag the
       // uncollected delivery fee for manual follow-up.
       await audit(service, "bundle_delivery_capture_failed", bundleId, (err as Error).message, { delivery_payment_intent_id: deliveryPi.id, amount: fee });
     }
   } else {
-    fee = deliveryPi.amount_received ?? fee;
+    fee = deliveryPi.amount_received != null ? Math.max(0, deliveryPi.amount_received - rdfCents) : fee;
   }
 
   // 5. Activate the bundle (one winner), then finalize each paid kitchen.
   const { data: won } = await service
     .from("delivery_bundles")
-    .update({ ...pricing, status: "active", charged_delivery_fee_cents: fee })
+    .update({
+      ...pricing,
+      status: "active",
+      charged_delivery_fee_cents: fee,
+      ...(deliveryCaptured && rdfCents > 0 ? { retail_delivery_fee_collected_at: new Date().toISOString() } : {}),
+    })
     .eq("id", bundleId)
     .eq("status", "pending_payment")
     .select("id");

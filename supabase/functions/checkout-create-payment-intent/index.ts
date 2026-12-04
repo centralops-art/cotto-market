@@ -34,6 +34,7 @@ import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
 import { DEFAULT_TIME_ZONE, isValidDeliveryWindow, type WeekHours, zonedParts } from "../_shared/bundle-pricing.ts";
+import { loadRetailDeliveryFee, NO_RDF } from "../_shared/retail-delivery-fee.ts";
 
 type Cents = number;
 
@@ -339,7 +340,18 @@ Deno.serve(async (req) => {
     if (foodAmountCents < STRIPE_MIN_CHARGE_CENTS) {
       return json({ error: `The minimum order from ${vendor.storefront_name} is $0.50.` }, 400);
     }
-    const totalCents = foodAmountCents + deliveryFeeCents;
+    // State retail delivery fee (§54 B step 4): on the delivery address's
+    // state, added to Cotto's delivery charge, kept out of delivery_fee_cents.
+    const rdf = deliveryAddress
+      ? await loadRetailDeliveryFee(
+          service,
+          deliveryAddress.state,
+          { subtotalCents, taxCents },
+          deliveryWindowAt ? new Date(deliveryWindowAt) : new Date()
+        )
+      : NO_RDF;
+    const deliveryChargeCents = deliveryFeeCents + rdf.cents;
+    const totalCents = foodAmountCents + deliveryChargeCents;
 
     const { data: order, error: orderError } = await service
       .from("orders")
@@ -383,6 +395,8 @@ Deno.serve(async (req) => {
         platform_fee_cents: platformFeeCents,
         vendor_payout_cents: subtotalCents - platformFeeCents,
         tax_cents: taxCents,
+        retail_delivery_fee_cents: rdf.cents,
+        retail_delivery_fee_state: rdf.state,
         // Turned into a Stripe Tax transaction on the cook's account once paid.
         stripe_tax_calculation_id: taxCalc.id ?? null,
         charge_model: "direct",
@@ -418,11 +432,16 @@ Deno.serve(async (req) => {
           // One-way kitchen-to-customer driving distance, rounded to 0.1 mi for display.
           deliveryMiles: deliveryMiles === null ? null : Math.round(deliveryMiles * 10) / 10,
           taxCents,
+          retailDeliveryFeeCents: rdf.cents,
         },
       ],
       subtotalCents,
       deliveryFeeCents,
       taxCents,
+      // New in §54 B step 4; older app builds ignore these (totalCents
+      // already includes the fee).
+      retailDeliveryFeeCents: rdf.cents,
+      retailDeliveryFeeLabel: rdf.label,
       totalCents,
     };
 
@@ -473,7 +492,7 @@ Deno.serve(async (req) => {
     }
 
     const deliveryPi = await stripe.paymentIntents.create({
-      amount: deliveryFeeCents,
+      amount: deliveryChargeCents,
       currency: "usd",
       customer: customerId,
       capture_method: "manual",
