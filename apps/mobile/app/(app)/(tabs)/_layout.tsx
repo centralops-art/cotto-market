@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Tabs } from "expo-router";
+import { Tabs } from "expo-router/js-tabs";
 import { useWindowDimensions } from "react-native";
-import type { BottomTabBarButtonProps } from "expo-router/build/react-navigation/bottom-tabs";
+import type { BottomTabBarButtonProps } from "expo-router/js-tabs";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 import { AwningTabButton } from "../../../src/components/awning-tab-button";

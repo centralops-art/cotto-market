@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, TextInput, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView } from "react-native";
+import { Keyboard, Platform, TextInput, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 
 /** Keeps the focused text field above the keyboard on a full-page ScrollView.
  *
@@ -10,7 +10,7 @@ import { Keyboard, Platform, TextInput, type NativeScrollEvent, type NativeSynth
  * existing builds without a native rebuild, and it doesn't depend on Android's
  * window-resize behavior (which edge-to-edge apps no longer get). */
 export function useKeyboardAwareScroll(margin = 24) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const offsetY = useRef(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 

@@ -153,7 +153,7 @@ export default function SignUp() {
       <Pressable
         className="mt-2 items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
         disabled={isSubmitting || !agreedToTerms}
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => void handleSubmit(onSubmit)()}
       >
         {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Sign up</Text>}
       </Pressable>

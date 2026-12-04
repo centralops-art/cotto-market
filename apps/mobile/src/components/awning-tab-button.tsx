@@ -1,4 +1,4 @@
-import type { BottomTabBarButtonProps } from "expo-router/build/react-navigation/bottom-tabs";
+import type { BottomTabBarButtonProps } from "expo-router/js-tabs";
 import { Pressable, Text, View } from "react-native";
 
 /** Brand accent for the active tab's cup outline -- same as tabBarActiveTintColor

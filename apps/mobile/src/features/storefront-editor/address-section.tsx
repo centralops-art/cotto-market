@@ -195,7 +195,7 @@ export function AddressSection({ defaultValues, defaultCoords, onSaveAddress }: 
       <Pressable
         className="items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
         disabled={saving || !coords}
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => void handleSubmit(onSubmit)()}
       >
         {saving ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Save address</Text>}
       </Pressable>

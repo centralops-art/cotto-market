@@ -227,7 +227,7 @@ export function TeamMembersSection({ vendorId }: { vendorId: string }) {
             <Pressable
               className="flex-1 items-center rounded-lg bg-cotto-accent py-2 disabled:opacity-50"
               disabled={isSubmitting}
-              onPress={handleSubmit(onAdd)}
+              onPress={() => void handleSubmit(onAdd)()}
             >
               {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Add</Text>}
             </Pressable>
