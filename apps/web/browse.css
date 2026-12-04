@@ -1,0 +1,97 @@
+/* Live kitchen/dish browse, shared by /vendors and the homepage's Browse
+   section (browse.js). Everything is scoped to .cotto-browse / .cb-* so it
+   can't clash with the page it sits in. Colors match the site. */
+.cotto-browse {
+  --cb-cream: #faf9f5; --cb-paper: #fff; --cb-ink: #3A2416; --cb-muted: #8a7660;
+  --cb-brick: #8B1A1A; --cb-green: #2D6B2D; --cb-sand: #F5E6C8; --cb-line: #e6dccb;
+  color: var(--cb-ink); font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; text-align: left;
+}
+.cotto-browse *, .cb-dialog * { box-sizing: border-box; }
+.cotto-browse [hidden], .cb-dialog [hidden] { display: none !important; }
+.cotto-browse button, .cb-dialog button { font: inherit; color: inherit; }
+
+/* Controls */
+.cb-controls { background: var(--cb-paper); border: 1px solid var(--cb-line); border-radius: 18px; padding: 18px 20px; box-shadow: 0 2px 0 var(--cb-line); display: grid; gap: 14px; }
+.cb-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cb-row-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cb-muted); min-width: 92px; }
+.cb-search { flex: 1; min-width: 220px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--cb-ink); background: var(--cb-cream); border: 1.5px solid var(--cb-line); border-radius: 10px; margin: 0; }
+.cb-search:focus { outline: none; border-color: var(--cb-green); }
+.cb-seg { display: inline-flex; background: var(--cb-cream); border: 1.5px solid var(--cb-line); border-radius: 999px; padding: 3px; }
+.cb-seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; color: var(--cb-muted); margin: 0; }
+.cb-seg button[aria-pressed="true"] { background: var(--cb-green); color: var(--cb-sand); }
+.cb-pill { border: 1.5px solid #e4d5b8; background: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; margin: 0; color: var(--cb-ink); }
+.cb-pill:hover { border-color: var(--cb-brick); color: var(--cb-brick); }
+.cb-pill[aria-pressed="true"] { border-color: var(--cb-brick); background: #fbeaea; color: var(--cb-brick); }
+.cb-pill:disabled { opacity: .5; cursor: wait; }
+.cb-pill.cb-excl[aria-pressed="true"] { text-decoration: line-through; }
+select.cb-pill { appearance: auto; font: inherit; font-weight: 700; font-size: 13px; }
+.cb-check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cb-check input { width: 17px; height: 17px; accent-color: var(--cb-green); margin: 0; }
+.cb-hint { font-size: 13px; color: var(--cb-muted); }
+.cb-notice { background: var(--cb-sand); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.55; }
+.cb-notice strong { display: block; margin-bottom: 4px; }
+.cb-notice p { margin: 0; }
+.cb-notice p + p { margin-top: 8px; }
+
+.cb-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 22px 2px 14px; }
+.cb-count { font-weight: 800; }
+.cb-link { background: none; border: 0; color: var(--cb-brick); font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; }
+
+/* Results */
+.cb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 18px; }
+.cb-card { background: var(--cb-paper); border: 1px solid var(--cb-line); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 0 var(--cb-line); display: flex; flex-direction: column; text-align: left; width: 100%; padding: 0; margin: 0; }
+button.cb-card { cursor: pointer; }
+button.cb-card:hover { border-color: var(--cb-brick); }
+.cb-img { aspect-ratio: 16 / 9; width: 100%; object-fit: cover; display: block; background: var(--cb-sand); }
+.cb-ph { aspect-ratio: 16 / 9; width: 100%; display: flex; align-items: center; justify-content: center; font-family: 'Lora', serif; font-size: 34px; color: var(--cb-sand); background: var(--cb-brick); }
+.cb-body { padding: 14px 16px 16px; display: grid; gap: 6px; }
+.cb-title { font-family: 'Lora', serif; font-size: 20px; line-height: 1.25; font-weight: 700; margin: 0; }
+.cb-title.cb-dish { font-size: 18px; }
+.cb-tagline { color: var(--cb-muted); font-size: 14px; line-height: 1.45; margin: 0; }
+.cb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb-chip { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; background: var(--cb-cream); border: 1px solid var(--cb-line); border-radius: 999px; padding: 3px 9px; color: var(--cb-green); }
+.cb-meta { font-size: 13px; color: var(--cb-muted); font-weight: 600; }
+.cb-price { font-weight: 800; color: var(--cb-green); }
+.cb-sold { font-size: 11px; font-weight: 800; text-transform: uppercase; background: #fbeaea; color: var(--cb-brick); border-radius: 999px; padding: 3px 9px; justify-self: start; }
+.cb-contains { font-size: 12px; color: var(--cb-muted); }
+.cb-by { background: none; border: 0; padding: 0; color: var(--cb-brick); font-weight: 700; font-size: 14px; cursor: pointer; text-align: left; }
+.cb-by:hover { text-decoration: underline; }
+.cb-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cb-empty { text-align: center; padding: 48px 16px; color: var(--cb-muted); line-height: 1.6; margin: 0; }
+.cb-more { text-align: center; margin-top: 22px; }
+.cb-btn { display: inline-block; background: #8B1A1A; color: #F5E6C8; padding: 12px 22px; border-radius: 999px; font-weight: 800; font-size: 15px; text-decoration: none; box-shadow: 0 2px 0 #5C3317; border: 0; cursor: pointer; white-space: nowrap; }
+.cb-btn:hover { background: #6f1414; color: #F5E6C8; }
+.cb-btn.cb-green { background: var(--cb-green); box-shadow: 0 2px 0 #1d4a1d; }
+.cb-btn.cb-green:hover { background: #245424; }
+
+/* Kitchen dialog (appended to <body>, so styled by its own class) */
+.cb-dialog { border: 0; border-radius: 18px; padding: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); margin: auto; color: #3A2416; background: #faf9f5; box-shadow: 0 20px 60px rgba(58,36,22,0.35); font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; }
+.cb-dialog::backdrop { background: rgba(58,36,22,0.55); }
+.cb-dialog .cb-head { position: relative; }
+.cb-dialog .cb-head .cb-img, .cb-dialog .cb-head .cb-ph { aspect-ratio: 3 / 1; font-size: 40px; }
+.cb-close { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.92); font-size: 22px; line-height: 1; cursor: pointer; font-weight: 700; }
+.cb-dbody { padding: 20px 24px 26px; display: grid; gap: 12px; }
+.cb-dbody .cb-title { font-size: 28px; }
+.cb-socials { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; font-weight: 700; }
+.cb-socials a { color: #8B1A1A; }
+.cb-cat { font-family: 'Lora', serif; font-size: 19px; font-weight: 700; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 1px solid #e6dccb; }
+.cb-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; padding: 12px 0; border-bottom: 1px dashed #e6dccb; }
+.cb-item .cb-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; grid-row: span 3; grid-column: 2; background: #F5E6C8; }
+.cb-item .cb-name { font-weight: 800; }
+.cb-item .cb-desc { font-size: 14px; color: #8a7660; line-height: 1.45; }
+.cb-order { margin-top: 12px; background: #2D6B2D; color: #F5E6C8; border-radius: 18px; padding: 22px 24px; display: flex; gap: 16px 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.cb-order h3 { font-family: 'Lora', serif; font-size: 22px; margin: 0; }
+.cb-order p { opacity: .85; font-size: 15px; margin: 4px 0 0; }
+
+/* Filters button: phones only. The filter rows fold behind it. */
+.cb-extra { display: grid; gap: 14px; }
+.cb-filter-toggle { display: none; }
+
+@media (max-width: 760px) {
+  .cb-filter-toggle { display: inline-block; }
+  .cb-controls.cb-collapsed .cb-extra { display: none; }
+  .cb-controls { padding: 14px 14px; }
+  .cb-search { min-width: 0; flex-basis: 100%; }
+  .cb-row-label { min-width: 100%; }
+  .cb-dbody { padding: 18px 18px 22px; }
+}

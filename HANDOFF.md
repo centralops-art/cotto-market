@@ -5386,6 +5386,15 @@ and needs no migration or edge function:
   Evanston, 0 near Miami), phone width.
 - **Before announcing it:** the live kitchens are currently test kitchens
   ("Beta Test Kitchen 1's Kitchen", "Cotto Tester Kitchen", ...). Suspend or
-  remove them, or launch the page once real vendors are active. The home
-  page's own "Browse the market" section is part of the page-builder bundle
-  and isn't connected to this page; link `/vendors` from it there.
+  remove them, or launch the page once real vendors are active.
+- **Homepage (2026-12-03):** the browse code now lives in `apps/web/browse.js`
+  and `browse.css`, shared by `/vendors` and the homepage's "Browse vendors &
+  items near you" section, which used to show hard-coded sample vendors
+  (`VENDORS` / `MENU_ITEMS` in the page-builder component, now deleted). The
+  homepage shows the first 8 results and a "See all" link to `/vendors` with
+  the same filters. The homepage is a page-builder bundle: the change was made
+  to its template text only (see `apps/web/README.md`), and `browse.js` waits
+  for the builder to draw `<div data-cotto-browse>` before filling it. If the
+  homepage is ever re-exported from the page builder, keep that div, the
+  `/browse.css` link and the `/browse.js` script, or the samples come back.
+  `home.html` (old copy at `/home`) still has the samples.
