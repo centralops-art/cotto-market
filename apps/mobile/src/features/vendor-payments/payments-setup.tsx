@@ -10,8 +10,31 @@ export interface PaymentsStatus {
   detailsSubmitted: boolean;
   chargesEnabled: boolean;
   taxReady: boolean;
+  /** Older servers send only ilTaxAccountId; both hold the kitchen state's tax ID. */
+  taxAccountId?: string | null;
   ilTaxAccountId: string | null;
+  /** Kitchen state's tax ID wording (stripe-connect-status, HANDOFF §54 B step 2). */
+  taxState?: TaxState | null;
 }
+
+export interface TaxState {
+  code: string;
+  name: string;
+  isOpen: boolean;
+  taxIdLabel: string;
+  taxIdExample: string | null;
+  taxIdRequired: boolean;
+}
+
+/** Used when the server doesn't send taxState (it always does from step 2). */
+const ILLINOIS: TaxState = {
+  code: "IL",
+  name: "Illinois",
+  isOpen: true,
+  taxIdLabel: "Illinois Department of Revenue account ID",
+  taxIdExample: "1234-5678",
+  taxIdRequired: true,
+};
 
 interface Props {
   vendorId: string;
@@ -22,8 +45,8 @@ interface Props {
 /**
  * Two-part Stripe setup for a cook under Direct charges (HANDOFF.md §39):
  * 1. Their own full-dashboard Stripe account (hosted Stripe onboarding).
- * 2. Sales tax: Cotto sets up Stripe Tax on that account from their
- *    Illinois Department of Revenue account ID.
+ * 2. Sales tax: Cotto sets up Stripe Tax on that account from their state
+ *    sales tax ID (the kitchen's state, HANDOFF §54 B).
  * Used by the onboarding wizard and the vendor Payments screen.
  */
 export function PaymentsSetup({ vendorId, onStatusChange }: Props) {
@@ -37,7 +60,8 @@ export function PaymentsSetup({ vendorId, onStatusChange }: Props) {
   const applyStatus = useCallback(
     (next: PaymentsStatus) => {
       setStatus(next);
-      if (next.ilTaxAccountId) setTaxId((current) => current || next.ilTaxAccountId!);
+      const savedTaxId = next.taxAccountId ?? next.ilTaxAccountId;
+      if (savedTaxId) setTaxId((current) => current || savedTaxId);
       onStatusChange?.(next, next.detailsSubmitted && next.taxReady);
     },
     [onStatusChange]
@@ -95,14 +119,17 @@ export function PaymentsSetup({ vendorId, onStatusChange }: Props) {
     setSavingTax(true);
     try {
       const { data, error: fnError } = await supabase.functions.invoke("stripe-connect-tax-setup", {
-        body: { vendorId, ilTaxAccountId: taxId },
+        body: { vendorId, taxAccountId: taxId },
       });
       if (fnError) throw new Error(await functionErrorMessage(fnError));
       if (data?.error) {
         setError(data.error);
         return;
       }
-      if (status) applyStatus({ ...status, taxReady: true, ilTaxAccountId: data.ilTaxAccountId });
+      if (status) {
+        const saved = data.taxAccountId ?? data.ilTaxAccountId ?? null;
+        applyStatus({ ...status, taxReady: true, taxAccountId: saved, ilTaxAccountId: saved });
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -124,6 +151,8 @@ export function PaymentsSetup({ vendorId, onStatusChange }: Props) {
   const detailsDone = status.detailsSubmitted;
   const stripeDone = detailsDone && status.chargesEnabled;
   const stripeNeedsMoreInfo = detailsDone && !status.chargesEnabled;
+  const taxState = status.taxState ?? ILLINOIS;
+  const isIllinois = taxState.code === "IL";
 
   return (
     <View className="gap-6">
@@ -173,22 +202,24 @@ export function PaymentsSetup({ vendorId, onStatusChange }: Props) {
       <View className={`gap-3 ${detailsDone ? "" : "opacity-50"}`}>
         <Text className="text-lg font-semibold text-white">2. Sales tax {status.taxReady ? "✓" : ""}</Text>
         <Text className="text-white/70">
-          You collect Illinois sales tax on your food. Enter your Illinois Department of Revenue account ID and Cotto will
-          set up tax collection on your Stripe account.
+          {taxState.taxIdRequired
+            ? `You collect ${taxState.name} sales tax on your food. Enter your ${taxState.taxIdLabel} and Cotto will set up tax collection on your Stripe account.`
+            : `${taxState.name} has no statewide sales tax. Cotto will set up your Stripe account's tax settings; your ${taxState.taxIdLabel} is optional.`}
         </Text>
         <TextInput
           className="rounded-lg bg-white/10 px-4 py-3 text-white"
-          placeholder="IL account ID (1234-5678)"
+          placeholder={taxState.taxIdExample ? `${taxState.taxIdLabel} (${taxState.taxIdExample})` : taxState.taxIdLabel}
           placeholderTextColor="#9CA3AF"
-          keyboardType="number-pad"
+          keyboardType={isIllinois ? "number-pad" : "default"}
+          autoCapitalize="characters"
           editable={detailsDone && !savingTax}
           value={taxId}
           onChangeText={setTaxId}
-          maxLength={9}
+          maxLength={isIllinois ? 9 : 30}
         />
         <Pressable
           className="items-center rounded-lg border border-white/20 py-3 disabled:opacity-50"
-          disabled={!detailsDone || savingTax || taxId.trim().length === 0}
+          disabled={!detailsDone || savingTax || (taxState.taxIdRequired && taxId.trim().length === 0)}
           onPress={saveTax}
         >
           {savingTax ? (

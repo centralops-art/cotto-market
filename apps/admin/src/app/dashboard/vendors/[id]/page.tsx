@@ -122,7 +122,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
         <dt className="text-muted-foreground">Sales tax (Stripe Tax)</dt>
         <dd>
           {vendor.stripe_tax_ready_at
-            ? `Set up ${new Date(vendor.stripe_tax_ready_at).toLocaleString()} (IL ID ${vendor.il_tax_account_id ?? "--"})`
+            ? `Set up ${new Date(vendor.stripe_tax_ready_at).toLocaleString()} (${vendor.state?.trim().toUpperCase() || "state"} tax ID ${vendor.il_tax_account_id ?? "--"})`
             : "Not set up"}
         </dd>
       </dl>
