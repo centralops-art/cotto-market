@@ -5514,10 +5514,11 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    vendor counts unchanged, none in a region of another state. Signed out
    over REST: open states and region time zones readable (200),
    `admin_notes` and `select=*` on states refused (401), browse unchanged.
-   `database.ts` = `gen types --linked`. Note: `db push` runs migration
-   statements without a wrapping transaction (`SET CONSTRAINTS` warned and
-   did nothing), so a migration that fails midway is NOT rolled back. Test
-   in a rolled-back transaction first, as here. Founder approved the
+   `database.ts` = `gen types --linked`. Note: during `db push`, 0078's
+   `SET CONSTRAINTS` warned "can only be used in transaction blocks", so
+   the CLI may not wrap a migration in one transaction (not verified). Don't
+   count on a failed migration being rolled back: test it in a rolled-back
+   transaction first, as here. Founder approved the
    plan. Change from the plan: no ZIP-prefix table; a region's ZIPs are
    tied to its state through the vendors instead (placement needs the
    kitchen's own state to match the region's, and moving a ZIP's vendors
