@@ -5609,6 +5609,51 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    it is open. Vendors > Waitlisted shows each kitchen's reason.
 7. *Test.* Open WI, NY and FL with test regions; testers in NY and FL go
    through signup, tax setup, pickup and delivery in Eastern time.
+   **Plan (2026-12-04).** Hosted today: only IL is open; regions are North
+   Shore Chicago (IL) and Florida Panhandle (FL, ZIP 32304, no kitchens); no
+   WI or NY region; no kitchens outside IL. All PRs #92-#100 green.
+
+   *Before testers start, in order:*
+   a. Merge: #93 (SDK 58), #94, #95, then #96 -> #97 -> #98, #99, #100
+      (retarget each stacked PR to `main` after its base merges, §41).
+      Nothing to apply or deploy: 0077-0079 and every function are live.
+   b. New app build from `main` for testers: store builds refuse
+      non-IL kitchen addresses (§51) and show Chicago times. Android: EAS
+      preview build. iOS: TestFlight, or register devices for a dev build.
+   c. Admin (after #100 deploys): create a region per test area with the
+      testers' ZIPs (Regions > New region, pick the state; FL can reuse
+      Florida Panhandle by adding ZIPs). Then States > WI / NY / FL: check
+      the tax ID label, leave the format empty (any value) unless the advisor
+      gives one, leave the retail delivery fee off, open the state.
+
+   *Per test state (cook tester):*
+   1. Sign up as a cook with the test-state address: address accepted, no
+      Illinois message; after submit, pending review (or waitlisted with
+      "Cotto isn't open to kitchens in X yet" if the state is still closed).
+   2. Admin approves. Payments & Sales Tax: Stripe test onboarding, then the
+      state's tax ID wording; save any ID -> tax ready.
+      Stripe dashboard (test): connected account has a state_sales_tax
+      registration for that state and the kitchen address as head office.
+   3. Hours, e.g. 9:00-17:00. Customer cart shows pickup slots 9:00-17:00
+      Eastern (NY/FL), with "Times are in EST, the kitchen's time." on a
+      Central-time phone and no note on an Eastern phone.
+   4. Pickup order: slot accepted; cook's order screen, confirmation and
+      tracking show the same Eastern time; Stripe Tax on the food uses the
+      kitchen's state rate.
+   5. Delivery order to a test-state address (needs a driver tester approved
+      in that region): delivery window in Eastern time; delivery fee untaxed;
+      no retail delivery fee line (no state has a start date).
+   6. Bundled delivery with two kitchens of the same region, if two cooks.
+   7. Negative checks: an Eastern kitchen's 17:15 Eastern slot is refused;
+      an IL customer can still order from IL kitchens with Chicago times;
+      an active IL kitchen changing its address to WI (closed) is refused
+      with "Cotto isn't open to kitchens in Wisconsin yet."
+   8. Admin: Vendors > Waitlisted shows the reason; States shows counts;
+      Retail delivery fees page loads (empty).
+
+   *After:* close any state not meant to stay open (only if it has no
+   placed kitchens; otherwise leave it open with no customers told), and
+   record results here.
 
 **Not in this build:** charging tax on the delivery fee (answer 1),
 per-state agreement text (answer 2), license-state checks (answer 5).
