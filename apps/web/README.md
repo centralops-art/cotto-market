@@ -42,4 +42,6 @@ CLI creates a new project called `web`:
 
     npx vercel link --project cotto-web
 
-Never commit `.vercel/` or `.env*` (both gitignored here).
+Never commit `.vercel/` or `.env*` (both gitignored here). `.vercelignore`
+keeps this README and the git config files off the live site; add any new
+non-page file to it.

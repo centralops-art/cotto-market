@@ -1,0 +1,7 @@
+# Files in apps/web that are not part of the website (Vercel CLI uploads
+# everything else in this folder). .vercel/ is never uploaded.
+README.md
+.gitignore
+.gitattributes
+.vercelignore
+.env*
