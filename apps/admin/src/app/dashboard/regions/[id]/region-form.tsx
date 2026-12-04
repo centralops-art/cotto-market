@@ -7,6 +7,7 @@ import { US_TIME_ZONES } from "@/lib/states";
 
 type Region = {
   id: string;
+  name: string;
   state: string;
   time_zone: string;
   dispatch_contact_name: string | null;
@@ -28,6 +29,7 @@ export type StateOption = { code: string; name: string; time_zone: string };
 
 export function RegionForm({ region, states, vendorCount }: { region: Region; states: StateOption[]; vendorCount: number }) {
   const router = useRouter();
+  const [name, setName] = useState(region.name);
   const [stateCode, setStateCode] = useState(region.state);
   const [timeZone, setTimeZone] = useState(region.time_zone);
   const [contactName, setContactName] = useState(region.dispatch_contact_name ?? "");
@@ -94,11 +96,14 @@ export function RegionForm({ region, states, vendorCount }: { region: Region; st
       return setError("Max bundle route must be more than 0 miles");
     }
 
+    if (name.trim().length < 2) return setError("Give the region a name");
+
     setLoading(true);
     const res = await fetch(`/api/admin/regions/${region.id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        name: name.trim(),
         dispatch_contact_name: contactName.trim() || null,
         dispatch_phone: contactPhone.trim() || null,
         dispatch_emails: emails,
@@ -127,6 +132,22 @@ export function RegionForm({ region, states, vendorCount }: { region: Region; st
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       {saved && <p className="text-sm text-green-600 dark:text-green-400">Saved.</p>}
+
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">Name</h2>
+        <label className="flex flex-col gap-1 text-sm">
+          Region name
+          <input
+            className="rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+          />
+        </label>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Shown in the admin and in emails to kitchens. Renaming doesn&apos;t move any ZIPs or kitchens.
+        </p>
+      </section>
 
       <section>
         <h2 className="mb-2 text-lg font-semibold">State and time zone</h2>

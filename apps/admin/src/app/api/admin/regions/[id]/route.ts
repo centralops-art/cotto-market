@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/require-admin";
 
 const bodySchema = z
   .object({
+    // Display name only; the slug stays (New region finds its template by slug).
+    name: z.string().trim().min(2, "Give the region a name").max(80).optional(),
     dispatch_contact_name: z.string().trim().nullable(),
     dispatch_phone: z.string().trim().nullable(),
     dispatch_emails: z.array(z.string().email()),
@@ -42,8 +44,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
-  const { data: region, error: regionError } = await admin.service.from("regions").select("id").eq("id", id).single();
+  const { data: region, error: regionError } = await admin.service.from("regions").select("id, name").eq("id", id).single();
   if (regionError || !region) return NextResponse.json({ error: "Region not found" }, { status: 404 });
+
+  const newName = parsed.data.name;
+  if (newName && newName.toLowerCase() !== region.name.toLowerCase()) {
+    const { data: sameName } = await admin.service.from("regions").select("id").ilike("name", newName).neq("id", id).limit(1);
+    if (sameName?.length) return NextResponse.json({ error: `A region named "${newName}" already exists` }, { status: 409 });
+  }
 
   const { error: updateError } = await admin.service.from("regions").update(parsed.data).eq("id", id);
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
@@ -53,7 +61,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     action: "region_settings_updated",
     target_table: "regions",
     target_id: id,
-    metadata: parsed.data,
+    metadata: newName && newName !== region.name ? { ...parsed.data, renamed_from: region.name } : parsed.data,
   });
 
   return NextResponse.json({ ok: true });
