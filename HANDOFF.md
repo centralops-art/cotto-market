@@ -5617,7 +5617,10 @@ the role claim is trusted. An exact service-key match is accepted too.
 `reprice-delivery-bundle` already had the same check.
 
 *Status:* PR #98, stacked on #97 (two crons share step 4's checkout code).
-**Not deployed yet.** After deploying the seven: the anon key should get 403
-on each, and pg_cron's calls should still return 200
-(`select status_code, created from net._http_response order by id desc`).
+**DEPLOYED 2026-12-04 (founder OK) from that branch.** Anon key: 403 on all
+seven. pg_cron's own calls after the deploy: the four 5-minute jobs all
+returned 200 at 23:00 UTC, no 403s. The three daily jobs (13:00-13:45 UTC)
+use the same vault key; confirm their first run on 2026-12-05.
+To recheck: `select status_code, created from net._http_response order by id
+desc`.
 **For new server-only functions: call `requireServiceRole` first.**
