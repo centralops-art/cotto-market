@@ -5461,30 +5461,10 @@ for April 2027 (§47 D). A tester has the **iPhone Duo** (Apple's foldable:
 3. **Wisconsin** is the first test state. All states (50 + DC) must be
    covered by the framework before launch.
 
-**Delivery fee by state (from the spreadsheet; risk is for Cotto's setup:
-separate line, pickup offered, Cotto charges the fee, not the cook):**
-- *No state sales tax (5):* AK (local taxes may apply), DE, MT, NH, OR.
-- *Low (22): mostly exempt if separately stated, sometimes with
-  conditions:* AL, AZ, CA (taxable if delivered in the seller's own vehicle),
-  FL and IL (exempt if separate and pickup offered), ID, IA, KS, MD, MA, MI,
-  MO, NV, OK, UT, VA, WY. Taxable when the *seller* charges or arranges it,
-  but third-party delivery exempt: IN, LA, NE, ND, OH.
-- *Watch (17):* AR, CO (also a ~$0.29 Retail Delivery Fee unless every item
-  is exempt), DC, GA, KY, ME (local courier may not count as a common
-  carrier), MN, MS, NJ, NC, PA (taxes the fee when the delivery business also
-  collects for the food), RI, TN, TX, WA, WV, **WI** ("taxable for taxable
-  sales by any carrier or seller's vehicle"; treatment of a non-seller
-  platform fee unclear).
-- *High (7):* CT (taxable whether seller or third party delivers), HI and NM
-  (gross receipts / excise tax may reach Cotto's own fee income), NY
-  (TB-ST-806 taxes delivery fees on food sales), SC (broad marketplace
-  facilitator definition: anyone processing payments), SD (third-party
-  delivery billed to the customer is taxable), VT (delivery platforms must
-  collect tax on fees they keep).
-- *Illinois note (spreadsheet's Illinois tab):* exempt today per 86 Ill. Adm.
-  Code 130.415 / Kean v. Wal-Mart; but Illinois's marketplace facilitator
-  definition includes collecting payment "indirectly", which Direct charges
-  through Stripe Connect might meet. Confirm with a tax professional.
+**Per-state delivery fee rules:** the founder's research stays off this
+repo (the repo is public). Founder's decision for now: no tax on the
+delivery fee in any state (answer 1 below). Advisor answers per state go
+in the admin-only `states.admin_notes` field (0077), never in the repo.
 
 **Founder's answers (2026-12-04):**
 1. **Delivery fee sales tax: leave it untaxed everywhere** until the
@@ -5520,8 +5500,8 @@ the cart address `IL` placeholder. `America/Chicago` is used in
 1. *Database (0077, 0078).* `states` table, all 50 + DC seeded from the
    spreadsheet: `code`, `name`, `is_open` (IL only at first), `time_zone`
    (default for new regions), `tax_id_label` / `tax_id_pattern` /
-   `tax_id_example`, `delivery_fee_tax_risk` + `delivery_fee_tax_note`
-   (reference only, answer 1), and retail delivery fee settings
+   `tax_id_example`, `delivery_fee_taxed` (false
+   everywhere, answer 1), admin-only `admin_notes`, and retail delivery fee settings
    (`rdf_cents`, `rdf_exempt_rule`: none / food / all_items_exempt,
    `rdf_effective_from`). Public read, admin write. `regions` gets `state`
    and `time_zone` (NSC = IL, America/Chicago); a region's ZIPs must belong
