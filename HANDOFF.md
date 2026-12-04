@@ -5563,6 +5563,18 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    Cotto's delivery charge when the state has one and the order isn't
    exempt; stored on the order for remittance; admin report by state and
    month. Colorado and Minnesota seeded but inactive until those states open.
+   **Status 2026-12-04: PR #97 open (stacked on #96); 0079 NOT applied,
+   functions NOT deployed.** Fee is on the delivery address's state and is
+   OFF until `states.rdf_effective_from` is set (null = off), so the seeded
+   CO/MN amounts charge nothing until confirmed. Added to Cotto's delivery
+   charge, never to `delivery_fee_cents` (driver split and bundle re-pricing
+   ignore it); one per bundle. `retail_delivery_fee_collected_at` is set at
+   capture; refunded with the delivery fee when no delivery happens. Admin
+   page: Retail delivery fees (report by state and month, in the state's
+   zone). The bundle quote doesn't include it (no tax data there). Deploy:
+   apply 0079, then the 10 functions listed in PR #97. For the tax advisor
+   (answers go in `states.admin_notes`): one fee per bundle or per seller;
+   whether Cotto food is "taxable" under Colorado's rule.
 5. *Mobile app.* Address step: unopened state -> waitlist notice instead of
    §51's refusal (old builds keep refusing, which is fine); Payments & Sales
    Tax shows the kitchen state's tax ID label; times shown in the kitchen's
