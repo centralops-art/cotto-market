@@ -382,6 +382,13 @@ export type Database = {
             referencedRelation: "regions"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "delivery_bundles_retail_delivery_fee_state_fkey"
+            columns: ["retail_delivery_fee_state"]
+            isOneToOne: false
+            referencedRelation: "states"
+            referencedColumns: ["code"]
+          },
         ]
       }
       delivery_claims: {
@@ -1405,6 +1412,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_suborders_retail_delivery_fee_state_fkey"
+            columns: ["retail_delivery_fee_state"]
+            isOneToOne: false
+            referencedRelation: "states"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "vendor_suborders_vendor_id_fkey"
