@@ -5299,6 +5299,9 @@ deployed) and the Discord card (§49).
 so a kitchen in another state (founder's test: Tallahassee, FL 32307) went
 through all of signup and was refused at the last step.
 
+*Superseded by §54 B step 5 (PR #99): any US state is accepted and a closed
+state is waitlisted.*
+
 *Interim (this PR, ships in the next EAS build):* the kitchen address form
 (onboarding step and Edit Storefront > Address) refuses any state but IL
 with "Cotto is only open to kitchens in Illinois for now."
@@ -5581,6 +5584,16 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    §51's refusal (old builds keep refusing, which is fine); Payments & Sales
    Tax shows the kitchen state's tax ID label; times shown in the kitchen's
    zone; RDF line in the cart and checkout. Ships in a store build.
+   **Status 2026-12-04: PR #99 open (stacked on #97); app only, ships in
+   the next store build.** Kitchen address takes any US state
+   (`US_STATE_CODES`, replaces §51's Illinois check); onboarding and Account
+   name the waitlist reason (state not open vs ZIP not served) via
+   `useStateInfo`; checkout shows the RDF line (single and bundle) and the
+   bundle confirmation adds it to the total. The cart estimate doesn't show
+   the RDF (it needs the checkout tax). Payments wording per state is in #95.
+   **For step 6:** opening a state releases its waitlisted kitchens (0078)
+   but nothing emails them yet; email them like the region ZIP route does
+   (`emailReleasedVendors`).
 6. *Admin.* States page (open/close a state, tax ID wording, RDF settings,
    advisor notes); region form gets state + time zone; Waitlisted tab shows
    the reason (ZIP or state).
@@ -5589,3 +5602,22 @@ the cart address `IL` placeholder. `America/Chicago` is used in
 
 **Not in this build:** charging tax on the delivery fee (answer 1),
 per-state agreement text (answer 2), license-state checks (answer 5).
+
+## 55. Cron jobs: service role only (2026-12-04, PR #98)
+
+*Found:* the seven `cron-*` functions ran for any valid token, so the app's
+public anon key could start a run (seen while smoke-checking §54 B step 4;
+every run found nothing due, and each job only acts on items already due).
+
+*Fix:* `_shared/require-service-role.ts`. Each cron returns 403 unless the
+caller is the service role (what pg_cron sends from the vault). The gateway
+verifies the JWT signature on these functions first: a missing token and a
+forged service-role token both got 401 on all seven (checked 2026-12-04), so
+the role claim is trusted. An exact service-key match is accepted too.
+`reprice-delivery-bundle` already had the same check.
+
+*Status:* PR #98, stacked on #97 (two crons share step 4's checkout code).
+**Not deployed yet.** After deploying the seven: the anon key should get 403
+on each, and pg_cron's calls should still return 200
+(`select status_code, created from net._http_response order by id desc`).
+**For new server-only functions: call `requireServiceRole` first.**
