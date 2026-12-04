@@ -2,6 +2,8 @@
 // account (§39 Direct charges), whether Stripe onboarding is finished, and
 // whether Stripe Tax is set up on their account. The mobile app uses it after
 // the user returns from the hosted Stripe flow and on the Payments screen.
+// Also returns `taxState`: the kitchen state's tax ID wording for the sales
+// tax step (multi-state, HANDOFF §54 B step 2; read by app builds from step 5).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -37,7 +39,7 @@ Deno.serve(async (req) => {
     const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: vendor, error } = await service
       .from("vendors")
-      .select("stripe_account_id, stripe_account_model, stripe_charges_enabled, il_tax_account_id, stripe_tax_ready_at")
+      .select("stripe_account_id, stripe_account_model, stripe_charges_enabled, il_tax_account_id, stripe_tax_ready_at, state")
       .eq("id", vendorId)
       .eq("owner_profile_id", caller.id)
       .single();
@@ -47,6 +49,26 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const stateCode = vendor.state?.trim().toUpperCase() ?? "";
+    const { data: stateRow } = stateCode
+      ? await service
+          .from("states")
+          .select("code, name, is_open, tax_id_label, tax_id_example")
+          .eq("code", stateCode)
+          .maybeSingle()
+      : { data: null };
+    const taxState = stateRow
+      ? {
+          code: stateRow.code,
+          name: stateRow.name,
+          isOpen: stateRow.is_open,
+          taxIdLabel: stateRow.tax_id_label,
+          taxIdExample: stateRow.tax_id_example,
+          // Same list as stripe-connect-tax-setup's NO_STATE_SALES_TAX.
+          taxIdRequired: !["AK", "DE", "MT", "NH", "OR"].includes(stateRow.code),
+        }
+      : null;
+
     // No account, or an old Express account: the cook has to (re)do Stripe
     // onboarding before they can take direct charges (§39).
     if (!vendor.stripe_account_id || vendor.stripe_account_model !== "full") {
@@ -57,7 +79,9 @@ Deno.serve(async (req) => {
           detailsSubmitted: false,
           chargesEnabled: false,
           taxReady: false,
+          taxAccountId: vendor.il_tax_account_id,
           ilTaxAccountId: vendor.il_tax_account_id,
+          taxState,
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -86,7 +110,9 @@ Deno.serve(async (req) => {
         detailsSubmitted: account.details_submitted,
         chargesEnabled: account.charges_enabled,
         taxReady: !!vendor.stripe_tax_ready_at,
+        taxAccountId: vendor.il_tax_account_id,
         ilTaxAccountId: vendor.il_tax_account_id,
+        taxState,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
