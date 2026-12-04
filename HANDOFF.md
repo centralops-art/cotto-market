@@ -144,7 +144,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0076 (all applied to hosted; table below stops at 0049, later ones are in §21–§50)
+## 4. Database: migrations 0001–0079 (all applied to hosted; table below stops at 0049, later ones are in §21–§54)
 
 | # | Contents |
 |---|---|
@@ -5563,8 +5563,10 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    Cotto's delivery charge when the state has one and the order isn't
    exempt; stored on the order for remittance; admin report by state and
    month. Colorado and Minnesota seeded but inactive until those states open.
-   **Status 2026-12-04: PR #97 open (stacked on #96); 0079 NOT applied,
-   functions NOT deployed.** Fee is on the delivery address's state and is
+   **Status 2026-12-04: PR #97 open (stacked on #96); 0079 APPLIED and the
+   10 functions DEPLOYED 2026-12-04 (founder OK; types regenerated; every
+   function boots; the report RPC refuses anon; CO/MN have no start date,
+   so no fee is charged anywhere yet).** Fee is on the delivery address's state and is
    OFF until `states.rdf_effective_from` is set (null = off), so the seeded
    CO/MN amounts charge nothing until confirmed. Added to Cotto's delivery
    charge, never to `delivery_fee_cents` (driver split and bundle re-pricing
