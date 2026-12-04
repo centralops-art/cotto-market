@@ -23,8 +23,8 @@ what comes next).**
 2. **Next EAS build** (iOS 15 / vc 13 or whatever EAS assigns) with SDK 58
    and everything above. Gate test: §50's list, §51 item 12, §49's Discord
    card, plus §54's SDK checks.
-3. **Multi-state framework** (§54): all 50 states + DC configured before
-   launch, Wisconsin as the first test state.
+3. **Multi-state framework** (§54 B, founder answered 2026-12-04; build plan awaiting OK): all 50 states + DC configured before
+   launch; Wisconsin, New York and Florida open first.
 4. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
 
 **Collaboration rules** are in §1; **architecture decisions** in §3 (don't
@@ -5432,6 +5432,16 @@ for April 2027 (§47 D). A tester has the **iPhone Duo** (Apple's foldable:
   simulator, and on the tester's Duo after the build.
 - Plan: one PR (`chore/expo-sdk-58`), dev-client test on both phones, then
   the next EAS build.
+- **Status 2026-12-04: PR #93 open** (expo 58.1.1, RN 0.88.1, Sentry 8.28.1
+  with `@sentry/cli` pinned 3.8.0, Stripe 0.81.0, gesture-handler 3.3.0;
+  strict-type fixes only, no behavior change). typecheck/lint/tests,
+  expo-doctor 20/20, Android prebuild all pass; iOS prebuild needs macOS.
+  **Android dev build** started from `../cotto-build` at `67671b5`: build
+  `506cfa65-dc6a-4e5e-abcd-4b7ff699f5b6`. **No iOS dev build:** no iPhones
+  are registered on the Apple team (4NUXAWK925), and an internal iOS build
+  only installs on registered devices. Options: register the phones with
+  `eas device:create` (each tester opens a link on their iPhone), or test iOS
+  on the next TestFlight build.
 - **Next build gate test, extra items:** app opens on both phones;
   checkout + 3DS (Stripe SDK changed); a crash reaches Sentry; photo picking,
   driver map/location, address lookup; on the iPhone Duo: every tab, cart,
@@ -5476,38 +5486,68 @@ separate line, pickup offered, Cotto charges the fee, not the cook):**
   definition includes collecting payment "indirectly", which Direct charges
   through Stripe Connect might meet. Confirm with a tax professional.
 
-**What the framework needs (build plan to confirm with the founder):**
-1. *Data:* a `states` table (code, name, enabled, time zone default,
-   delivery-fee tax rule, cook tax ID label/format, cottage food agreement
-   text, food-safety certificate rule, notes). Regions get a `state` and
-   `time_zone`; a region's ZIPs must be in its state.
-2. *Kitchen signup:* `SUPPORTED_KITCHEN_STATES` (§51) replaced by "states
-   enabled in the table"; out-of-state kitchens waitlisted or refused (open
-   question 4).
-3. *Cook sales tax:* `stripe-connect-tax-setup` registers the cook's own
-   state (not hard-coded IL); the IL tax account ID field becomes the state's
-   tax ID field.
-4. *Delivery fee tax:* per state, either untaxed (today's behavior) or taxed
-   on Cotto's platform delivery charge with Stripe Tax, which needs Cotto's
-   own registration in that state. Shown as its own line at checkout.
-5. *Time:* pickup slots, hours and claim timers use the region's time zone
-   instead of America/Chicago (`pickup-slots.ts`, cron jobs, emails).
-6. *Admin:* states page (enable, edit rules and text); region form gets
-   state + time zone.
-7. *Wisconsin test:* enable WI, create a test region with a WI ZIP, a test
-   cook in WI through signup, tax setup, an order with pickup and delivery.
+**Founder's answers (2026-12-04):**
+1. **Delivery fee sales tax: leave it untaxed everywhere** until the
+   founder's tax advisor confirms state by state. The framework stores each
+   state's rule (for reference and later) but charges no tax on the fee.
+2. **Cottage food agreement: one text for all states.** The founder already
+   updated Terms and Conditions and the in-app text
+   (`system_settings.cottage_food_disclaimer_md`) to cover every state. No
+   per-state agreement text. (Not stated: a per-state food-safety certificate
+   rule; the current CFPM rule stays the same everywhere unless the founder
+   says otherwise.)
+3. **Next states: Wisconsin, New York and Florida.** Testers in NY and FL
+   (one with the iPhone Duo). NY and most of FL are **Eastern time**, so time
+   zones are in scope now.
+4. **Kitchens in a state that isn't open: waitlisted**, like an unserved ZIP
+   (replaces §51's refusal at the address step).
+5. **Driver's license: any US state, as long as it's valid.** The kitchen
+   address is what matters. No change needed: the app stores no license
+   state, only the photos and expiry date.
+6. **Retail delivery fees (Colorado, Minnesota): build the framework now.**
 
-**Open questions for the founder (ask before code):**
-1. Where delivery is taxable or unclear (Watch/High, including WI): should
-   Cotto collect and remit tax on its delivery fee (registering in that
-   state), treat it as untaxed pending advice, or not launch there until a
-   tax advisor answers?
-2. Who writes each state's cottage food agreement text and certificate rule
-   (the WI rules for home-made food differ from IL's)?
-3. Any region outside Central time planned soon? (WI is Central, so the
-   Wisconsin test doesn't exercise time zones.)
-4. Kitchens in a state that isn't enabled yet: waitlist them (like an
-   unserved ZIP) or refuse at the address step as now?
-5. Driver license state: must drivers be licensed in the region's state?
-6. Colorado-style retail delivery fees: in scope for the framework, or
-   handled when that state is enabled?
+**Where Illinois is hard-coded today:** `SUPPORTED_KITCHEN_STATES`
+(`packages/shared/src/vendor-onboarding.ts`); `stripe-connect-tax-setup`
+(IL check, IL registration, IL account ID format); the Payments & Sales Tax
+screen's IL account ID field (`src/features/vendor-payments/payments-setup.tsx`);
+the cart address `IL` placeholder. `America/Chicago` is used in
+`packages/shared/src/pickup-slots.ts`, `src/features/cart/time.ts`,
+`src/lib/ready-by.ts`, the deliveries screens, `checkout-create-payment-intent`,
+`resolve-delivery-offer`, `_shared/bundle-pricing.ts` and the CFPM expiry cron
+(0014).
+
+**Build plan (proposed 2026-12-04; one PR per step, like §50):**
+1. *Database (0077, 0078).* `states` table, all 50 + DC seeded from the
+   spreadsheet: `code`, `name`, `is_open` (IL only at first), `time_zone`
+   (default for new regions), `tax_id_label` / `tax_id_pattern` /
+   `tax_id_example`, `delivery_fee_tax_risk` + `delivery_fee_tax_note`
+   (reference only, answer 1), and retail delivery fee settings
+   (`rdf_cents`, `rdf_exempt_rule`: none / food / all_items_exempt,
+   `rdf_effective_from`). Public read, admin write. `regions` gets `state`
+   and `time_zone` (NSC = IL, America/Chicago); a region's ZIPs must belong
+   to its state (a ZIP-prefix -> state table, seeded). `set_vendor_region`:
+   a kitchen in a state that isn't open is waitlisted (answer 4), and a
+   state's opening releases its waitlisted vendors whose ZIP has a region.
+2. *Cook sales tax setup.* `stripe-connect-tax-setup` registers the
+   kitchen's own state when that state is open, with that state's tax ID
+   label and format; IL behavior unchanged.
+3. *Time zones.* Pickup slots, kitchen hours, ready-by, claim timers,
+   bundle pricing windows, emails and the CFPM cron use the region's
+   `time_zone` instead of America/Chicago. Reuse the DST-tested helpers in
+   `pickup-slots.ts`, generalized to take a zone (§3).
+4. *Retail delivery fee.* Checkout adds the state's RDF as its own line on
+   Cotto's delivery charge when the state has one and the order isn't
+   exempt; stored on the order for remittance; admin report by state and
+   month. Colorado and Minnesota seeded but inactive until those states open.
+5. *Mobile app.* Address step: unopened state -> waitlist notice instead of
+   §51's refusal (old builds keep refusing, which is fine); Payments & Sales
+   Tax shows the kitchen state's tax ID label; times shown in the kitchen's
+   zone; RDF line in the cart and checkout. Ships in a store build.
+6. *Admin.* States page (open/close a state, tax ID wording, RDF settings,
+   advisor notes); region form gets state + time zone; Waitlisted tab shows
+   the reason (ZIP or state).
+7. *Test.* Open WI, NY and FL with test regions; testers in NY and FL go
+   through signup, tax setup, pickup and delivery in Eastern time.
+
+**Not in this build:** charging tax on the delivery fee (answer 1),
+per-state agreement text (answer 2), license-state checks (answer 5).
