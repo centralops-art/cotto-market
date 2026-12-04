@@ -80,6 +80,7 @@ engineer. Neal Weingarden is a technical overseer with admin access.
 ```
 /apps/mobile   Expo Router (SDK 57) customer + vendor app, NativeWind, React Query
 /apps/admin    Next.js 14 App Router, Central Ops admin console, Vercel-deployed
+/apps/web      static marketing site (cottomarket.com), Vercel project cotto-web, not a pnpm package; see §52
 /packages/shared  zod schemas, Supabase generated types, money/fee/pickup-slot math (used by mobile + admin; NOT imported by edge functions, see §6)
 /supabase      migrations, edge functions, config.toml, seed.sql
 ```
@@ -5324,3 +5325,31 @@ license state.
 *Next build gate test:* 12. Vendor signup with a FL address: refused at the
 address step with the Illinois message (on Locate on map and on Next); an IL
 address outside North Shore Chicago (e.g. 60601) is waitlisted as before.
+
+## 52. Marketing site moved into the repo (2026-12-03, `apps/web`)
+
+The cottomarket.com site used to live only in a standalone `cotto-web` folder
+with no version history (§32). It is now in `apps/web`, byte-identical to that
+folder (checked with `diff -r`). Its `.vercel/` and `.env.local` (a Vercel CLI
+token) were not committed. A local `apps/web/.vercel/project.json` links the
+folder to the same Vercel project, `cotto-web`, and is gitignored.
+
+- **No `package.json` on purpose:** pnpm skips the folder, so CI and the root
+  `typecheck`/`lint`/`test`/`build` commands don't touch it. If a build step is
+  ever added, add a `package.json` with only the scripts that work.
+- **`.gitattributes` sets `* -text`** so Windows `autocrlf` can't change the
+  deployed bytes.
+- **The repo is public.** Everything in `apps/web` is already served publicly
+  on cottomarket.com, so committing it exposes nothing new; GitHub just makes
+  it easier to find. Before committing, it was scanned, including inside the
+  base64 page bundles: no Stripe keys, no service-role key, only the anon key,
+  and only Cotto business emails and phones. Never put anything in `apps/web`
+  that isn't meant to be public.
+- **Deploy is still manual:** `npx vercel deploy --prod` from `apps/web`
+  (details in `apps/web/README.md`). Connecting `cotto-web` to GitHub is a
+  dashboard step: Root Directory `apps/web`, Framework Preset Other, no build
+  command, and an Ignored Build Step so pushes to other folders don't redeploy
+  it. Until then, a merged change to `apps/web` is **not live** until someone
+  deploys it.
+- **The old `cotto-web` folder:** keep it until one deploy from `apps/web` is
+  confirmed, then archive it so nobody edits the wrong copy.
