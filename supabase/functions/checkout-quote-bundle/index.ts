@@ -108,7 +108,11 @@ Deno.serve(async (req) => {
 
     const window = new Date(windowAt);
     const check = isValidDeliveryWindow(
-      ids.map((id) => ({ name: byId.get(id)!.storefront_name, hours: byId.get(id)!.hours as WeekHours })),
+      ids.map((id) => ({
+        name: byId.get(id)!.storefront_name,
+        hours: byId.get(id)!.hours as WeekHours,
+        timeZone: regions.get(regionIdOf(id))!.time_zone,
+      })),
       window
     );
     if (!check.ok) return json({ error: check.reason, code: "bad_delivery_time" }, 400);

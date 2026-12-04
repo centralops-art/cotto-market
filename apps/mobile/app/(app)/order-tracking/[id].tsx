@@ -7,7 +7,7 @@ import { invokeFunction } from "../../../src/lib/invoke-function";
 import { MessageThread } from "../../../src/components/message-thread";
 import { PickupAddressLink } from "../../../src/components/pickup-address-link";
 import { TopBarButton } from "../../../src/components/top-bar-button";
-import { formatDayClock } from "../../../src/features/cart/time";
+import { formatDateTime, formatDayClock } from "../../../src/features/cart/time";
 
 const PICKUP_STEPS = ["received", "confirmed", "preparing", "ready", "completed"];
 const DELIVERY_STEPS = [
@@ -50,7 +50,7 @@ export default function OrderTracking() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("vendor_suborders")
-        .select("*, order_items(*), vendors(storefront_name, owner_profile_id)")
+        .select("*, order_items(*), vendors(storefront_name, owner_profile_id, regions(time_zone))")
         .eq("id", id!)
         .single();
       if (error) throw error;
@@ -150,7 +150,12 @@ export default function OrderTracking() {
   }
 
   const suborder = suborderQuery.data;
-  const vendor = suborder.vendors as unknown as { storefront_name: string; owner_profile_id: string } | null;
+  const vendor = suborder.vendors as unknown as {
+    storefront_name: string;
+    owner_profile_id: string;
+    regions: { time_zone: string } | null;
+  } | null;
+  const kitchenTimeZone = vendor?.regions?.time_zone;
   const items = (suborder.order_items ?? []) as unknown as { id: string; name_snapshot: string; quantity: number; unit_price_cents: number }[];
   const steps = suborder.fulfillment === "pickup" ? PICKUP_STEPS : DELIVERY_STEPS;
   const isTerminalIssue = suborder.status === "cancelled" || suborder.status === "refunded";
@@ -170,7 +175,7 @@ export default function OrderTracking() {
       <Text className="text-2xl font-bold text-white">{vendor?.storefront_name ?? "Order"}</Text>
       <Text className="text-white/60">{suborder.fulfillment === "pickup" ? "Pickup" : "Delivery"} order</Text>
       {suborder.fulfillment === "pickup" && suborder.pickup_at && (
-        <Text className="text-white/60">Pickup time: {new Date(suborder.pickup_at).toLocaleString()}</Text>
+        <Text className="text-white/60">Pickup time: {formatDateTime(new Date(suborder.pickup_at), kitchenTimeZone)}</Text>
       )}
       {suborder.fulfillment === "pickup" && <PickupAddressLink suborderId={suborder.id} />}
       {suborder.fulfillment === "delivery" && suborder.delivery_address && (
@@ -181,7 +186,7 @@ export default function OrderTracking() {
       )}
       {suborder.fulfillment === "delivery" && (
         <Text className="text-white/60">
-          {suborder.delivery_window_at ? `Food ready ${formatDayClock(new Date(suborder.delivery_window_at))}` : "Delivery: as soon as possible"}
+          {suborder.delivery_window_at ? `Food ready ${formatDayClock(new Date(suborder.delivery_window_at), kitchenTimeZone)}` : "Delivery: as soon as possible"}
         </Text>
       )}
       {suborder.delivery_instructions && <Text className="text-white/60">Instructions: {suborder.delivery_instructions}</Text>}

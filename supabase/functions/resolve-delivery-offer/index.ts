@@ -123,7 +123,9 @@ Deno.serve(async (req) => {
       return json({ error: "There's no pending pickup-or-refund decision on this order right now." }, 409);
     }
 
-    const { data: vendor } = await service.from("vendors").select("storefront_name, owner_profile_id").eq("id", so.vendor_id).single();
+    const { data: vendor } = await service.from("vendors").select("storefront_name, owner_profile_id, regions(time_zone)").eq("id", so.vendor_id).single();
+    const kitchenTimeZone =
+      (vendor?.regions as unknown as { time_zone: string } | null)?.time_zone ?? "America/Chicago";
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, { apiVersion: "2025-08-27.basil" });
 
     // Human-readable item list for the vendor-facing emails below -- a raw
@@ -269,7 +271,7 @@ Deno.serve(async (req) => {
           resendKey,
           vendorAuth.user.email,
           "A delivery order switched to pickup",
-          `Since no driver claimed it in time, the customer switched their order (${itemsText}) from delivery to pickup. New pickup time: ${new Date(pickupAt).toLocaleString("en-US", { timeZone: "America/Chicago" })}.`
+          `Since no driver claimed it in time, the customer switched their order (${itemsText}) from delivery to pickup. New pickup time: ${new Date(pickupAt).toLocaleString("en-US", { timeZone: kitchenTimeZone, timeZoneName: "short" })}.`
         );
       }
     }

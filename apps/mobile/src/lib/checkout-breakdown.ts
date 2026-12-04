@@ -98,6 +98,8 @@ export interface BundleBreakdown {
     stopCount: number;
   };
   deliveryWindowAt: string;
+  /** The bundle's region time zone (checkout-create-bundle, §54 B step 3); older servers omit it. */
+  timeZone?: string;
   subtotalCents: number;
   taxCents: number;
   deliveryFeeCents: number;

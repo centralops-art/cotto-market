@@ -1,4 +1,4 @@
-import { chicagoPartsOf, generatePickupSlots } from "./pickup-slots";
+import { DEFAULT_TIME_ZONE, generatePickupSlots, zonedPartsOf } from "./pickup-slots";
 import type { WeekHours } from "./storefront";
 
 /**
@@ -20,27 +20,33 @@ export const DELIVERY_WINDOW_LEAD_MINUTES = 30;
 export const DELIVERY_WINDOW_STEP_MINUTES = 15;
 
 /**
- * Delivery times on a Chicago calendar date that work for every kitchen in
- * `hoursList` (one entry for a single delivery, several for a bundle).
+ * Delivery times on a calendar date in `timeZone` (the region's) that work
+ * for every kitchen in `hoursList` (one entry for a single delivery, several
+ * for a bundle; a bundle is always within one region, §50).
  */
 export function generateDeliveryWindows(
   hoursList: WeekHours[],
   forDate: { year: number; month: number; day: number },
   now: Date = new Date(),
-  leadMinutes: number = DELIVERY_WINDOW_LEAD_MINUTES
+  leadMinutes: number = DELIVERY_WINDOW_LEAD_MINUTES,
+  timeZone: string = DEFAULT_TIME_ZONE
 ): Date[] {
   if (hoursList.length === 0) return [];
   const earliest = now.getTime() + leadMinutes * 60_000;
-  const [first, ...rest] = hoursList.map((hours) => generatePickupSlots(hours, forDate, now));
+  const [first, ...rest] = hoursList.map((hours) => generatePickupSlots(hours, forDate, now, timeZone));
   const others = rest.map((slots) => new Set(slots.map((s) => s.getTime())));
   return first!.filter((slot) => slot.getTime() >= earliest && others.every((set) => set.has(slot.getTime())));
 }
 
 export type DeliveryWindowCheck = { ok: true } | { ok: false; reason: string };
 
-/** Server-side check of a requested delivery time (mirrors generateDeliveryWindows). */
+/**
+ * Server-side check of a requested delivery time (mirrors
+ * generateDeliveryWindows). Each kitchen's hours are read in its own
+ * `timeZone` (its region's; Chicago if missing).
+ */
 export function isValidDeliveryWindow(
-  hoursList: { name: string; hours: WeekHours }[],
+  hoursList: { name: string; hours: WeekHours; timeZone?: string | null }[],
   windowAt: Date,
   now: Date = new Date(),
   leadMinutes: number = DELIVERY_WINDOW_LEAD_MINUTES
@@ -49,15 +55,16 @@ export function isValidDeliveryWindow(
   if (windowAt.getUTCSeconds() !== 0 || windowAt.getUTCMilliseconds() !== 0) {
     return { ok: false, reason: "Delivery time must be on a 15-minute step" };
   }
-  const { weekday, hour, minute } = chicagoPartsOf(windowAt);
-  if (minute % DELIVERY_WINDOW_STEP_MINUTES !== 0) {
+  // US zones are whole hours off UTC, so the 15-minute step is the same in all.
+  if (zonedPartsOf(windowAt).minute % DELIVERY_WINDOW_STEP_MINUTES !== 0) {
     return { ok: false, reason: "Delivery time must be on a 15-minute step" };
   }
   if (windowAt.getTime() < now.getTime() + leadMinutes * 60_000) {
     return { ok: false, reason: `Pick a delivery time at least ${leadMinutes} minutes from now` };
   }
-  const minutes = hour * 60 + minute;
-  for (const { name, hours } of hoursList) {
+  for (const { name, hours, timeZone } of hoursList) {
+    const { weekday, hour, minute } = zonedPartsOf(windowAt, timeZone ?? DEFAULT_TIME_ZONE);
+    const minutes = hour * 60 + minute;
     const day = hours[weekday];
     if (!day || day.closed) return { ok: false, reason: `${name} is closed that day` };
     const [openH, openM] = day.open.split(":").map(Number) as [number, number];

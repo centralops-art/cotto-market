@@ -7,6 +7,7 @@ import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { MessageThread } from "../../../src/components/message-thread";
 import { formatReadyBy } from "../../../src/lib/ready-by";
+import { formatDateTime } from "../../../src/features/cart/time";
 import { TopBarButton } from "../../../src/components/top-bar-button";
 
 const NEXT_ACTION: Record<string, { newStatus: string; label: string } | undefined> = {
@@ -28,7 +29,7 @@ export default function KitchenSuborderDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("vendor_suborders")
-        .select("*, order_items(*)")
+        .select("*, order_items(*), vendors(regions(time_zone))")
         .eq("id", id!)
         .single();
       if (error) throw error;
@@ -100,12 +101,12 @@ export default function KitchenSuborderDetail() {
       <Text className="text-white/60">Status: {suborder.status}</Text>
 
       {suborder.fulfillment === "pickup" && suborder.pickup_at && (
-        <Text className="text-white/60">Pickup time: {new Date(suborder.pickup_at).toLocaleString()}</Text>
+        <Text className="text-white/60">Pickup time: {formatDateTime(new Date(suborder.pickup_at), suborder.vendors?.regions?.time_zone)}</Text>
       )}
       {suborder.fulfillment === "delivery" && (
         <View className="gap-1 rounded-lg bg-cotto-accent/10 p-3">
           <Text className="font-semibold text-cotto-accent">
-            {suborder.delivery_window_at ? `Have it ready by ${formatReadyBy(suborder.delivery_window_at)}` : "Delivery as soon as possible"}
+            {suborder.delivery_window_at ? `Have it ready by ${formatReadyBy(suborder.delivery_window_at, suborder.vendors?.regions?.time_zone)}` : "Delivery as soon as possible"}
           </Text>
           {suborder.delivery_bundle_id && (
             <Text className="text-sm text-white/60">

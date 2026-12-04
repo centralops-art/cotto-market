@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { formatReadyBy } from "../../../src/lib/ready-by";
+import { formatDateTime } from "../../../src/features/cart/time";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 
@@ -28,7 +29,7 @@ export default function Kitchen() {
     queryKey: ["vendor_for_kitchen", session?.user.id],
     enabled: !!session,
     queryFn: async () => {
-      const { data, error } = await supabase.from("vendors").select("id, storefront_name").eq("owner_profile_id", session!.user.id).maybeSingle();
+      const { data, error } = await supabase.from("vendors").select("id, storefront_name, regions(time_zone)").eq("owner_profile_id", session!.user.id).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -86,8 +87,8 @@ export default function Kitchen() {
               </View>
               <Text className="text-sm text-white/60">
                 {itemCount} item{itemCount === 1 ? "" : "s"}
-                {so.fulfillment === "pickup" && so.pickup_at ? ` · Pickup ${new Date(so.pickup_at).toLocaleString()}` : ""}
-                {so.fulfillment === "delivery" ? (so.delivery_window_at ? ` · Ready by ${formatReadyBy(so.delivery_window_at)}` : " · ASAP") : ""}
+                {so.fulfillment === "pickup" && so.pickup_at ? ` · Pickup ${formatDateTime(new Date(so.pickup_at), vendorQuery.data?.regions?.time_zone)}` : ""}
+                {so.fulfillment === "delivery" ? (so.delivery_window_at ? ` · Ready by ${formatReadyBy(so.delivery_window_at, vendorQuery.data?.regions?.time_zone)}` : " · ASAP") : ""}
               </Text>
               <Text className="text-xs text-white/40">Received {new Date(so.created_at).toLocaleString()}</Text>
             </Pressable>

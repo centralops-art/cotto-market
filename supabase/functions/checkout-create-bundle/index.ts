@@ -128,7 +128,10 @@ Deno.serve(async (req) => {
     );
 
     const window = new Date(windowAt);
-    const windowCheck = isValidDeliveryWindow(kitchens.map((k) => ({ name: k.storefront_name, hours: k.hours })), window);
+    const windowCheck = isValidDeliveryWindow(
+      kitchens.map((k) => ({ name: k.storefront_name, hours: k.hours, timeZone: region.time_zone })),
+      window
+    );
     if (!windowCheck.ok) return json({ error: windowCheck.reason, code: "bad_delivery_time" }, 400);
 
     // Route, re-priced here (never trust the quote): farthest kitchen first.
@@ -293,6 +296,8 @@ Deno.serve(async (req) => {
         })),
         delivery: { ...fee, routeMiles: Math.round(route * 10) / 10, stopCount: stops.length },
         deliveryWindowAt: window.toISOString(),
+        // Region time zone for showing the time (§54 B step 3); app builds before it ignore it.
+        timeZone: region.time_zone,
         subtotalCents: stops.reduce((sum, k) => sum + k.subtotalCents, 0),
         taxCents: taxes.reduce((sum, t) => sum + t.taxCents, 0),
         deliveryFeeCents: fee.deliveryFeeCents,
