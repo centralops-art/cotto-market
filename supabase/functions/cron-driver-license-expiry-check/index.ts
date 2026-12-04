@@ -7,6 +7,7 @@
 // not a user-triggered action).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
+import { requireServiceRole } from "../_shared/require-service-role.ts";
 
 const WARNING_WINDOW_DAYS = 60;
 
@@ -14,6 +15,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  // Only pg_cron (service-role key) may start a run (§55).
+  const denied = requireServiceRole(req, corsHeaders);
+  if (denied) return denied;
 
   try {
     const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);

@@ -41,6 +41,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
+import { requireServiceRole } from "../_shared/require-service-role.ts";
 import { refundSuborder } from "../_shared/refund-suborder.ts";
 import { repriceDeliveryBundle } from "../_shared/bundle-reprice.ts";
 
@@ -108,6 +109,9 @@ async function sendSms(to: string, body: string): Promise<{ ok: boolean; error?:
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // Only pg_cron (service-role key) may start a run (§55).
+  const denied = requireServiceRole(req, corsHeaders);
+  if (denied) return denied;
 
   try {
     const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
