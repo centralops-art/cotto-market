@@ -208,7 +208,17 @@ Deno.serve(async (req) => {
       return json({ error: "This order is no longer eligible (it may already have been claimed)." }, 409);
     }
 
-    if (so.delivery_fee_cents > 0) {
+    // Retail delivery fee (§54 B step 4) goes back with the delivery fee:
+    // there is no delivery. Read with the service role (server-only column).
+    const { data: rdfRow } = await service
+      .from("vendor_suborders")
+      .select("retail_delivery_fee_cents, retail_delivery_fee_refunded_cents")
+      .eq("id", suborderId)
+      .single();
+    const rdfCents = Math.max(0, (rdfRow?.retail_delivery_fee_cents ?? 0) - (rdfRow?.retail_delivery_fee_refunded_cents ?? 0));
+    const deliveryRefundCents = so.delivery_fee_cents + rdfCents;
+
+    if (deliveryRefundCents > 0) {
       try {
         // Direct charges (§39): the delivery fee is its own platform charge,
         // so only that PaymentIntent is refunded; the cook's food charge is
@@ -216,14 +226,20 @@ Deno.serve(async (req) => {
         const deliveryPaymentIntent = so.charge_model === "direct" ? so.delivery_payment_intent_id : order.payment_intent_id;
         if (!deliveryPaymentIntent) throw new Error("No delivery payment found for this order");
         const refund = await stripe.refunds.create(
-          { payment_intent: deliveryPaymentIntent, amount: so.delivery_fee_cents },
+          { payment_intent: deliveryPaymentIntent, amount: deliveryRefundCents },
           { idempotencyKey: `pickup-conversion-refund-${suborderId}-cycle-${so.delivery_cycle}` }
         );
-        await service.from("vendor_suborders").update({ delivery_fee_cents: 0 }).eq("id", suborderId);
+        await service
+          .from("vendor_suborders")
+          .update({
+            delivery_fee_cents: 0,
+            ...(rdfCents > 0 ? { retail_delivery_fee_refunded_cents: rdfRow!.retail_delivery_fee_cents } : {}),
+          })
+          .eq("id", suborderId);
         await service.from("delivery_dispatch_events").insert({
           vendor_suborder_id: suborderId,
           event_type: "customer_chose_pickup",
-          payload: { delivery_cycle: so.delivery_cycle, stripe_refund_id: refund.id, refunded_delivery_fee_cents: so.delivery_fee_cents },
+          payload: { delivery_cycle: so.delivery_cycle, stripe_refund_id: refund.id, refunded_delivery_fee_cents: so.delivery_fee_cents, refunded_retail_delivery_fee_cents: rdfCents },
         });
         if (order.status !== "refunded") {
           await service.from("orders").update({ status: "partially_refunded" }).eq("id", order.id);

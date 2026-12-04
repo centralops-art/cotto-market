@@ -279,6 +279,10 @@ export type Database = {
           pool_clock_started_at: string | null
           refunded_delivery_fee_cents: number
           region_id: string
+          retail_delivery_fee_cents: number
+          retail_delivery_fee_collected_at: string | null
+          retail_delivery_fee_refunded_cents: number
+          retail_delivery_fee_state: string | null
           route_miles: number
           status: Database["public"]["Enums"]["delivery_bundle_status"]
           stop_fee_cents: number
@@ -311,6 +315,10 @@ export type Database = {
           pool_clock_started_at?: string | null
           refunded_delivery_fee_cents?: number
           region_id: string
+          retail_delivery_fee_cents?: number
+          retail_delivery_fee_collected_at?: string | null
+          retail_delivery_fee_refunded_cents?: number
+          retail_delivery_fee_state?: string | null
           route_miles: number
           status?: Database["public"]["Enums"]["delivery_bundle_status"]
           stop_fee_cents: number
@@ -342,6 +350,10 @@ export type Database = {
           pool_clock_started_at?: string | null
           refunded_delivery_fee_cents?: number
           region_id?: string
+          retail_delivery_fee_cents?: number
+          retail_delivery_fee_collected_at?: string | null
+          retail_delivery_fee_refunded_cents?: number
+          retail_delivery_fee_state?: string | null
           route_miles?: number
           status?: Database["public"]["Enums"]["delivery_bundle_status"]
           stop_fee_cents?: number
@@ -1281,6 +1293,10 @@ export type Database = {
           pickup_at: string | null
           platform_fee_cents: number
           ready_at: string | null
+          retail_delivery_fee_cents: number
+          retail_delivery_fee_collected_at: string | null
+          retail_delivery_fee_refunded_cents: number
+          retail_delivery_fee_state: string | null
           status: Database["public"]["Enums"]["suborder_status"]
           stripe_account_id: string | null
           stripe_application_fee_id: string | null
@@ -1317,6 +1333,10 @@ export type Database = {
           pickup_at?: string | null
           platform_fee_cents?: number
           ready_at?: string | null
+          retail_delivery_fee_cents?: number
+          retail_delivery_fee_collected_at?: string | null
+          retail_delivery_fee_refunded_cents?: number
+          retail_delivery_fee_state?: string | null
           status?: Database["public"]["Enums"]["suborder_status"]
           stripe_account_id?: string | null
           stripe_application_fee_id?: string | null
@@ -1352,6 +1372,10 @@ export type Database = {
           pickup_at?: string | null
           platform_fee_cents?: number
           ready_at?: string | null
+          retail_delivery_fee_cents?: number
+          retail_delivery_fee_collected_at?: string | null
+          retail_delivery_fee_refunded_cents?: number
+          retail_delivery_fee_state?: string | null
           status?: Database["public"]["Enums"]["suborder_status"]
           stripe_account_id?: string | null
           stripe_application_fee_id?: string | null
@@ -1719,6 +1743,18 @@ export type Database = {
     }
     Functions: {
       active_region_for_zip: { Args: { p_zip: string }; Returns: string }
+      admin_retail_delivery_fee_report: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          collected_cents: number
+          deliveries: number
+          month: string
+          net_cents: number
+          refunded_cents: number
+          state: string
+          state_name: string
+        }[]
+      }
       admin_set_region_zip_codes: {
         Args: { p_region_id: string; p_zip_codes: string[] }
         Returns: undefined

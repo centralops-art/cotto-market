@@ -10,6 +10,8 @@ interface DirectSuborder {
   subtotal_cents: number;
   tax_cents: number;
   delivery_fee_cents: number;
+  retail_delivery_fee_cents: number;
+  retail_delivery_fee_refunded_cents: number;
   stripe_account_id: string | null;
   stripe_payment_intent_id: string | null;
   delivery_payment_intent_id: string | null;
@@ -45,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { data: directSuborders } = await admin.service
     .from("vendor_suborders")
     .select(
-      "id, subtotal_cents, tax_cents, delivery_fee_cents, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, stripe_tax_transaction_id, stripe_tax_reversal_id, status, delivery_bundle_id"
+      "id, subtotal_cents, tax_cents, delivery_fee_cents, retail_delivery_fee_cents, retail_delivery_fee_refunded_cents, stripe_account_id, stripe_payment_intent_id, delivery_payment_intent_id, stripe_tax_transaction_id, stripe_tax_reversal_id, status, delivery_bundle_id"
     )
     .eq("order_id", id)
     .eq("charge_model", "direct");
@@ -164,7 +166,12 @@ async function refundDirectOrder(
   const total = amountCents ?? order.total_cents;
   const foodTotal = suborder.subtotal_cents + suborder.tax_cents;
   const foodRefundCents = Math.min(total, foodTotal);
-  const deliveryRefundCents = Math.min(total - foodRefundCents, suborder.delivery_fee_cents);
+  // The delivery charge is the delivery fee plus any state retail delivery
+  // fee (§54 B step 4). The fee itself is refunded first; the RDF only when
+  // the whole delivery charge comes back (it is owed for a delivery made).
+  const rdfLeftCents = Math.max(0, suborder.retail_delivery_fee_cents - suborder.retail_delivery_fee_refunded_cents);
+  const deliveryRefundCents = Math.min(total - foodRefundCents, suborder.delivery_fee_cents + rdfLeftCents);
+  const rdfRefundCents = Math.max(0, deliveryRefundCents - suborder.delivery_fee_cents);
   const isFullRefund = total >= order.total_cents;
 
   const refundIds: string[] = [];
@@ -189,6 +196,12 @@ async function refundDirectOrder(
           amount: deliveryRefundCents,
         });
         refundIds.push(deliveryRefund.id);
+        if (rdfRefundCents > 0) {
+          await admin.service
+            .from("vendor_suborders")
+            .update({ retail_delivery_fee_refunded_cents: suborder.retail_delivery_fee_refunded_cents + rdfRefundCents })
+            .eq("id", suborder.id);
+        }
       } catch (err) {
         deliveryRefundError = (err as Error).message;
       }

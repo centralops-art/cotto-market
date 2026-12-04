@@ -35,6 +35,7 @@ import {
   validAddress,
 } from "../_shared/checkout-kitchen.ts";
 import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
+import { loadRetailDeliveryFee } from "../_shared/retail-delivery-fee.ts";
 
 const MAX_KITCHENS = 20; // Mapbox Directions takes at most 25 waypoints.
 
@@ -160,6 +161,19 @@ Deno.serve(async (req) => {
       }
     }
 
+    // State retail delivery fee (§54 B step 4): one per delivery, so once on
+    // the bundle, on the whole bundle's food. Not part of delivery_fee_cents
+    // (re-pricing and the driver's split never include it).
+    const rdf = await loadRetailDeliveryFee(
+      service,
+      deliveryAddress.state,
+      {
+        subtotalCents: stops.reduce((sum, k) => sum + k.subtotalCents, 0),
+        taxCents: taxes.reduce((sum, t) => sum + t.taxCents, 0),
+      },
+      window
+    );
+
     const address = {
       line1: deliveryAddress.line1,
       city: deliveryAddress.city,
@@ -192,6 +206,8 @@ Deno.serve(async (req) => {
         distance_fee_cents: fee.distanceFeeCents,
         stop_fees_cents: fee.stopFeesCents,
         delivery_fee_cents: fee.deliveryFeeCents,
+        retail_delivery_fee_cents: rdf.cents,
+        retail_delivery_fee_state: rdf.state,
       })
       .select("id")
       .single();
@@ -266,7 +282,7 @@ Deno.serve(async (req) => {
     const customerId = await getOrCreatePlatformCustomer(service, stripe, user, callerProfile ?? null);
     const deliveryPi = await stripe.paymentIntents.create(
       {
-        amount: fee.deliveryFeeCents,
+        amount: fee.deliveryFeeCents + rdf.cents,
         currency: "usd",
         customer: customerId,
         capture_method: "manual",
@@ -301,7 +317,10 @@ Deno.serve(async (req) => {
         subtotalCents: stops.reduce((sum, k) => sum + k.subtotalCents, 0),
         taxCents: taxes.reduce((sum, t) => sum + t.taxCents, 0),
         deliveryFeeCents: fee.deliveryFeeCents,
-        totalCents: foodCents + fee.deliveryFeeCents,
+        // New in §54 B step 4; older app builds ignore these.
+        retailDeliveryFeeCents: rdf.cents,
+        retailDeliveryFeeLabel: rdf.label,
+        totalCents: foodCents + fee.deliveryFeeCents + rdf.cents,
       },
     });
   } catch (err) {

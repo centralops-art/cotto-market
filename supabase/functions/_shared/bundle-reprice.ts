@@ -12,6 +12,9 @@
 //     that it is always unpaid.)
 //   - No kitchen left: the whole remaining delivery fee is refunded, the
 //     bundle is cancelled and any claim released.
+//   - The state retail delivery fee (§54 B step 4) is one per delivery: it
+//     stays while any kitchen is left and is refunded with the rest when
+//     none is. It is never part of the fee or the driver's split.
 //
 // Safe to call more than once: a conditional update on (fee, refunded) makes
 // one caller the winner, and the refund's idempotency key is tied to it.
@@ -71,7 +74,12 @@ export async function repriceDeliveryBundle(
     }
 
     const charged = bundle.charged_delivery_fee_cents ?? 0;
-    const refundDue = Math.max(0, charged - bundle.refunded_delivery_fee_cents - newFee);
+    const feeRefundDue = Math.max(0, charged - bundle.refunded_delivery_fee_cents - newFee);
+    const rdfRefundDue =
+      remaining.length === 0 && bundle.retail_delivery_fee_collected_at
+        ? Math.max(0, (bundle.retail_delivery_fee_cents ?? 0) - (bundle.retail_delivery_fee_refunded_cents ?? 0))
+        : 0;
+    const refundDue = feeRefundDue + rdfRefundDue;
     if (newFee === bundle.delivery_fee_cents && refundDue === 0 && remaining.length > 0) {
       return { status: "skipped", reason: "price unchanged" };
     }
@@ -82,7 +90,8 @@ export async function repriceDeliveryBundle(
       .update({
         ...pricing,
         delivery_fee_cents: newFee,
-        refunded_delivery_fee_cents: bundle.refunded_delivery_fee_cents + refundDue,
+        refunded_delivery_fee_cents: bundle.refunded_delivery_fee_cents + feeRefundDue,
+        ...(rdfRefundDue > 0 ? { retail_delivery_fee_refunded_cents: (bundle.retail_delivery_fee_refunded_cents ?? 0) + rdfRefundDue } : {}),
         ...(remaining.length === 0 ? { status: "cancelled", cancelled_at: now } : {}),
       })
       .eq("id", bundleId)
@@ -146,6 +155,7 @@ export async function repriceDeliveryBundle(
         old_fee_cents: bundle.delivery_fee_cents,
         new_fee_cents: newFee,
         refunded_cents: refundDue,
+        refunded_retail_delivery_fee_cents: rdfRefundDue,
         stops_left: remaining.length,
         refund_error: refundError,
         ...pricing,
