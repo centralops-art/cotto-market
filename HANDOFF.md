@@ -5508,7 +5508,16 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    to its state (a ZIP-prefix -> state table, seeded). `set_vendor_region`:
    a kitchen in a state that isn't open is waitlisted (answer 4), and a
    state's opening releases its waitlisted vendors whose ZIP has a region.
-   **Status 2026-12-04: PR #94 open, not applied.** Founder approved the
+   **Status 2026-12-04: 0077 + 0078 applied to the hosted project
+   (founder's OK); PR #94 open.** Checked after: 51 states, only IL open;
+   NSC = IL / America/Chicago, Florida Panhandle = FL / America/New_York;
+   vendor counts unchanged, none in a region of another state. Signed out
+   over REST: open states and region time zones readable (200),
+   `admin_notes` and `select=*` on states refused (401), browse unchanged.
+   `database.ts` = `gen types --linked`. Note: `db push` runs migration
+   statements without a wrapping transaction (`SET CONSTRAINTS` warned and
+   did nothing), so a migration that fails midway is NOT rolled back. Test
+   in a rolled-back transaction first, as here. Founder approved the
    plan. Change from the plan: no ZIP-prefix table; a region's ZIPs are
    tied to its state through the vendors instead (placement needs the
    kitchen's own state to match the region's, and moving a ZIP's vendors
