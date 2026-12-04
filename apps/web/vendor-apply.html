@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/cotto-icon-64.png">
+  <title>Cotto | Sell on Cotto</title>
+  <meta name="description" content="Sell your home-cooked food on Cotto.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cream: #faf9f5; --paper: #fff; --ink: #3A2416; --muted: #8a7660;
+      --brick: #8B1A1A; --brick-dark: #6f1414; --green: #2D6B2D; --sand: #F5E6C8; --line: #e6dccb;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: var(--cream); color: var(--ink); font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+    a { color: var(--brick); }
+    /* Header: mirrors the home page top nav (index.html bundle), signed-out state */
+    .site-header { position: sticky; top: 0; z-index: 50; background: #FBF6EA; border-bottom: 1px solid rgba(92,51,23,0.15); box-shadow: 0 1px 0 rgba(92,51,23,0.04); font-family: 'Mulish', sans-serif; color: #3A2416; }
+    .site-header a { color: #8B1A1A; text-decoration: none; }
+    .site-header a:hover { color: #5C3317; }
+    .site-header .bar { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 16px 24px; padding: 12px 28px; flex-wrap: wrap; }
+    .site-header .home-link { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .site-header .home-link img { height: 52px; width: auto; display: block; }
+    .site-header .pills { display: none; gap: 8px; align-items: center; flex: 1; min-width: 260px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+    .site-header .pills a { white-space: nowrap; background: #fff; border: 1.5px solid #e4d5b8; color: #3A2416; padding: 8px 14px; border-radius: 999px; }
+    .site-header .pills a:hover { border-color: #8B1A1A; color: #8B1A1A; }
+    .site-header .spacer { flex: 1; min-width: 20px; }
+    .site-header .dont { font-size: 11px; opacity: 0.35; font-weight: 600; align-self: center; margin-right: 4px; white-space: nowrap; }
+    .site-header .dont:hover { opacity: 0.7; color: #8B1A1A; }
+    .site-header .signin { font-size: 14px; font-weight: 700; white-space: nowrap; }
+    .site-header .cta { background: #8B1A1A; color: #F5E6C8; padding: 11px 20px; border-radius: 999px; font-weight: 800; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 0 #5C3317; }
+    .site-header .cta:hover { background: #6f1414; color: #F5E6C8; }
+    @media (min-width: 900px) { .site-header .pills { display: flex; } }
+    main { flex: 1; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px 64px; }
+    .card { width: 100%; max-width: 440px; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 32px 28px; box-shadow: 0 2px 0 var(--line); }
+    h1 { font-family: 'Lora', serif; font-size: 30px; line-height: 1.2; margin-bottom: 8px; }
+    .lede { color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
+    label.field { display: block; font-weight: 700; font-size: 14px; margin-bottom: 16px; }
+    label.field input { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; font: inherit; font-weight: 400; font-size: 16px; color: var(--ink); background: var(--cream); border: 1.5px solid var(--line); border-radius: 10px; }
+    label.field input:focus { outline: none; border-color: var(--green); }
+    .err { color: var(--brick); font-size: 13px; font-weight: 600; margin-top: 6px; display: none; }
+    .err.show { display: block; }
+    .terms { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; margin: 4px 0 8px; cursor: pointer; }
+    .terms input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--green); flex-shrink: 0; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    button { width: 100%; margin-top: 16px; padding: 15px 20px; border: 0; border-radius: 999px; background: var(--green); color: var(--sand); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 #1d4a1d; }
+    button:hover:not(:disabled) { background: #245424; }
+    button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #1d4a1d; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .form-error { background: #fbeaea; color: var(--brick); border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin-top: 16px; display: none; }
+    .form-error.show { display: block; }
+    .alt { text-align: center; margin-top: 20px; font-size: 14px; color: var(--muted); }
+    .alt a { font-weight: 700; }
+    .success { display: none; text-align: center; }
+    .success.show { display: block; }
+    .success h1 { margin-bottom: 12px; }
+    .success p { color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+    .steps { text-align: left; background: var(--cream); border-radius: 12px; padding: 16px 18px 16px 36px; margin: 18px 0; line-height: 1.7; }
+    .vendor-note { display: none; background: var(--sand); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin-bottom: 20px; }
+    .vendor .vendor-note { display: block; }
+    /* Footer: mirrors the home page footer (index.html bundle) */
+    .site-footer { background: #3A2416; color: #E9D9BC; margin-top: 60px; }
+    .site-footer a { text-decoration: none; }
+    .site-footer .grid { max-width: 1240px; margin: 0 auto; padding: 48px 28px 28px; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 32px; }
+    .site-footer .logo-img { height: 56px; width: auto; margin-bottom: 14px; }
+    .site-footer .blurb { font-size: 14px; line-height: 1.6; color: #c9b596; max-width: 320px; margin: 0; }
+    .site-footer .col-title { font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #D4882B; margin-bottom: 14px; }
+    .site-footer .links { display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-weight: 600; }
+    .site-footer .links a { color: #E9D9BC; }
+    .site-footer .links a:hover { color: #fff; }
+    .site-footer .links a.dont { color: #8a7660; font-size: 11px; font-weight: 500; margin-top: 6px; }
+    .site-footer .links a.dont:hover { color: #c9b596; }
+    .site-footer .legal { border-top: 1px solid rgba(233,217,188,0.15); padding: 18px 28px; text-align: center; font-size: 12px; color: #8a7660; }
+    .site-footer .legal a { color: #8a7660; }
+    .site-footer .legal a:hover { color: #c9b596; }
+    @media (max-width: 760px) { .site-footer .grid { grid-template-columns: 1fr; } }
+  
+    .steps-big { line-height: 1.8; padding-left: 22px; margin: 8px 0 20px; }
+    .btn { display: block; text-align: center; text-decoration: none; padding: 15px 20px; border-radius: 999px; background: var(--green); color: var(--sand); font-weight: 800; font-size: 16px; box-shadow: 0 3px 0 #1d4a1d; }
+    .btn:hover { background: #245424; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="home-link" href="https://cottomarket.com/"><img src="/assets/cotto-logo-footer-168.png" alt="Cotto" width="78" height="52"></a>
+      <nav class="pills">
+        <a href="https://cottomarket.com/what-we-do" target="_blank" rel="noopener">What we do</a>
+        <a href="https://cottomarket.com/what-we-dont-do" target="_blank" rel="noopener">What we don't do</a>
+        <a href="https://cottomarket.com/who-we-are" target="_blank" rel="noopener">Who we are</a>
+        <a href="https://cottomarket.com/how-it-works" target="_blank" rel="noopener">How it works</a>
+      </nav>
+      <div class="spacer"></div>
+      <a class="dont" href="https://cottomarket.com/please-dont-click" title="you know you want to">please please please don't click this</a>
+      <a class="signin" href="/sign-in">Sign in</a>
+      <a class="cta" href="/sign-up">Sign up free</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <h1>Sell on Cotto</h1>
+      <p class="lede">Every Cotto kitchen starts with a regular Cotto account. Setup takes a few minutes.</p>
+      <ol class="steps-big">
+        <li>Create your free account and confirm your email.</li>
+        <li>Sign in on the Cotto app.</li>
+        <li>Tap <strong>Become a Vendor</strong> to set up your kitchen, menu and payouts.</li>
+      </ol>
+      <a class="btn" href="/sign-up?as=vendor">Create your account</a>
+      <p class="alt">Already have an account? Open the app and tap <strong>Become a Vendor</strong>.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="grid">
+      <div>
+        <a href="https://cottomarket.com/" style="display: inline-block;"><img class="logo-img" src="/assets/cotto-logo-footer-168.png" alt="Cotto" width="84" height="56"></a>
+        <p class="blurb">Community-first food marketplace connecting local chefs, cooks, and vendors with customers — delivered by the neighbors who made it.</p>
+      </div>
+      <div>
+        <div class="col-title">Learn more</div>
+        <div class="links">
+          <a href="https://cottomarket.com/what-we-do">What we do</a>
+          <a href="https://cottomarket.com/what-we-dont-do">What we don't do</a>
+          <a href="https://cottomarket.com/who-we-are">Who we are</a>
+          <a href="https://cottomarket.com/how-it-works">How it works</a>
+        </div>
+      </div>
+      <div>
+        <div class="col-title">Get started</div>
+        <div class="links">
+          <a href="/sign-up">Create a customer account</a>
+          <a href="/sign-in">Sign in</a>
+          <a href="/vendor-apply">Sell on Cotto</a>
+          <a class="dont" href="https://cottomarket.com/please-dont-click">please please please don't click this</a>
+        </div>
+      </div>
+    </div>
+    <div class="legal">
+      © 2026 Cotto Marketplace · North Shore Chicago · <a href="https://cottomarket.com/privacy-policy">Privacy Policy</a> · <a href="https://cottomarket.com/terms-and-conditions">Terms &amp; Conditions</a> · <a href="https://www.cottomarket.com/FAQ">FAQ</a>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# Keep the site byte-for-byte as deployed: no CRLF conversion on Windows.
+* -text

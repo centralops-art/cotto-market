@@ -1,0 +1,33 @@
+# Marketing site (cottomarket.com)
+
+Static HTML, served by the Vercel project **`cotto-web`** (not `cotto-market`,
+which serves `apps/admin`). No build step and no `package.json`, so the pnpm
+workspace, CI, and `pnpm build/lint/typecheck/test` all skip this folder.
+
+Moved here from the standalone `cotto-web` folder on 2026-12-03 (HANDOFF §52).
+
+## Files
+
+- Most pages (`index.html`, `home.html`, `FAQ.html`, `privacy-policy.html`,
+  `terms-and-conditions.html`, the `what-we-*` / `who-we-are` / `how-it-works`
+  pages, `*opt-in-evidence.html`, ...) are **generated bundles** from a page
+  builder: fonts, images and scripts are packed inside as base64. Edit them in
+  the tool that made them and replace the whole file; don't hand-edit.
+- `sign-up.html`, `sign-in.html`, `vendor-apply.html` are hand-written (HANDOFF §32).
+  `sign-up.html` embeds the Supabase **anon** key. Only ever the anon key:
+  this repo is public.
+- `vercel.json` turns on `cleanUrls` (so `/sign-up` serves `sign-up.html`).
+- `.gitattributes` turns off line-ending conversion so the deployed bytes match.
+
+## Deploying
+
+From this folder (`apps/web`), with `.vercel/project.json` linked to `cotto-web`:
+
+    npx vercel deploy --prod
+
+If `.vercel/` is missing (fresh clone), link first, naming the project, or the
+CLI creates a new project called `web`:
+
+    npx vercel link --project cotto-web
+
+Never commit `.vercel/` or `.env*` (both gitignored here).
