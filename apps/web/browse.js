@@ -169,13 +169,26 @@
     instances.push({ root: root, dialog: dialog });
     dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
 
-    root.appendChild(el('section', { class: 'cb-controls', 'aria-label': 'Filters' },
-      el('div', { class: 'cb-row' }, qInput, seg),
+    // On small screens the filter rows fold away behind a "Filters" button
+    // (browse.css); on wider screens the button is hidden and they always show.
+    var extraId = 'cb-f-' + Math.random().toString(36).slice(2);
+    var extra = el('div', { class: 'cb-extra', id: extraId },
       typesRow, distanceRow, allergenRow,
       el('div', { class: 'cb-row' }, el('span', { class: 'cb-row-label', text: 'Dishes' }), maxSel, sortSel,
-        el('label', { class: 'cb-check' }, soldBox, ' Hide sold out')),
+        el('label', { class: 'cb-check' }, soldBox, ' Hide sold out'))
+    );
+    var filterToggle = el('button', { type: 'button', class: 'cb-pill cb-filter-toggle', 'aria-expanded': 'false', 'aria-controls': extraId, text: 'Filters' });
+    var controls = el('section', { class: 'cb-controls cb-collapsed', 'aria-label': 'Filters' },
+      el('div', { class: 'cb-row' }, qInput, seg, filterToggle),
+      extra,
       disclaimerEl
-    ));
+    );
+    filterToggle.addEventListener('click', function () {
+      var open = controls.classList.toggle('cb-collapsed') === false;
+      filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      updateFilterToggle();
+    });
+    root.appendChild(controls);
     root.appendChild(el('div', { class: 'cb-status' }, countEl, clearBtn));
     root.appendChild(results);
 
@@ -292,7 +305,15 @@
       if (state.hideSold) p.set('sold_out', 'hide');
       return p.toString();
     }
+    // "Filters" / "Filters (2)" / "Hide filters": counts what's inside the panel.
+    function updateFilterToggle() {
+      var n = (state.type ? 1 : 0) + (state.miles ? 1 : 0) + state.exclude.length + (state.maxPrice !== null ? 1 : 0) + (state.hideSold ? 1 : 0);
+      var open = !controls.classList.contains('cb-collapsed');
+      filterToggle.textContent = open ? 'Hide filters' : 'Filters' + (n ? ' (' + n + ')' : '');
+      filterToggle.setAttribute('aria-pressed', n ? 'true' : 'false');
+    }
     function render() {
+      updateFilterToggle();
       if (!data) return;
       clear(results);
       clearBtn.hidden = !filtersActive();

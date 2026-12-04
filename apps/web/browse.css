@@ -83,7 +83,15 @@ button.cb-card:hover { border-color: var(--cb-brick); }
 .cb-order h3 { font-family: 'Lora', serif; font-size: 22px; margin: 0; }
 .cb-order p { opacity: .85; font-size: 15px; margin: 4px 0 0; }
 
+/* Filters button: phones only. The filter rows fold behind it. */
+.cb-extra { display: grid; gap: 14px; }
+.cb-filter-toggle { display: none; }
+
 @media (max-width: 760px) {
+  .cb-filter-toggle { display: inline-block; }
+  .cb-controls.cb-collapsed .cb-extra { display: none; }
+  .cb-controls { padding: 14px 14px; }
+  .cb-search { min-width: 0; flex-basis: 100%; }
   .cb-row-label { min-width: 100%; }
   .cb-dbody { padding: 18px 18px 22px; }
 }
