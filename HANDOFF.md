@@ -1,51 +1,40 @@
-# Cotto Marketplace — Handoff (Phase 11 merged, Phase 12 in progress)
+# Cotto Marketplace — Handoff
 
-Last updated: 2026-12-01. **Start at §40: bundled + scheduled delivery is
-built (steps 1-6 merged, PRs #63-#72; 0072/0073 and every function on the test
-backend) and passed the founder's Android dev-client test 2026-12-01. Next:
-§40 step 7, the production build (iOS 14 / Android vc 12) and gate test,
-including iOS text fitting at the founder's iPhone settings. Then the region
-framework.** Store builds before that: iOS 13 / Android vc 11 (§48). Then §47
-(open items) and §44-§46 (kitchen privacy). For the Stripe Direct charges background see §39 and §41.
-Before that:
-§33 (iOS launch crash fix, build 8), §34 (keyboard fix), §35 (next build
-plan and the founder's next gate-test list). The summary below is from
-2026-11-08.
+Last updated: 2026-12-04. **Start here, then read §54 (latest decisions and
+what comes next).**
 
-First real app store submission is live (§27):
-both Android (Play internal track) and iOS (TestFlight, processing) built
-and submitted successfully, test-mode Stripe, after fixing three real EAS
-build bugs (export-compliance flag, Sentry/sentry-cli build failures on both
-platforms). Delivery fee calculation confirmed correct, no bugs (§27).
-Awning-styled tab bar + a full placeholder-text
-sweep merged (§26, PRs #30-#35): delivery partner agreement text, a new
-cottage-food-disclaimer popup for customers, dead Stripe TODO cleanup,
-support_email fix, and Browse filter pill cleanup. Phase 12 part 3 (account
-deletion + password-reset fix, §25) is gate-tested; two bugs found during
-that test (stuck complete-profile redirect, "User is banned" sign-in
-message) are fixed and merged (PRs #28, #29). Phases 6 through 11 are all
-merged to `main` and
-fully gate-tested (§15, §16, §18, §19, §20, §21). Phase 11 (admin dashboard:
-KPIs incl. delivery network stats, vendor/customer lists + suspend, region
-settings CRUD, platform fee settings incl. automated free-trial expiry)
-squash-merged as commit `9f55c34` — all 6 acceptance-gate steps passed live
-against the Vercel preview deployment, no bugs found during the walkthrough
-(the one hiccup — a stuck Metro bundler on the founder's mobile dev client —
-was an unrelated local dev-environment issue, not a Phase 11 bug; see §21's
-gate-test-results note).
+**Where things stand:**
+- Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
+  kitchen privacy (§44-§48), **bundled + scheduled delivery** (§40) and the
+  **region framework** (§50) are all on `main` and on the hosted project
+  (migrations 0001-0076 applied). Everything is still on **Stripe test mode**.
+- Last store build: **iOS 14 / Android vc 12** (bundling), gate test passed
+  on both phones (founder, confirmed 2026-12-04).
+- On `main` since that build, not yet in a store build: region framework app
+  part (§50 step 5), vendor type editor (#80), vendor Discord card (§49),
+  Illinois-only kitchen check (§51).
+- Admin (admin.cottomarket.com) and the marketing site (cottomarket.com, now
+  in `apps/web`, §52/§53) are live with everything merged. One Supabase
+  project serves the app, admin and site.
 
-**Phase 12 (polish, store submission, launch readiness — see the spec's
-phase table) is in progress.** Part 1 (Sentry, error boundaries, empty
-states) is merged — see §22. Part 2 (EAS submit credentials, store listing
-copy) and part 3 (self-service account deletion, a password-reset bug
-fix found along the way) are also merged — see §24/§25. Actually running
-`eas submit` / `eas build` for real store submission has not happened yet.
+**Next, in order (§54):**
+1. **Expo SDK 58 upgrade** (founder: in the next build; a tester has the
+   foldable iPhone Duo). Own PR, dev-client test on both phones.
+2. **Next EAS build** (iOS 15 / vc 13 or whatever EAS assigns) with SDK 58
+   and everything above. Gate test: §50's list, §51 item 12, §49's Discord
+   card, plus §54's SDK checks.
+3. **Multi-state framework** (§54): all 50 states + DC configured before
+   launch, Wisconsin as the first test state.
+4. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
+
+**Collaboration rules** are in §1; **architecture decisions** in §3 (don't
+re-litigate). Dev environment gotchas (Windows, pnpm.cmd, Deno, stacked PRs):
+§41. EAS build steps: §27/§29/§33/§43 and the "EAS build known issues" notes.
 
 This doc is meant to let a fresh Claude Code session pick up cleanly with
-zero re-discovery. Read this fully before touching code. (§11/§12 are kept
-as-is for historical record of how Phase 6 was built and verified; §15 has
-its final close-out; §16 has Phase 7; §19 has Phase 9; §20 has Phase 10;
-§21 has Phase 11.)
+zero re-discovery. Sections are in date order and mostly kept as a historical
+record; a section's status line can be out of date, so trust the newest
+section that mentions a topic.
 
 ---
 
@@ -118,7 +107,7 @@ it's tested via Expo dev client + EAS builds.
   `calculateDeliverySplit` in `fees.ts`) is computed **at claim time** using the
   region's *current* `delivery_payout_split_pct` (not the value at checkout) —
   this function exists and is tested but has no caller yet (Phase 8's job).
-- **Region**: single seeded region "North Shore Chicago", 11 ZIPs (60201, 60202,
+- **Region** (now one of many, see §50; ZIP list there is current): originally a single seeded region "North Shore Chicago", 11 ZIPs (60201, 60202,
   60203, 60076, 60077, 60091, 60093, 60022, 60035, 60040, 60062). `$4.99` base +
   `$1.50/mile` **beyond a 5-mile free radius, billed on one-way pickup→dropoff
   distance** (changed 2026-08-13, PR #22 -- originally shipped as round-trip
@@ -141,8 +130,8 @@ it's tested via Expo dev client + EAS builds.
   `Neal.Weingarden@gmail.com`, `CPITTS1183@gmail.com`.
 - **Platform fee**: `system_settings.default_platform_fee_pct = 8`. Per-vendor
   override via `vendors.platform_fee_pct` (null = use default). Free trial
-  mechanism (`free_trial_ends_at` + cron to reset expired trials back to
-  default) is **not built yet** — out of scope until an Admin/ops phase.
+  mechanism (`free_trial_ends_at` + the daily `cron-vendor-trial-expiry-check`
+  that resets expired trials back to default) was built in Phase 11 (§21).
 - **Stripe Tax**: real Stripe Tax API (not a flat rate — user explicitly chose
   this over a simpler flat-rate fallback). Tax code `txcd_40060003` ("Food for
   Immediate Consumption") applied to the food subtotal only — delivery fee is
@@ -155,7 +144,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0060 (all applied to hosted; table below stops at 0049, later ones are in §21–§28)
+## 4. Database: migrations 0001–0076 (all applied to hosted; table below stops at 0049, later ones are in §21–§50)
 
 | # | Contents |
 |---|---|
@@ -4187,7 +4176,10 @@ Kept in its own block so it doesn't clash with the 6a / step 5 PRs.
   customer tracking view for several orders, bundle option in the cart.
   New EAS build.
 
-### Build plan (approved 2026-12-01; steps 1-6 merged, step 7 build started)
+### Build plan (approved 2026-12-01; all 7 steps done, build gate test passed)
+
+**Founder confirmed 2026-12-04:** iOS 14 / Android vc 12 landed and the gate
+test below passed on both phones, including iOS text fitting.
 
 **Step 7 build started 2026-12-01** from `../cotto-build` at `1f95f66`
 (detached at `origin/main`, `credentials/` present; eas-cli 27.5.0).
@@ -5044,7 +5036,9 @@ change it there.**
 - Typecheck and lint passed; CI passed. Not yet clicked through in the admin
   console (login needs the founder's MFA).
 
-**Founder to do:** vendors approved before 2026-12-02 never got the link.
+**Done (founder confirmed 2026-12-04):** invites sent to the earlier
+vendors and a test approval email checked. Original to-do kept for the record:
+vendors approved before 2026-12-02 never got the link.
 Open the "unpublished" and "active" tabs and click Send on each row without
 a "sent" date. Then approve a test vendor to check the email arrives with
 the link and the row shows as sent.
@@ -5261,6 +5255,7 @@ EAS build together with the vendor type editor (#80, `notify-vendor-types-change
 deployed) and the Discord card (§49).
 
 **Before the build (admin, signed in; nothing here needs the new app):**
+*Done, founder confirmed 2026-12-04.*
 1. Regions: "New region" with a test name and an unused ZIP, copied from
    North Shore Chicago; its settings match NSC; it shows as active.
 2. ZIP editor on the test region: Preview, then save adding a ZIP; preview
@@ -5353,6 +5348,9 @@ folder to the same Vercel project, `cotto-web`, and is gitignored.
   deploys it.
 - **The old `cotto-web` folder:** keep it until one deploy from `apps/web` is
   confirmed, then archive it so nobody edits the wrong copy.
+- **Status 2026-12-04 (founder):** deployed from `apps/web`; #90 and #91 are
+  live. (Whether `cotto-web` is archived and the Vercel project is connected to
+  GitHub wasn't stated; check before assuming merges auto-deploy.)
 
 ## 53. Website vendor browse page (2026-12-03, `apps/web/vendors.html`)
 
@@ -5386,7 +5384,10 @@ and needs no migration or edge function:
   Evanston, 0 near Miami), phone width.
 - **Before announcing it:** the live kitchens are currently test kitchens
   ("Beta Test Kitchen 1's Kitchen", "Cotto Tester Kitchen", ...). Suspend or
-  remove them, or launch the page once real vendors are active.
+  remove them, or launch the page once real vendors are active. **Founder
+  2026-12-04: test kitchens are fine on the live site for now.** "Production
+  database" here means the one hosted Supabase project, which the app and
+  the site share; it is still on Stripe test mode.
 - **Homepage (2026-12-03):** the browse code now lives in `apps/web/browse.js`
   and `browse.css`, shared by `/vendors` and the homepage's "Browse vendors &
   items near you" section, which used to show hard-coded sample vendors
@@ -5398,3 +5399,115 @@ and needs no migration or edge function:
   homepage is ever re-exported from the page builder, keep that div, the
   `/browse.css` link and the `/browse.js` script, or the samples come back.
   `home.html` (old copy at `/home`) still has the samples.
+
+## 54. Founder decisions 2026-12-04: SDK 58 next build, multi-state framework
+
+**Confirmed done (founder):** §40 build iOS 14 / vc 12 landed and passed its
+gate test; §50's signed-in admin checks; §49's Discord invites for earlier
+vendors; `apps/web` deployed (#90, #91 live); `/vendors` tested before the
+homepage copy of it. Test kitchens may stay on the live site for now.
+
+### A. Expo SDK 58 in the next build
+
+Founder: upgrade to the latest SDK with the next build rather than waiting
+for April 2027 (§47 D). A tester has the **iPhone Duo** (Apple's foldable:
+7.6" inner screen, 5.4" outer).
+- Latest is **Expo SDK 58** (released 2026-10-15): React Native 0.86 -> 0.88,
+  builds with the iOS 27 SDK / Xcode 27, which also clears Apple's
+  ITMS-90725 deadline (§47 D). We're on `expo ~57.0.34`, `react-native 0.86.3`.
+- iOS 27 SDK apps must use the UIScene life cycle; SDK 58's prebuild
+  generates it. We use managed builds (no `ios/` folder), so EAS prebuilds it;
+  check no config plugin of ours edits AppDelegate in a way that conflicts.
+- Check before building: the EAS image for SDK 58 is Xcode 27 (`eas.json`
+  pins none); `@stripe/stripe-react-native`, `@sentry/react-native` /
+  `@sentry/cli`, NativeWind, react-native-maps (or whatever the driver map
+  uses) and every `expo-*` package have SDK 58 versions; expo-doctor 21/21; no
+  `minimumReleaseAgeExclude` entries (§47 C).
+- **Foldable:** `app.json` has `"orientation": "portrait"` and
+  `"supportsTablet": true`. On the inner screen the app gets a much wider,
+  nearly square window, and folding/unfolding resizes it while running.
+  Screens were tuned for narrow phones (320pt check, §48 A); the risk now is
+  the opposite (stretched rows, fixed-width images, the tab bar label sizing
+  in `src/lib/tab-label-size.ts`). Check in the dev client on a wide iPad
+  simulator, and on the tester's Duo after the build.
+- Plan: one PR (`chore/expo-sdk-58`), dev-client test on both phones, then
+  the next EAS build.
+- **Next build gate test, extra items:** app opens on both phones;
+  checkout + 3DS (Stripe SDK changed); a crash reaches Sentry; photo picking,
+  driver map/location, address lookup; on the iPhone Duo: every tab, cart,
+  checkout and a storefront on the inner and outer screen, and fold/unfold
+  while on checkout keeps the cart and the payment sheet.
+
+### B. Multi-state framework (needed for every state before launch; Wisconsin first)
+
+**Founder's decisions:**
+1. **Cooks collect sales tax** on their own food sales (already how Direct
+   charges works: the food is charged on the cook's Stripe account with Stripe
+   Tax, §39).
+2. **Delivery fees are generally not taxable, but the rule varies by state.**
+   The founder's research is in `Delivery Fee Sales Tax by State.xlsx`
+   (founder's machine, not in the repo; summary below). Its own disclaimer:
+   planning summary, not tax advice; verify per state before launching there.
+3. **Wisconsin** is the first test state. All states (50 + DC) must be
+   covered by the framework before launch.
+
+**Delivery fee by state (from the spreadsheet; risk is for Cotto's setup:
+separate line, pickup offered, Cotto charges the fee, not the cook):**
+- *No state sales tax (5):* AK (local taxes may apply), DE, MT, NH, OR.
+- *Low (22): mostly exempt if separately stated, sometimes with
+  conditions:* AL, AZ, CA (taxable if delivered in the seller's own vehicle),
+  FL and IL (exempt if separate and pickup offered), ID, IA, KS, MD, MA, MI,
+  MO, NV, OK, UT, VA, WY. Taxable when the *seller* charges or arranges it,
+  but third-party delivery exempt: IN, LA, NE, ND, OH.
+- *Watch (17):* AR, CO (also a ~$0.29 Retail Delivery Fee unless every item
+  is exempt), DC, GA, KY, ME (local courier may not count as a common
+  carrier), MN, MS, NJ, NC, PA (taxes the fee when the delivery business also
+  collects for the food), RI, TN, TX, WA, WV, **WI** ("taxable for taxable
+  sales by any carrier or seller's vehicle"; treatment of a non-seller
+  platform fee unclear).
+- *High (7):* CT (taxable whether seller or third party delivers), HI and NM
+  (gross receipts / excise tax may reach Cotto's own fee income), NY
+  (TB-ST-806 taxes delivery fees on food sales), SC (broad marketplace
+  facilitator definition: anyone processing payments), SD (third-party
+  delivery billed to the customer is taxable), VT (delivery platforms must
+  collect tax on fees they keep).
+- *Illinois note (spreadsheet's Illinois tab):* exempt today per 86 Ill. Adm.
+  Code 130.415 / Kean v. Wal-Mart; but Illinois's marketplace facilitator
+  definition includes collecting payment "indirectly", which Direct charges
+  through Stripe Connect might meet. Confirm with a tax professional.
+
+**What the framework needs (build plan to confirm with the founder):**
+1. *Data:* a `states` table (code, name, enabled, time zone default,
+   delivery-fee tax rule, cook tax ID label/format, cottage food agreement
+   text, food-safety certificate rule, notes). Regions get a `state` and
+   `time_zone`; a region's ZIPs must be in its state.
+2. *Kitchen signup:* `SUPPORTED_KITCHEN_STATES` (§51) replaced by "states
+   enabled in the table"; out-of-state kitchens waitlisted or refused (open
+   question 4).
+3. *Cook sales tax:* `stripe-connect-tax-setup` registers the cook's own
+   state (not hard-coded IL); the IL tax account ID field becomes the state's
+   tax ID field.
+4. *Delivery fee tax:* per state, either untaxed (today's behavior) or taxed
+   on Cotto's platform delivery charge with Stripe Tax, which needs Cotto's
+   own registration in that state. Shown as its own line at checkout.
+5. *Time:* pickup slots, hours and claim timers use the region's time zone
+   instead of America/Chicago (`pickup-slots.ts`, cron jobs, emails).
+6. *Admin:* states page (enable, edit rules and text); region form gets
+   state + time zone.
+7. *Wisconsin test:* enable WI, create a test region with a WI ZIP, a test
+   cook in WI through signup, tax setup, an order with pickup and delivery.
+
+**Open questions for the founder (ask before code):**
+1. Where delivery is taxable or unclear (Watch/High, including WI): should
+   Cotto collect and remit tax on its delivery fee (registering in that
+   state), treat it as untaxed pending advice, or not launch there until a
+   tax advisor answers?
+2. Who writes each state's cottage food agreement text and certificate rule
+   (the WI rules for home-made food differ from IL's)?
+3. Any region outside Central time planned soon? (WI is Central, so the
+   Wisconsin test doesn't exercise time zones.)
+4. Kitchens in a state that isn't enabled yet: waitlist them (like an
+   unserved ZIP) or refuse at the address step as now?
+5. Driver license state: must drivers be licensed in the region's state?
+6. Colorado-style retail delivery fees: in scope for the framework, or
+   handled when that state is enabled?
