@@ -5528,6 +5528,15 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    to its state (a ZIP-prefix -> state table, seeded). `set_vendor_region`:
    a kitchen in a state that isn't open is waitlisted (answer 4), and a
    state's opening releases its waitlisted vendors whose ZIP has a region.
+   **Status 2026-12-04: PR #94 open, not applied.** Founder approved the
+   plan. Change from the plan: no ZIP-prefix table; a region's ZIPs are
+   tied to its state through the vendors instead (placement needs the
+   kitchen's own state to match the region's, and moving a ZIP's vendors
+   into another state's region is refused). Tested in a rolled-back
+   transaction on the test project, 20/20. Apply with `db push` after the
+   founder's OK. Until step 6, admin "New region" copies state and time zone
+   from the region it copies. Advisor notes go in `states.admin_notes`
+   (admin only), never in the repo.
 2. *Cook sales tax setup.* `stripe-connect-tax-setup` registers the
    kitchen's own state when that state is open, with that state's tax ID
    label and format; IL behavior unchanged.
