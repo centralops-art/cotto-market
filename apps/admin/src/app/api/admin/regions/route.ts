@@ -10,6 +10,9 @@ import { emailReleasedVendors, parseZips, previewZipChange, saveRegionZips, wait
 const bodySchema = z.object({
   name: z.string().trim().min(2, "Give the region a name").max(80),
   copyFromId: z.string().uuid("Choose a region to copy settings from"),
+  // Multi-state (HANDOFF §54 B step 6); default to the copied region's.
+  state: z.string().regex(/^[A-Z]{2}$/, "Choose a state").optional(),
+  timeZone: z.string().trim().min(1).optional(),
   zipCodes: z.union([z.string(), z.array(z.string())]).default([]),
   dryRun: z.boolean().default(false),
   confirmMoves: z.boolean().default(false),
@@ -41,7 +44,12 @@ export async function POST(request: Request) {
   const { data: sameName } = await admin.service.from("regions").select("id").ilike("name", name).limit(1);
   if (sameName?.length) return NextResponse.json({ error: `A region named "${name}" already exists` }, { status: 409 });
 
-  const preview = await previewZipChange(admin.service, null, zips);
+  const state = parsed.data.state ?? source.state;
+  const timeZone = parsed.data.timeZone ?? (parsed.data.state && parsed.data.state !== source.state ? null : source.time_zone);
+  const { data: stateRow } = await admin.service.from("states").select("code, time_zone").eq("code", state).maybeSingle();
+  if (!stateRow) return NextResponse.json({ error: "Choose a US state" }, { status: 400 });
+
+  const preview = await previewZipChange(admin.service, null, zips, state);
   if (dryRun) return NextResponse.json({ preview });
   if (preview.hasMoves && !confirmMoves) {
     return NextResponse.json({ error: "Some ZIPs move from another region. Confirm the move first.", preview }, { status: 409 });
@@ -59,9 +67,8 @@ export async function POST(request: Request) {
   for (const key of ["id", "name", "slug", "zip_codes", "is_active", "created_at", "updated_at"] as const) delete settings[key];
   const { data: created, error: insertError } = await admin.service
     .from("regions")
-    // State and time zone come from the copied region too (0078) until the
-    // form gets its own state picker (HANDOFF §54 B step 6).
-    .insert({ ...settings, state: source.state, time_zone: source.time_zone, name, slug, zip_codes: [], is_active: true })
+    // State and time zone from the form (0078 checks the zone).
+    .insert({ ...settings, state, time_zone: timeZone ?? stateRow.time_zone, name, slug, zip_codes: [], is_active: true })
     .select("id")
     .single();
   if (insertError || !created) return NextResponse.json({ error: insertError?.message ?? "Couldn't create the region" }, { status: 500 });
@@ -84,7 +91,7 @@ export async function POST(request: Request) {
     action: "region_created",
     target_table: "regions",
     target_id: created.id,
-    metadata: { name, slug, copied_from: source.id, zip_codes: zips, added: preview.added, released_emails_sent: released.sent },
+    metadata: { name, slug, state, copied_from: source.id, zip_codes: zips, added: preview.added, released_emails_sent: released.sent },
   });
 
   return NextResponse.json({ ok: true, id: created.id, preview, releasedEmailsSent: released.sent, emailErrors: released.errors });

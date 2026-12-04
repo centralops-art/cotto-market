@@ -11,4 +11,4 @@ export * from "./bundles";
 export * from "./retail-delivery-fee";
 export * from "./legal";
 export * from "./discord";
-export type { Database } from "./types/database";
+export type { Database, Json } from "./types/database";

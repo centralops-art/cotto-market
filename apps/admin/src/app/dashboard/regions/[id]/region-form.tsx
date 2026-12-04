@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { US_TIME_ZONES } from "@/lib/states";
 
 type Region = {
   id: string;
+  state: string;
+  time_zone: string;
   dispatch_contact_name: string | null;
   dispatch_emails: string[];
   dispatch_phone: string | null;
@@ -21,8 +24,12 @@ type Region = {
   delivery_conflict_rule: "soft_warning" | "hard_block";
 };
 
-export function RegionForm({ region }: { region: Region }) {
+export type StateOption = { code: string; name: string; time_zone: string };
+
+export function RegionForm({ region, states, vendorCount }: { region: Region; states: StateOption[]; vendorCount: number }) {
   const router = useRouter();
+  const [stateCode, setStateCode] = useState(region.state);
+  const [timeZone, setTimeZone] = useState(region.time_zone);
   const [contactName, setContactName] = useState(region.dispatch_contact_name ?? "");
   const [contactPhone, setContactPhone] = useState(region.dispatch_phone ?? "");
   const [emails, setEmails] = useState<string[]>(region.dispatch_emails);
@@ -105,6 +112,8 @@ export function RegionForm({ region }: { region: Region }) {
         claim_window_t2_minutes: t2n,
         claim_window_t3_minutes: t3n,
         delivery_conflict_rule: conflictRule,
+        state: stateCode,
+        time_zone: timeZone,
       }),
     });
     const result = await res.json();
@@ -118,6 +127,50 @@ export function RegionForm({ region }: { region: Region }) {
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       {saved && <p className="text-sm text-green-600 dark:text-green-400">Saved.</p>}
+
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">State and time zone</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Kitchens are placed here only if their address is in this state and the state is open. Kitchen hours, pickup
+          and delivery times use this time zone.
+          {vendorCount > 0 ? " The state can't change while the region has kitchens." : ""}
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <label className="flex flex-col gap-1 text-sm">
+            State
+            <select
+              className="w-56 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+              value={stateCode}
+              disabled={vendorCount > 0}
+              onChange={(e) => {
+                setStateCode(e.target.value);
+                const next = states.find((s) => s.code === e.target.value);
+                if (next) setTimeZone(next.time_zone);
+              }}
+            >
+              {states.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Time zone
+            <select
+              className="w-72 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm"
+              value={timeZone}
+              onChange={(e) => setTimeZone(e.target.value)}
+            >
+              {(US_TIME_ZONES.includes(timeZone as (typeof US_TIME_ZONES)[number]) ? [...US_TIME_ZONES] : [timeZone, ...US_TIME_ZONES]).map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
 
       <section>
         <h2 className="mb-2 text-lg font-semibold">Dispatch contact</h2>

@@ -18,6 +18,10 @@ const bodySchema = z
     claim_window_t2_minutes: z.number().int().min(1),
     claim_window_t3_minutes: z.number().int().min(1),
     delivery_conflict_rule: z.enum(["soft_warning", "hard_block"]),
+    // Multi-state (HANDOFF §54 B step 6). The database refuses a state
+    // change while the region has kitchens and checks the time zone (0078).
+    state: z.string().regex(/^[A-Z]{2}$/, "Choose a state").optional(),
+    time_zone: z.string().trim().min(1, "Choose a time zone").optional(),
   })
   // Mirrors the DB check constraint (migration 0051) -- validated here too so
   // the admin gets a clear message instead of a raw Postgres constraint error.

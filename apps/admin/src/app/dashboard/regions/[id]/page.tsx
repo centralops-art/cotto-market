@@ -11,10 +11,12 @@ export default async function RegionDetailPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const { data: region } = await admin.service.from("regions").select("*").eq("id", id).single();
   if (!region) notFound();
-  const [{ data: others }, { count: vendorCount }] = await Promise.all([
+  const [{ data: others }, { count: vendorCount }, { data: states }] = await Promise.all([
     admin.service.from("regions").select("id, name, zip_codes").neq("id", id).order("name"),
     admin.service.from("vendors").select("id", { count: "exact", head: true }).eq("region_id", id).is("deleted_at", null),
+    admin.service.from("states").select("code, name, time_zone, is_open").order("name"),
   ]);
+  const regionState = states?.find((s) => s.code === region.state);
 
   return (
     <main className="mx-auto max-w-2xl p-8">
@@ -23,12 +25,14 @@ export default async function RegionDetailPage({ params }: { params: Promise<{ i
       </Link>
       <h1 className="mb-2 mt-4 text-2xl font-bold">{region.name}</h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        {region.is_active ? "Active" : "Inactive"} · {region.zip_codes.length} ZIPs · {vendorCount ?? 0} vendors
+        {region.is_active ? "Active" : "Inactive"} · {regionState?.name ?? region.state}
+        {regionState && !regionState.is_open ? " (state not open)" : ""} · {region.time_zone} · {region.zip_codes.length} ZIPs ·{" "}
+        {vendorCount ?? 0} vendors
       </p>
 
       <ZipCodesEditor regionId={region.id} zipCodes={region.zip_codes} otherRegions={others ?? []} />
 
-      <RegionForm region={region} />
+      <RegionForm region={region} states={(states ?? []).map(({ code, name, time_zone }) => ({ code, name, time_zone }))} vendorCount={vendorCount ?? 0} />
     </main>
   );
 }

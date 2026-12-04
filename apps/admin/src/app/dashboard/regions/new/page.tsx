@@ -10,7 +10,10 @@ export default async function NewRegionPage() {
   const admin = await requireAdmin();
   if (!admin) redirect("/login");
 
-  const { data: regions } = await admin.service.from("regions").select("id, name, slug").order("name");
+  const [{ data: regions }, { data: states }] = await Promise.all([
+    admin.service.from("regions").select("id, name, slug, state").order("name"),
+    admin.service.from("states").select("code, name, time_zone, is_open").order("name"),
+  ]);
   const template = regions?.find((r) => r.slug === TEMPLATE_SLUG) ?? regions?.[0];
 
   return (
@@ -22,10 +25,15 @@ export default async function NewRegionPage() {
       <p className="mb-6 text-sm text-muted-foreground">
         Starts with a copy of another region&apos;s settings (dispatch contacts, delivery fees, driver payout, bundling,
         claim windows). Adjust them on the region&apos;s page after creating it. The region is active as soon as it&apos;s
-        created.
+        created. Kitchens are only placed in it once its state is open (see States).
       </p>
       {template ? (
-        <NewRegionForm regions={(regions ?? []).map(({ id, name }) => ({ id, name }))} defaultCopyFromId={template.id} />
+        <NewRegionForm
+          regions={(regions ?? []).map(({ id, name }) => ({ id, name }))}
+          defaultCopyFromId={template.id}
+          states={(states ?? []).map(({ code, name, time_zone, is_open }) => ({ code, name, time_zone, is_open }))}
+          defaultState={template.state}
+        />
       ) : (
         <p className="text-muted-foreground">There&apos;s no region to copy settings from.</p>
       )}

@@ -31,6 +31,9 @@ export default async function DashboardPage() {
       <Link href="/dashboard/regions" className={cn(buttonVariants())}>
         Region settings
       </Link>
+      <Link href="/dashboard/states" className={cn(buttonVariants())}>
+        States
+      </Link>
       <Link href="/dashboard/retail-delivery-fees" className={cn(buttonVariants())}>
         Retail delivery fees
       </Link>

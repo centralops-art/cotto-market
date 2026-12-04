@@ -25,7 +25,7 @@ export type ZipChangePreview = {
     fromRegion: { id: string; name: string } | null;
     /** Vendors that move with the ZIP. */
     vendorsMoving: number;
-    /** Waitlisted vendors that go to pending review (only if this region is active). */
+    /** Waitlisted vendors that go to pending review (only if this region is active, the vendor is in its state, and that state is open). */
     waitlistedReleased: number;
   }>;
   removed: Array<{
@@ -41,22 +41,34 @@ export type ZipChangePreview = {
 
 /**
  * What setting `regionId`'s ZIPs to `zips` would do. `regionId` null = a
- * region being created (no current ZIPs, assumed active).
+ * region being created (no current ZIPs, assumed active) in `newRegionState`.
  */
-export async function previewZipChange(service: Service, regionId: string | null, zips: string[]): Promise<ZipChangePreview> {
-  const { data: regions, error: regionsError } = await service.from("regions").select("id, name, zip_codes, is_active");
+export async function previewZipChange(
+  service: Service,
+  regionId: string | null,
+  zips: string[],
+  newRegionState?: string
+): Promise<ZipChangePreview> {
+  const { data: regions, error: regionsError } = await service.from("regions").select("id, name, zip_codes, is_active, state");
   if (regionsError) throw regionsError;
   const self = regionId ? regions?.find((r) => r.id === regionId) : null;
   if (regionId && !self) throw new Error("Region not found");
   const current = self?.zip_codes ?? [];
   const isActive = self ? self.is_active : true;
+  // Placement also needs the kitchen in the region's state, and that state open (0078).
+  const regionState = self?.state ?? newRegionState ?? null;
+  const { data: stateRow } = regionState
+    ? await service.from("states").select("is_open").eq("code", regionState).maybeSingle()
+    : { data: null };
+  const canRelease = isActive && !!stateRow?.is_open;
+  const inRegionState = (v: { state: string | null }) => !!regionState && (v.state ?? "").trim().toUpperCase() === regionState;
 
   const added = zips.filter((z) => !current.includes(z));
   const removed = current.filter((z) => !zips.includes(z));
   const touched = [...added, ...removed];
 
   const { data: vendors, error: vendorsError } = touched.length
-    ? await service.from("vendors").select("zip, region_id, status").in("zip", touched).is("deleted_at", null)
+    ? await service.from("vendors").select("zip, region_id, status, state").in("zip", touched).is("deleted_at", null)
     : { data: [], error: null };
   if (vendorsError) throw vendorsError;
 
@@ -68,7 +80,7 @@ export async function previewZipChange(service: Service, regionId: string | null
       zip,
       fromRegion: owner ? { id: owner.id, name: owner.name } : null,
       vendorsMoving: owner ? (vendors ?? []).filter((v) => v.zip === zip && v.region_id === owner.id).length : 0,
-      waitlistedReleased: isActive ? (vendors ?? []).filter((v) => v.zip === zip && v.status === "waitlisted").length : 0,
+      waitlistedReleased: canRelease ? (vendors ?? []).filter((v) => v.zip === zip && v.status === "waitlisted" && inRegionState(v)).length : 0,
     };
   });
   const removedRows = removed.map((zip) => ({
