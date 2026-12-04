@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { supabase } from "../../src/lib/supabase";
+import { useStateInfo } from "../../src/lib/use-state-info";
 import { PickupAddressLink } from "../../src/components/pickup-address-link";
 import { formatDateTime, formatDayClock } from "../../src/features/cart/time";
 
@@ -48,7 +49,7 @@ export default function OrderConfirmation() {
     queryFn: async () => {
       const { data: bundle, error } = await supabase
         .from("delivery_bundles")
-        .select("id, status, delivery_window_at, charged_delivery_fee_cents, delivery_fee_cents, regions(time_zone)")
+        .select("id, status, delivery_window_at, charged_delivery_fee_cents, delivery_fee_cents, retail_delivery_fee_cents, retail_delivery_fee_state, regions(time_zone)")
         .eq("id", bundleId!)
         .single();
       if (error) throw error;
@@ -85,8 +86,10 @@ export default function OrderConfirmation() {
   const loaded = bundleId ? !!bundleQuery.data : !!order;
   const totalCents = bundleId
     ? (bundleQuery.data?.stops ?? []).filter((s) => s.orders?.status === "paid").reduce((sum, s) => sum + (s.orders?.total_cents ?? 0), 0) +
-      (bundleQuery.data?.bundle.charged_delivery_fee_cents ?? 0)
+      (bundleQuery.data?.bundle.charged_delivery_fee_cents ?? 0) +
+      (bundleQuery.data?.bundle.retail_delivery_fee_cents ?? 0)
     : (order?.total_cents ?? 0);
+  const rdfState = useStateInfo(bundleQuery.data?.bundle.retail_delivery_fee_state);
 
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ padding: 24, paddingTop: 80, gap: 16, flexGrow: 1 }}>
@@ -140,6 +143,12 @@ export default function OrderConfirmation() {
             <View className="flex-row justify-between">
               <Text className="text-white/70">Bundled delivery</Text>
               <Text className="text-white">{formatCents(bundleQuery.data?.bundle.charged_delivery_fee_cents ?? 0)}</Text>
+            </View>
+          )}
+          {bundleId && isPaid && (bundleQuery.data?.bundle.retail_delivery_fee_cents ?? 0) > 0 && (
+            <View className="flex-row justify-between">
+              <Text className="text-white/70">{rdfState ? `${rdfState.name} retail delivery fee` : "Retail delivery fee"}</Text>
+              <Text className="text-white">{formatCents(bundleQuery.data?.bundle.retail_delivery_fee_cents ?? 0)}</Text>
             </View>
           )}
           <View className="mt-4 flex-row justify-between border-t border-white/10 pt-4">

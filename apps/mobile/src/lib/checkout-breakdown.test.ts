@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDeliveryMiles, parseCheckoutBreakdown, parseCheckoutBreakdownParam } from "./checkout-breakdown";
+import { formatDeliveryMiles, parseCheckoutBreakdown, parseCheckoutBreakdownParam, parseRetailDeliveryFee } from "./checkout-breakdown";
 
 describe("formatDeliveryMiles", () => {
   it("shows one decimal place", () => {
@@ -38,7 +38,7 @@ const valid = {
 
 describe("parseCheckoutBreakdown", () => {
   it("accepts a valid breakdown", () => {
-    expect(parseCheckoutBreakdown(valid)).toEqual(valid);
+    expect(parseCheckoutBreakdown(valid)).toEqual({ ...valid, retailDeliveryFeeCents: 0, retailDeliveryFeeLabel: null });
   });
 
   it("rejects missing or empty vendors", () => {
@@ -71,11 +71,29 @@ describe("parseCheckoutBreakdown", () => {
 
 describe("parseCheckoutBreakdownParam", () => {
   it("parses a JSON route param", () => {
-    expect(parseCheckoutBreakdownParam(JSON.stringify(valid))).toEqual(valid);
+    expect(parseCheckoutBreakdownParam(JSON.stringify(valid))).toEqual({ ...valid, retailDeliveryFeeCents: 0, retailDeliveryFeeLabel: null });
   });
 
   it("returns null for a missing or malformed param", () => {
     expect(parseCheckoutBreakdownParam(undefined)).toBeNull();
     expect(parseCheckoutBreakdownParam("not json")).toBeNull();
+  });
+});
+
+describe("retail delivery fee (§54 B step 4)", () => {
+  it("reads the fee and its label", () => {
+    expect(parseRetailDeliveryFee({ retailDeliveryFeeCents: 29, retailDeliveryFeeLabel: "Colorado retail delivery fee" })).toEqual({
+      retailDeliveryFeeCents: 29,
+      retailDeliveryFeeLabel: "Colorado retail delivery fee",
+    });
+  });
+
+  it("older servers send nothing: no fee", () => {
+    expect(parseRetailDeliveryFee({})).toEqual({ retailDeliveryFeeCents: 0, retailDeliveryFeeLabel: null });
+  });
+
+  it("a malformed amount is treated as no fee; a missing label gets a generic one", () => {
+    expect(parseRetailDeliveryFee({ retailDeliveryFeeCents: "0.29" })).toEqual({ retailDeliveryFeeCents: 0, retailDeliveryFeeLabel: null });
+    expect(parseRetailDeliveryFee({ retailDeliveryFeeCents: 50 })).toEqual({ retailDeliveryFeeCents: 50, retailDeliveryFeeLabel: "Retail delivery fee" });
   });
 });

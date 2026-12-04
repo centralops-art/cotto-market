@@ -19,7 +19,18 @@ export interface CheckoutBreakdown {
   subtotalCents: number;
   deliveryFeeCents: number;
   taxCents: number;
+  /** State retail delivery fee on Cotto's delivery charge (§54 B step 4); 0 when none or from an older server. */
+  retailDeliveryFeeCents: number;
+  /** "Colorado retail delivery fee", or null. */
+  retailDeliveryFeeLabel: string | null;
   totalCents: number;
+}
+
+/** Optional retail delivery fee fields: missing or malformed means none. */
+export function parseRetailDeliveryFee(b: Record<string, unknown>): { retailDeliveryFeeCents: number; retailDeliveryFeeLabel: string | null } {
+  const cents = isCents(b.retailDeliveryFeeCents) ? b.retailDeliveryFeeCents : 0;
+  const label = typeof b.retailDeliveryFeeLabel === "string" && b.retailDeliveryFeeLabel ? b.retailDeliveryFeeLabel : null;
+  return { retailDeliveryFeeCents: cents, retailDeliveryFeeLabel: cents > 0 ? (label ?? "Retail delivery fee") : null };
 }
 
 function isCents(value: unknown): value is number {
@@ -64,6 +75,7 @@ export function parseCheckoutBreakdown(value: unknown): CheckoutBreakdown | null
     subtotalCents: b.subtotalCents,
     deliveryFeeCents: b.deliveryFeeCents,
     taxCents: b.taxCents,
+    ...parseRetailDeliveryFee(b),
     totalCents: b.totalCents,
   };
 }
@@ -103,6 +115,9 @@ export interface BundleBreakdown {
   subtotalCents: number;
   taxCents: number;
   deliveryFeeCents: number;
+  /** One state retail delivery fee for the bundle's delivery (§54 B step 4); 0 when none. */
+  retailDeliveryFeeCents: number;
+  retailDeliveryFeeLabel: string | null;
   totalCents: number;
 }
 
@@ -119,7 +134,7 @@ export function parseBundleBreakdownParam(param: string | undefined): BundleBrea
     if (![d.baseDeliveryFeeCents, d.distanceFeeCents, d.stopFeesCents, d.deliveryFeeCents].every(isCents)) return null;
     if (typeof d.routeMiles !== "number" || typeof d.stopCount !== "number") return null;
     if (![b.subtotalCents, b.taxCents, b.deliveryFeeCents, b.totalCents].every(isCents)) return null;
-    return b as unknown as BundleBreakdown;
+    return { ...(b as unknown as BundleBreakdown), ...parseRetailDeliveryFee(b) };
   } catch {
     return null;
   }

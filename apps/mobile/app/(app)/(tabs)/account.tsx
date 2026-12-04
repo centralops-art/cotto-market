@@ -5,6 +5,7 @@ import { Alert, Linking, Text, View, Pressable, ActivityIndicator, ScrollView, S
 import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { useAuth } from "../../../src/lib/auth-context";
+import { useStateInfo, waitlistReason } from "../../../src/lib/use-state-info";
 
 function slugify(input: string) {
   return (
@@ -137,6 +138,7 @@ export default function Account() {
   }
 
   const vendor = vendorQuery.data;
+  const kitchenState = useStateInfo(vendor?.state);
   const myAllergens = profile?.allergen_preferences ?? [];
 
   return (
@@ -163,7 +165,7 @@ export default function Account() {
         ) : vendor.status === "waitlisted" ? (
           <View className="gap-2">
             <Text className="text-white/80">
-              {`You're on the waitlist: Cotto isn't in ZIP ${vendor.zip} yet. We'll email you as soon as we open in your area, then review your application.`}
+              {`You're on the waitlist: ${waitlistReason(kitchenState, vendor.zip).title}. We'll email you as soon as we open in ${waitlistReason(kitchenState, vendor.zip).where}, then review your application.`}
             </Text>
             <Pressable
               className="items-center rounded-lg border border-white/20 py-3"
