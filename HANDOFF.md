@@ -18,13 +18,14 @@ what comes next).**
   project serves the app, admin and site.
 
 **Next, in order (§54):**
-1. **Expo SDK 58 upgrade** (founder: in the next build; a tester has the
-   foldable iPhone Duo). Own PR, dev-client test on both phones.
-2. **Next EAS build** (iOS 15 / vc 13 or whatever EAS assigns) with SDK 58
-   and everything above. Gate test: §50's list, §51 item 12, §49's Discord
-   card, plus §54's SDK checks.
-3. **Multi-state framework** (§54 B, founder answered 2026-12-04; build plan awaiting OK): all 50 states + DC configured before
-   launch; Wisconsin, New York and Florida open first.
+1. **Expo SDK 58 upgrade**: merged (#93). Android dev build done
+   2026-12-04; dev-client test on both phones still to do (§54 A).
+2. **Multi-state framework**: steps 1-6 merged and live (#94-#100, plus
+   the cron fix #98, §55). Step 7 (testing WI/NY/FL) needs the next build
+   and test regions; plan in §54 B step 7.
+3. **Next EAS build** from `main` (SDK 58 + multi-state). Gate test:
+   §50's list, §49's Discord card, §54's SDK checks, §54 B step 7.
+   (§51 item 12 is superseded: other states are now accepted.)
 4. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
 
 **Collaboration rules** are in §1; **architecture decisions** in §3 (don't
@@ -5435,7 +5436,7 @@ for April 2027 (§47 D). A tester has the **iPhone Duo** (Apple's foldable:
   simulator, and on the tester's Duo after the build.
 - Plan: one PR (`chore/expo-sdk-58`), dev-client test on both phones, then
   the next EAS build.
-- **Status 2026-12-04: PR #93 open** (expo 58.1.1, RN 0.88.1, Sentry 8.28.1
+- **Status 2026-12-04: PR #93 MERGED** (expo 58.1.1, RN 0.88.1, Sentry 8.28.1
   with `@sentry/cli` pinned 3.8.0, Stripe 0.81.0, gesture-handler 3.3.0;
   strict-type fixes only, no behavior change). typecheck/lint/tests,
   expo-doctor 20/20, Android prebuild all pass; iOS prebuild needs macOS.
@@ -5512,7 +5513,7 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    a kitchen in a state that isn't open is waitlisted (answer 4), and a
    state's opening releases its waitlisted vendors whose ZIP has a region.
    **Status 2026-12-04: 0077 + 0078 applied to the hosted project
-   (founder's OK); PR #94 open.** Checked after: 51 states, only IL open;
+   (founder's OK); PR #94 MERGED.** Checked after: 51 states, only IL open;
    NSC = IL / America/Chicago, Florida Panhandle = FL / America/New_York;
    vendor counts unchanged, none in a region of another state. Signed out
    over REST: open states and region time zones readable (200),
@@ -5533,7 +5534,7 @@ the cart address `IL` placeholder. `America/Chicago` is used in
 2. *Cook sales tax setup.* `stripe-connect-tax-setup` registers the
    kitchen's own state when that state is open, with that state's tax ID
    label and format; IL behavior unchanged.
-   **Status 2026-12-04: PR #95 open; both functions deployed to the hosted
+   **Status 2026-12-04: PR #95 MERGED; both functions deployed to the hosted
    project (founder's OK).** Smoke check: each boots, 401 with no login and
    "Not signed in" with the anon key. The signed-in path (a real cook's tax
    setup) is untested until a dev-client or store-build test. `stripe-connect-tax-setup` registers the kitchen's
@@ -5547,7 +5548,7 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    bundle pricing windows, emails and the CFPM cron use the region's
    `time_zone` instead of America/Chicago. Reuse the DST-tested helpers in
    `pickup-slots.ts`, generalized to take a zone (§3).
-   **Status 2026-12-04: PR #96 open (stacked on #94); the four functions
+   **Status 2026-12-04: PR #96 MERGED; the four functions
    below DEPLOYED 2026-12-04 (founder OK; smoke-checked: 401 without auth,
    input errors with the anon key).** Shared helpers take a zone (`zonedPartsOf`,
    `zonedWallTimeToUTC`, `todayInZone`; Chicago default). Checkout
@@ -5566,7 +5567,7 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    Cotto's delivery charge when the state has one and the order isn't
    exempt; stored on the order for remittance; admin report by state and
    month. Colorado and Minnesota seeded but inactive until those states open.
-   **Status 2026-12-04: PR #97 open (stacked on #96); 0079 APPLIED and the
+   **Status 2026-12-04: PR #97 MERGED; 0079 APPLIED and the
    10 functions DEPLOYED 2026-12-04 (founder OK; types regenerated; every
    function boots; the report RPC refuses anon; CO/MN have no start date,
    so no fee is charged anywhere yet).** Fee is on the delivery address's state and is
@@ -5584,7 +5585,7 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    §51's refusal (old builds keep refusing, which is fine); Payments & Sales
    Tax shows the kitchen state's tax ID label; times shown in the kitchen's
    zone; RDF line in the cart and checkout. Ships in a store build.
-   **Status 2026-12-04: PR #99 open (stacked on #97); app only, ships in
+   **Status 2026-12-04: PR #99 MERGED; app only, ships in
    the next store build.** Kitchen address takes any US state
    (`US_STATE_CODES`, replaces §51's Illinois check); onboarding and Account
    name the waitlist reason (state not open vs ZIP not served) via
@@ -5597,7 +5598,7 @@ the cart address `IL` placeholder. `America/Chicago` is used in
 6. *Admin.* States page (open/close a state, tax ID wording, RDF settings,
    advisor notes); region form gets state + time zone; Waitlisted tab shows
    the reason (ZIP or state).
-   **Status 2026-12-04: PR #100 open (stacked on #97); admin only, no
+   **Status 2026-12-04: PR #100 MERGED (plus region rename); admin only, no
    migration or function changes; not clicked through yet (admin needs MFA
    sign-in).** Dashboard > States: open/close a state (opening emails the
    kitchens 0078 releases, via `emailReleasedVendors`; closing with placed
@@ -5614,9 +5615,9 @@ the cart address `IL` placeholder. `America/Chicago` is used in
    WI or NY region; no kitchens outside IL. All PRs #92-#100 green.
 
    *Before testers start, in order:*
-   a. Merge: #93 (SDK 58), #94, #95, then #96 -> #97 -> #98, #99, #100
-      (retarget each stacked PR to `main` after its base merges, §41).
-      Nothing to apply or deploy: 0077-0079 and every function are live.
+   a. DONE 2026-12-04: #93-#100 merged to `main` (squash, stacked ones
+      rebased per §41; the final tree was typechecked and tested before
+      merging). Deployed functions and applied migrations match `main`.
    b. New app build from `main` for testers: store builds refuse
       non-IL kitchen addresses (§51) and show Chicago times. Android: EAS
       preview build. iOS: TestFlight, or register devices for a dev build.
@@ -5671,7 +5672,7 @@ forged service-role token both got 401 on all seven (checked 2026-12-04), so
 the role claim is trusted. An exact service-key match is accepted too.
 `reprice-delivery-bundle` already had the same check.
 
-*Status:* PR #98, stacked on #97 (two crons share step 4's checkout code).
+*Status:* PR #98 MERGED.
 **DEPLOYED 2026-12-04 (founder OK) from that branch.** Anon key: 403 on all
 seven. pg_cron's own calls after the deploy: the four 5-minute jobs all
 returned 200 at 23:00 UTC, no 403s. The three daily jobs (13:00-13:45 UTC)
