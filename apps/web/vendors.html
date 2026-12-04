@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/cotto-icon-64.png">
+  <title>Cotto | Browse local kitchens</title>
+  <meta name="description" content="Browse home cooks, food trucks, pop-ups and farmers market vendors on Cotto, and see what's on their menus today.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cream: #faf9f5; --paper: #fff; --ink: #3A2416; --muted: #8a7660;
+      --brick: #8B1A1A; --brick-dark: #6f1414; --green: #2D6B2D; --sand: #F5E6C8; --line: #e6dccb;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: var(--cream); color: var(--ink); font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+    a { color: var(--brick); }
+    button { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+
+    /* Header: same as sign-up.html (mirrors the home page top nav) */
+    .site-header { position: sticky; top: 0; z-index: 50; background: #FBF6EA; border-bottom: 1px solid rgba(92,51,23,0.15); box-shadow: 0 1px 0 rgba(92,51,23,0.04); color: #3A2416; }
+    .site-header a { color: #8B1A1A; text-decoration: none; }
+    .site-header a:hover { color: #5C3317; }
+    .site-header .bar { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 16px 24px; padding: 12px 28px; flex-wrap: wrap; }
+    .site-header .home-link { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .site-header .home-link img { height: 52px; width: auto; display: block; }
+    .site-header .pills { display: none; gap: 8px; align-items: center; flex: 1; min-width: 260px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+    .site-header .pills a { white-space: nowrap; background: #fff; border: 1.5px solid #e4d5b8; color: #3A2416; padding: 8px 14px; border-radius: 999px; }
+    .site-header .pills a:hover, .site-header .pills a[aria-current] { border-color: #8B1A1A; color: #8B1A1A; }
+    .site-header .spacer { flex: 1; min-width: 20px; }
+    .site-header .dont { font-size: 11px; opacity: 0.35; font-weight: 600; align-self: center; margin-right: 4px; white-space: nowrap; }
+    .site-header .dont:hover { opacity: 0.7; color: #8B1A1A; }
+    .site-header .signin { font-size: 14px; font-weight: 700; white-space: nowrap; }
+    .site-header .cta { background: #8B1A1A; color: #F5E6C8; padding: 11px 20px; border-radius: 999px; font-weight: 800; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 0 #5C3317; }
+    .site-header .cta:hover { background: #6f1414; color: #F5E6C8; }
+    @media (min-width: 900px) { .site-header .pills { display: flex; } }
+
+    main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 40px 28px 24px; }
+    h1 { font-family: 'Lora', serif; font-size: 36px; line-height: 1.15; margin-bottom: 8px; }
+    .lede { color: var(--muted); font-size: 17px; line-height: 1.5; max-width: 640px; margin-bottom: 24px; }
+
+    /* Controls */
+    .controls { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; box-shadow: 0 2px 0 var(--line); display: grid; gap: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .row-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); min-width: 92px; }
+    .search { flex: 1; min-width: 220px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--ink); background: var(--cream); border: 1.5px solid var(--line); border-radius: 10px; }
+    .search:focus { outline: none; border-color: var(--green); }
+    .seg { display: inline-flex; background: var(--cream); border: 1.5px solid var(--line); border-radius: 999px; padding: 3px; }
+    .seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; color: var(--muted); }
+    .seg button[aria-pressed="true"] { background: var(--green); color: var(--sand); }
+    .pill { border: 1.5px solid #e4d5b8; background: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .pill:hover { border-color: var(--brick); color: var(--brick); }
+    .pill[aria-pressed="true"] { border-color: var(--brick); background: #fbeaea; color: var(--brick); }
+    .pill:disabled { opacity: .5; cursor: wait; }
+    .pill.excl[aria-pressed="true"] { text-decoration: line-through; }
+    select.pill { appearance: auto; }
+    .check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .check input { width: 17px; height: 17px; accent-color: var(--green); }
+    .hint { font-size: 13px; color: var(--muted); }
+    .notice { background: var(--sand); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.55; }
+    .notice strong { display: block; margin-bottom: 4px; }
+    .notice p + p { margin-top: 8px; }
+
+    .status-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 22px 2px 14px; }
+    .count { font-weight: 800; }
+    .clear { background: none; border: 0; color: var(--brick); font-weight: 700; cursor: pointer; text-decoration: underline; }
+
+    /* Results */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 0 var(--line); display: flex; flex-direction: column; text-align: left; width: 100%; }
+    button.card { cursor: pointer; border: 1px solid var(--line); }
+    button.card:hover { border-color: var(--brick); }
+    .card .img { aspect-ratio: 16 / 9; width: 100%; object-fit: cover; display: block; background: var(--sand); }
+    .card .ph { aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; font-family: 'Lora', serif; font-size: 34px; color: var(--sand); background: var(--brick); }
+    .card .body { padding: 14px 16px 16px; display: grid; gap: 6px; }
+    .card h2, .card h3 { font-family: 'Lora', serif; font-size: 20px; line-height: 1.25; }
+    .card h3 { font-size: 18px; }
+    .tagline { color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; background: var(--cream); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; color: var(--green); }
+    .meta { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .price { font-weight: 800; color: var(--green); }
+    .sold { font-size: 11px; font-weight: 800; text-transform: uppercase; background: #fbeaea; color: var(--brick); border-radius: 999px; padding: 3px 9px; justify-self: start; }
+    .contains { font-size: 12px; color: var(--muted); }
+    .by { background: none; border: 0; padding: 0; color: var(--brick); font-weight: 700; font-size: 14px; cursor: pointer; text-align: left; }
+    .by:hover { text-decoration: underline; }
+    .empty, .loading, .error { text-align: center; padding: 48px 16px; color: var(--muted); line-height: 1.6; }
+    .error button { margin-top: 12px; }
+
+    .order-cta { margin: 36px 0 0; background: var(--green); color: var(--sand); border-radius: 18px; padding: 24px 26px; display: flex; gap: 16px 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .order-cta h2 { font-family: 'Lora', serif; font-size: 22px; }
+    .order-cta p { opacity: .85; font-size: 15px; margin-top: 4px; }
+    .btn { display: inline-block; background: #8B1A1A; color: #F5E6C8; padding: 12px 22px; border-radius: 999px; font-weight: 800; font-size: 15px; text-decoration: none; box-shadow: 0 2px 0 #5C3317; border: 0; cursor: pointer; white-space: nowrap; }
+    .btn:hover { background: #6f1414; color: #F5E6C8; }
+
+    /* Kitchen dialog */
+    dialog { border: 0; border-radius: 18px; padding: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); margin: auto; color: var(--ink); background: var(--cream); box-shadow: 0 20px 60px rgba(58,36,22,0.35); }
+    dialog::backdrop { background: rgba(58,36,22,0.55); }
+    .dlg-head { position: relative; }
+    .dlg-head .img, .dlg-head .ph { aspect-ratio: 3 / 1; width: 100%; object-fit: cover; display: flex; align-items: center; justify-content: center; font-family: 'Lora', serif; font-size: 40px; color: var(--sand); background: var(--brick); }
+    .dlg-close { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.92); font-size: 22px; line-height: 1; cursor: pointer; font-weight: 700; }
+    .dlg-body { padding: 20px 24px 26px; display: grid; gap: 12px; }
+    .dlg-body h2 { font-family: 'Lora', serif; font-size: 28px; line-height: 1.2; }
+    .socials { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; font-weight: 700; }
+    .cat { font-family: 'Lora', serif; font-size: 19px; margin-top: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+    .item { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+    .item .thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; grid-row: span 3; grid-column: 2; background: var(--sand); }
+    .item .name { font-weight: 800; }
+    .item .desc { font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .item-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    /* Footer: same as sign-up.html */
+    .site-footer { background: #3A2416; color: #E9D9BC; margin-top: 60px; }
+    .site-footer a { text-decoration: none; }
+    .site-footer .grid { max-width: 1240px; margin: 0 auto; padding: 48px 28px 28px; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 32px; }
+    .site-footer .logo-img { height: 56px; width: auto; margin-bottom: 14px; }
+    .site-footer .blurb { font-size: 14px; line-height: 1.6; color: #c9b596; max-width: 320px; margin: 0; }
+    .site-footer .col-title { font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #D4882B; margin-bottom: 14px; }
+    .site-footer .links { display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-weight: 600; }
+    .site-footer .links a { color: #E9D9BC; }
+    .site-footer .links a:hover { color: #fff; }
+    .site-footer .links a.dont { color: #8a7660; font-size: 11px; font-weight: 500; margin-top: 6px; }
+    .site-footer .links a.dont:hover { color: #c9b596; }
+    .site-footer .legal { border-top: 1px solid rgba(233,217,188,0.15); padding: 18px 28px; text-align: center; font-size: 12px; color: #8a7660; }
+    .site-footer .legal a { color: #8a7660; }
+    .site-footer .legal a:hover { color: #c9b596; }
+    @media (max-width: 760px) {
+      .site-footer .grid { grid-template-columns: 1fr; }
+      main { padding: 28px 16px 16px; }
+      h1 { font-size: 29px; }
+      .row-label { min-width: 100%; }
+      .dlg-body { padding: 18px 18px 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="home-link" href="https://cottomarket.com/"><img src="/assets/cotto-logo-footer-168.png" alt="Cotto" width="78" height="52"></a>
+      <nav class="pills">
+        <a href="/vendors" aria-current="page">Browse kitchens</a>
+        <a href="https://cottomarket.com/what-we-do">What we do</a>
+        <a href="https://cottomarket.com/who-we-are">Who we are</a>
+        <a href="https://cottomarket.com/how-it-works">How it works</a>
+      </nav>
+      <div class="spacer"></div>
+      <a class="dont" href="https://cottomarket.com/please-dont-click" title="you know you want to">please please please don't click this</a>
+      <a class="signin" href="/sign-in">Sign in</a>
+      <a class="cta" href="/sign-up">Sign up free</a>
+    </div>
+  </header>
+
+  <main>
+    <h1>Browse local kitchens</h1>
+    <p class="lede">Home cooks, food trucks, pop-ups and farmers market vendors on Cotto, and what's on their menus right now.</p>
+
+    <section class="controls" aria-label="Filters">
+      <div class="row">
+        <input class="search" id="q" type="search" placeholder="Search kitchen, dish, ingredient" aria-label="Search kitchens, dishes and ingredients" autocomplete="off">
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-view="kitchens" aria-pressed="true">Kitchens</button>
+          <button type="button" data-view="dishes" aria-pressed="false">Dishes</button>
+        </div>
+      </div>
+      <div class="row" id="types"><span class="row-label">Type</span></div>
+      <div class="row" id="distanceRow" hidden><span class="row-label">Distance</span><span class="hint" id="distanceHint"></span></div>
+      <div class="row" id="allergens"><span class="row-label">Leave out</span></div>
+      <div class="row">
+        <span class="row-label">Dishes</span>
+        <select class="pill" id="maxPrice" aria-label="Maximum price">
+          <option value="">Any price</option>
+          <option value="1000">Under $10</option>
+          <option value="2000">Under $20</option>
+          <option value="3000">Under $30</option>
+          <option value="5000">Under $50</option>
+        </select>
+        <select class="pill" id="sort" aria-label="Sort dishes">
+          <option value="kitchen">Sort by kitchen</option>
+          <option value="price">Price: low to high</option>
+        </select>
+        <label class="check"><input type="checkbox" id="hideSold"> Hide sold out</label>
+      </div>
+      <div class="notice" id="disclaimer" hidden></div>
+    </section>
+
+    <div class="status-line">
+      <span class="count" id="count" aria-live="polite"></span>
+      <button type="button" class="clear" id="clear" hidden>Clear filters</button>
+    </div>
+    <div id="results"><p class="loading">Loading kitchens…</p></div>
+    <noscript><p class="error">Turn on JavaScript to browse Cotto kitchens.</p></noscript>
+
+    <section class="order-cta">
+      <div>
+        <h2>Ready to order?</h2>
+        <p>Ordering, pickup and delivery happen in the Cotto app. Create a free account to get started.</p>
+      </div>
+      <a class="btn" href="/sign-up">Sign up free</a>
+    </section>
+  </main>
+
+  <dialog id="kitchen" aria-labelledby="kitchenName"></dialog>
+
+  <footer class="site-footer">
+    <div class="grid">
+      <div>
+        <a href="https://cottomarket.com/" style="display: inline-block;"><img class="logo-img" src="/assets/cotto-logo-footer-168.png" alt="Cotto" width="84" height="56"></a>
+        <p class="blurb">Community-first food marketplace connecting local chefs, cooks, and vendors with customers — delivered by the neighbors who made it.</p>
+      </div>
+      <div>
+        <div class="col-title">Learn more</div>
+        <div class="links">
+          <a href="/vendors">Browse kitchens</a>
+          <a href="https://cottomarket.com/what-we-do">What we do</a>
+          <a href="https://cottomarket.com/what-we-dont-do">What we don't do</a>
+          <a href="https://cottomarket.com/who-we-are">Who we are</a>
+          <a href="https://cottomarket.com/how-it-works">How it works</a>
+        </div>
+      </div>
+      <div>
+        <div class="col-title">Get started</div>
+        <div class="links">
+          <a href="/sign-up">Create a customer account</a>
+          <a href="/sign-in">Sign in</a>
+          <a href="/vendor-apply">Sell on Cotto</a>
+          <a class="dont" href="https://cottomarket.com/please-dont-click">please please please don't click this</a>
+        </div>
+      </div>
+    </div>
+    <div class="legal">
+      © 2026 Cotto Marketplace · North Shore Chicago · <a href="https://cottomarket.com/privacy-policy">Privacy Policy</a> · <a href="https://cottomarket.com/terms-and-conditions">Terms &amp; Conditions</a> · <a href="https://www.cottomarket.com/FAQ">FAQ</a>
+    </div>
+  </footer>
+
+  <script>
+    // Live browse of Cotto kitchens and dishes, read straight from Supabase
+    // with the public anon key (same key as sign-up.html and the mobile app).
+    // Mirrors the app's Browse screen (apps/mobile/app/(app)/(tabs)/index.tsx)
+    // and storefront (vendor-profile/[id].tsx) so the site and app agree:
+    //   * RLS only returns active vendors, and menus of active vendors.
+    //   * Vendor columns are a subset of PUBLIC_VENDOR_COLUMNS
+    //     (apps/mobile/src/lib/vendor-columns.ts). Asking for any column not
+    //     granted to anon (0068/0071) fails the whole request, and kitchen
+    //     address/location must never be read here.
+    //   * Distance uses vendors_within_miles (0076): the database answers with
+    //     vendor ids only, for 5/10/25 miles. Kitchen coordinates never reach
+    //     the browser.
+    //   * Search uses the same full-text columns (vendors.search_tsv,
+    //     menu_items.search_tsv) with websearch syntax.
+    // All text from the database is inserted with textContent, never as HTML.
+    var SUPABASE_URL = 'https://hlwatggikosoeejskujq.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhsd2F0Z2dpa29zb2VlanNrdWpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNTIwMjAsImV4cCI6MjA5NzkyODAyMH0.ZA6bKFs4mCKyL-T4CSYydV3WQu3WPkL4N_vdfCgqUtE';
+
+    var VENDOR_COLUMNS = 'id,storefront_name,tagline,vendor_types,header_image_url,theme_palette,social_links';
+    var ITEM_COLUMNS = 'id,vendor_id,menu_category_id,name,description,price_cents,allergens,image_urls,is_sold_out,sort_order';
+    // Browse pill order from the app (food truck first, per the founder).
+    var TYPES = [['food_truck', 'Food Truck'], ['home_cook', 'Home Cook'], ['farmers_market', 'Farmers Market'], ['pop_up', 'Pop-Up']];
+    var TYPE_LABELS = {}; TYPES.forEach(function (t) { TYPE_LABELS[t[0]] = t[1]; });
+    // packages/shared/src/storefront.ts ALLERGENS / ALLERGEN_LABELS
+    var ALLERGENS = [['peanuts', 'Peanuts'], ['tree_nuts', 'Tree nuts'], ['dairy', 'Dairy'], ['eggs', 'Eggs'], ['soy', 'Soy'], ['wheat_gluten', 'Wheat/Gluten'], ['fish', 'Fish'], ['shellfish', 'Shellfish'], ['sesame', 'Sesame']];
+    var ALLERGEN_LABELS = {}; ALLERGENS.forEach(function (a) { ALLERGEN_LABELS[a[0]] = a[1]; });
+    var SOCIAL_LABELS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', x: 'X' };
+    var MILES = [5, 10, 25];
+
+    // ---------- state (view, search, type and dish filters live in the URL) ----------
+    var params = new URLSearchParams(location.search);
+    var state = {
+      view: params.get('view') === 'dishes' ? 'dishes' : 'kitchens',
+      q: (params.get('q') || '').trim(),
+      type: TYPE_LABELS[params.get('type')] ? params.get('type') : null,
+      exclude: (params.get('leave_out') || '').split(',').filter(function (a) { return ALLERGEN_LABELS[a]; }),
+      maxPrice: /^(1000|2000|3000|5000)$/.test(params.get('max') || '') ? Number(params.get('max')) : null,
+      sort: params.get('sort') === 'price' ? 'price' : 'kitchen',
+      hideSold: params.get('sold_out') === 'hide',
+      miles: null,          // not kept in the URL: needs the visitor's location each time
+      coords: null
+    };
+
+    var data = { vendors: [], vendorById: {}, items: [], itemsByVendor: {}, categories: {} };
+    var search = { vendorIds: null, itemIds: null, directVendorIds: null }; // null = no search
+    var nearbyIds = null; // null = any distance
+    var requestSeq = 0;
+    var loaded = false; // menus loaded; nothing is drawn before this
+
+    // ---------- helpers ----------
+    function el(tag, attrs) {
+      var node = document.createElement(tag);
+      if (attrs) Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'text') node.textContent = v;
+        else if (k === 'class') node.className = v;
+        else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v === true ? '' : v);
+      });
+      for (var i = 2; i < arguments.length; i++) {
+        var c = arguments[i];
+        if (c === null || c === undefined || c === false) continue;
+        node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      }
+      return node;
+    }
+    function safeUrl(u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null; }
+    function money(cents) { return '$' + (cents / 100).toFixed(2); }
+    function initial(name) { return (name || '?').trim().charAt(0).toUpperCase(); }
+    function brandColor(v) {
+      var p = v.theme_palette && v.theme_palette.primary;
+      return typeof p === 'string' && /^#[0-9a-fA-F]{6}$/.test(p) ? p : null;
+    }
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+    async function rest(path, init) {
+      var res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, init, {
+        headers: Object.assign({ apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, (init && init.headers) || {})
+      }));
+      if (!res.ok) throw new Error('Request failed (' + res.status + ')');
+      return res.json();
+    }
+
+    // ---------- data ----------
+    async function loadAll() {
+      var results = await Promise.all([
+        rest('vendors?select=' + VENDOR_COLUMNS + '&status=eq.active&order=storefront_name.asc'),
+        rest('menu_items?select=' + ITEM_COLUMNS + '&is_available=eq.true&deleted_at=is.null&order=sort_order.asc'),
+        rest('menu_categories?select=id,vendor_id,name,sort_order&order=sort_order.asc')
+      ]);
+      var vendors = results[0], items = results[1], cats = results[2];
+      data.vendors = vendors;
+      data.vendorById = {};
+      vendors.forEach(function (v) { data.vendorById[v.id] = v; });
+      data.items = items.filter(function (i) { return data.vendorById[i.vendor_id]; });
+      data.itemsByVendor = {};
+      data.items.forEach(function (i) { (data.itemsByVendor[i.vendor_id] = data.itemsByVendor[i.vendor_id] || []).push(i); });
+      data.categories = {};
+      cats.forEach(function (c) { data.categories[c.id] = c; });
+    }
+
+    async function runSearch(q) {
+      if (!q) { search = { vendorIds: null, itemIds: null, directVendorIds: null }; return; }
+      var term = encodeURIComponent(q);
+      var results = await Promise.all([
+        rest('vendors?select=id&status=eq.active&search_tsv=wfts.' + term),
+        rest('menu_items?select=id,vendor_id&is_available=eq.true&deleted_at=is.null&search_tsv=wfts.' + term)
+      ]);
+      var direct = new Set(results[0].map(function (r) { return r.id; }));
+      var all = new Set(direct);
+      results[1].forEach(function (r) { all.add(r.vendor_id); });
+      search = { vendorIds: all, itemIds: new Set(results[1].map(function (r) { return r.id; })), directVendorIds: direct };
+    }
+
+    async function runDistance() {
+      if (!state.miles || !state.coords) { nearbyIds = null; return; }
+      var rows = await rest('rpc/vendors_within_miles', {
+        method: 'POST',
+        body: JSON.stringify({ p_lat: state.coords.lat, p_lng: state.coords.lng, p_miles: state.miles })
+      });
+      nearbyIds = new Set(rows.map(function (r) { return r.vendor_id; }));
+    }
+
+    // ---------- filtering ----------
+    function dishFiltersOn() { return state.exclude.length > 0 || state.maxPrice !== null || state.hideSold; }
+    function itemPasses(i) {
+      if (state.exclude.length && (i.allergens || []).some(function (a) { return state.exclude.indexOf(a) !== -1; })) return false;
+      if (state.maxPrice !== null && i.price_cents >= state.maxPrice) return false;
+      if (state.hideSold && i.is_sold_out) return false;
+      return true;
+    }
+    function vendorPasses(v) {
+      if (state.type && (v.vendor_types || []).indexOf(state.type) === -1) return false;
+      if (search.vendorIds && !search.vendorIds.has(v.id)) return false;
+      if (nearbyIds && !nearbyIds.has(v.id)) return false;
+      return true;
+    }
+    function itemMatchesSearch(i) {
+      return !search.itemIds || search.itemIds.has(i.id) || search.directVendorIds.has(i.vendor_id);
+    }
+    function visibleKitchens() {
+      return data.vendors.filter(function (v) {
+        if (!vendorPasses(v)) return false;
+        if (!dishFiltersOn()) return true;
+        return (data.itemsByVendor[v.id] || []).some(itemPasses);
+      });
+    }
+    function visibleDishes() {
+      var list = data.items.filter(function (i) {
+        var v = data.vendorById[i.vendor_id];
+        return vendorPasses(v) && itemMatchesSearch(i) && itemPasses(i);
+      });
+      if (state.sort === 'price') list.sort(function (a, b) { return a.price_cents - b.price_cents; });
+      else list.sort(function (a, b) {
+        var va = data.vendorById[a.vendor_id].storefront_name.toLowerCase(), vb = data.vendorById[b.vendor_id].storefront_name.toLowerCase();
+        return va < vb ? -1 : va > vb ? 1 : a.sort_order - b.sort_order;
+      });
+      return list;
+    }
+
+    // ---------- rendering ----------
+    var results = document.getElementById('results');
+    var countEl = document.getElementById('count');
+    var clearBtn = document.getElementById('clear');
+
+    function headerImage(v, cls) {
+      var url = safeUrl(v.header_image_url);
+      if (url) return el('img', { class: cls || 'img', src: url, alt: '', loading: 'lazy' });
+      var ph = el('div', { class: 'ph', 'aria-hidden': 'true', text: initial(v.storefront_name) });
+      var color = brandColor(v); if (color) ph.style.background = color;
+      return ph;
+    }
+    function typeChips(v) {
+      var chips = el('div', { class: 'chips' });
+      (v.vendor_types || []).forEach(function (t) { if (TYPE_LABELS[t]) chips.appendChild(el('span', { class: 'chip', text: TYPE_LABELS[t] })); });
+      return chips;
+    }
+
+    function kitchenCard(v) {
+      var items = data.itemsByVendor[v.id] || [];
+      var shown = dishFiltersOn() ? items.filter(itemPasses) : items;
+      var from = shown.length ? Math.min.apply(null, shown.map(function (i) { return i.price_cents; })) : null;
+      var meta = shown.length
+        ? plural(shown.length, 'dish', 'dishes') + (dishFiltersOn() ? ' fit your filters' : '') + ' · from ' + money(from)
+        : 'Menu coming soon';
+      return el('button', { type: 'button', class: 'card', onclick: function () { openKitchen(v.id); }, 'aria-label': 'See ' + v.storefront_name + "'s menu" },
+        headerImage(v),
+        el('div', { class: 'body' },
+          el('h2', { text: v.storefront_name }),
+          v.tagline ? el('p', { class: 'tagline', text: v.tagline }) : null,
+          typeChips(v),
+          el('span', { class: 'meta', text: meta })
+        )
+      );
+    }
+
+    function dishCard(i) {
+      var v = data.vendorById[i.vendor_id];
+      var img = safeUrl((i.image_urls || [])[0]);
+      return el('article', { class: 'card' },
+        img ? el('img', { class: 'img', src: img, alt: '', loading: 'lazy' }) : headerImage(v),
+        el('div', { class: 'body' },
+          el('h3', { text: i.name }),
+          el('button', { type: 'button', class: 'by', text: 'from ' + v.storefront_name, onclick: function () { openKitchen(v.id); } }),
+          i.description ? el('p', { class: 'tagline', text: i.description }) : null,
+          el('div', { class: 'item-line' },
+            el('span', { class: 'price', text: money(i.price_cents) }),
+            i.is_sold_out ? el('span', { class: 'sold', text: 'Sold out' }) : null
+          ),
+          (i.allergens || []).length ? el('span', { class: 'contains', text: 'Contains: ' + i.allergens.map(function (a) { return ALLERGEN_LABELS[a] || a; }).join(', ') }) : null
+        )
+      );
+    }
+
+    function filtersActive() {
+      return !!(state.q || state.type || state.miles || dishFiltersOn());
+    }
+
+    function render() {
+      if (!loaded) return;
+      results.textContent = '';
+      clearBtn.hidden = !filtersActive();
+      var list, grid = el('div', { class: 'grid' });
+      if (state.view === 'kitchens') {
+        list = visibleKitchens();
+        countEl.textContent = plural(list.length, 'kitchen', 'kitchens');
+        list.forEach(function (v) { grid.appendChild(kitchenCard(v)); });
+      } else {
+        list = visibleDishes();
+        countEl.textContent = plural(list.length, 'dish', 'dishes');
+        list.forEach(function (i) { grid.appendChild(dishCard(i)); });
+      }
+      if (list.length === 0) {
+        results.appendChild(el('p', { class: 'empty', text: data.vendors.length === 0
+          ? 'No kitchens are open on Cotto yet. Check back soon.'
+          : 'Nothing matches yet. Try a different search or fewer filters.' }));
+      } else {
+        results.appendChild(grid);
+      }
+    }
+
+    function renderError(retry) {
+      results.textContent = '';
+      countEl.textContent = '';
+      results.appendChild(el('div', { class: 'error' },
+        el('p', { text: "We couldn't load kitchens right now." }),
+        el('button', { type: 'button', class: 'btn', text: 'Try again', onclick: retry })
+      ));
+    }
+
+    // ---------- kitchen dialog ----------
+    var dialog = document.getElementById('kitchen');
+    function openKitchen(id) {
+      var v = data.vendorById[id];
+      if (!v) return;
+      dialog.textContent = '';
+      var all = data.itemsByVendor[id] || [];
+      var items = all.filter(itemPasses);
+      var hiddenCount = all.length - items.length;
+
+      var body = el('div', { class: 'dlg-body' },
+        el('h2', { id: 'kitchenName', text: v.storefront_name }),
+        v.tagline ? el('p', { class: 'tagline', text: v.tagline }) : null,
+        typeChips(v)
+      );
+      var socials = el('div', { class: 'socials' });
+      Object.keys(SOCIAL_LABELS).forEach(function (k) {
+        var url = safeUrl(v.social_links && v.social_links[k]);
+        if (url) socials.appendChild(el('a', { href: url, target: '_blank', rel: 'noopener nofollow', text: SOCIAL_LABELS[k] }));
+      });
+      if (socials.childNodes.length) body.appendChild(socials);
+
+      if (all.length === 0) {
+        body.appendChild(el('p', { class: 'hint', text: "This kitchen hasn't posted its menu yet." }));
+      } else {
+        if (hiddenCount) body.appendChild(el('p', { class: 'hint', text: plural(hiddenCount, 'dish is', 'dishes are') + ' hidden by your filters.' }));
+        // Group by category in category order; uncategorized last.
+        var groups = {}, order = [];
+        items.forEach(function (i) {
+          var key = data.categories[i.menu_category_id] ? i.menu_category_id : '_';
+          if (!groups[key]) { groups[key] = []; order.push(key); }
+          groups[key].push(i);
+        });
+        order.sort(function (a, b) {
+          if (a === '_') return 1; if (b === '_') return -1;
+          return data.categories[a].sort_order - data.categories[b].sort_order;
+        });
+        order.forEach(function (key) {
+          if (order.length > 1 || key !== '_') body.appendChild(el('h3', { class: 'cat', text: key === '_' ? 'More' : data.categories[key].name }));
+          groups[key].forEach(function (i) {
+            var img = safeUrl((i.image_urls || [])[0]);
+            body.appendChild(el('div', { class: 'item' },
+              el('span', { class: 'name', text: i.name }),
+              img ? el('img', { class: 'thumb', src: img, alt: '', loading: 'lazy' }) : null,
+              i.description ? el('span', { class: 'desc', text: i.description }) : null,
+              el('div', { class: 'item-line' },
+                el('span', { class: 'price', text: money(i.price_cents) }),
+                i.is_sold_out ? el('span', { class: 'sold', text: 'Sold out' }) : null,
+                (i.allergens || []).length ? el('span', { class: 'contains', text: 'Contains: ' + i.allergens.map(function (a) { return ALLERGEN_LABELS[a] || a; }).join(', ') }) : null
+              )
+            ));
+          });
+        });
+      }
+      body.appendChild(el('div', { class: 'order-cta' },
+        el('div', null, el('h2', { text: 'Order from ' + v.storefront_name }), el('p', { text: 'Ordering happens in the Cotto app.' })),
+        el('a', { class: 'btn', href: '/sign-up', text: 'Sign up free' })
+      ));
+
+      dialog.appendChild(el('div', { class: 'dlg-head' },
+        headerImage(v),
+        el('button', { type: 'button', class: 'dlg-close', 'aria-label': 'Close', text: '×', onclick: function () { dialog.close(); } })
+      ));
+      dialog.appendChild(body);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+
+    // ---------- cottage food disclaimer (same text the app shows on Home Cook) ----------
+    var disclaimerEl = document.getElementById('disclaimer');
+    var disclaimerLoaded = false;
+    async function showDisclaimer() {
+      disclaimerEl.hidden = state.type !== 'home_cook';
+      if (disclaimerEl.hidden || disclaimerLoaded) return;
+      disclaimerLoaded = true;
+      try {
+        var rows = await rest('system_settings?select=cottage_food_disclaimer_md&id=eq.1');
+        var md = rows[0] && rows[0].cottage_food_disclaimer_md;
+        if (!md) { disclaimerEl.hidden = true; disclaimerLoaded = false; return; }
+        disclaimerEl.textContent = '';
+        disclaimerEl.appendChild(el('strong', { text: 'Cottage food disclaimer' }));
+        // Plain-text rendering of the markdown: drop heading marks and emphasis.
+        md.split(/\n\s*\n/).forEach(function (para) {
+          var text = para.replace(/^#+\s*/gm, '').replace(/\*\*|__|\*|_/g, '').trim();
+          if (text) disclaimerEl.appendChild(el('p', { text: text }));
+        });
+      } catch (e) { disclaimerLoaded = false; disclaimerEl.hidden = true; }
+    }
+
+    // ---------- controls ----------
+    function syncUrl() {
+      var p = new URLSearchParams();
+      if (state.view === 'dishes') p.set('view', 'dishes');
+      if (state.q) p.set('q', state.q);
+      if (state.type) p.set('type', state.type);
+      if (state.exclude.length) p.set('leave_out', state.exclude.join(','));
+      if (state.maxPrice !== null) p.set('max', String(state.maxPrice));
+      if (state.sort === 'price') p.set('sort', 'price');
+      if (state.hideSold) p.set('sold_out', 'hide');
+      var qs = p.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+    }
+
+    function pill(label, pressed, onclick, extraClass) {
+      return el('button', { type: 'button', class: 'pill' + (extraClass ? ' ' + extraClass : ''), 'aria-pressed': pressed ? 'true' : 'false', text: label, onclick: onclick });
+    }
+
+    var typesRow = document.getElementById('types');
+    function renderTypes() {
+      while (typesRow.childNodes.length > 1) typesRow.removeChild(typesRow.lastChild);
+      typesRow.appendChild(pill('All', state.type === null, function () { setType(null); }));
+      TYPES.forEach(function (t) {
+        typesRow.appendChild(pill(t[1], state.type === t[0], function () { setType(state.type === t[0] ? null : t[0]); }));
+      });
+    }
+    function setType(t) { state.type = t; renderTypes(); showDisclaimer(); syncUrl(); render(); }
+
+    var allergenRow = document.getElementById('allergens');
+    function renderAllergens() {
+      while (allergenRow.childNodes.length > 1) allergenRow.removeChild(allergenRow.lastChild);
+      ALLERGENS.forEach(function (a) {
+        var on = state.exclude.indexOf(a[0]) !== -1;
+        allergenRow.appendChild(pill(a[1], on, function () {
+          state.exclude = on ? state.exclude.filter(function (x) { return x !== a[0]; }) : state.exclude.concat(a[0]);
+          renderAllergens(); syncUrl(); render();
+        }, 'excl'));
+      });
+    }
+
+    // Distance: browser location, then the database's vendors_within_miles.
+    var distanceRow = document.getElementById('distanceRow');
+    var distanceHint = document.getElementById('distanceHint');
+    var locating = false;
+    function renderDistance() {
+      while (distanceRow.childNodes.length > 2) distanceRow.removeChild(distanceRow.childNodes[1]);
+      var before = distanceHint;
+      [null].concat(MILES).forEach(function (m) {
+        var b = pill(m ? 'Within ' + m + ' mi' : 'Any distance', state.miles === m, function () { pickMiles(m); });
+        b.disabled = locating;
+        distanceRow.insertBefore(b, before);
+      });
+    }
+    function locate() {
+      return new Promise(function (resolve) {
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          // ~100 m is plenty for a 5-mile filter; no need to send more.
+          resolve({ lat: Math.round(pos.coords.latitude * 1000) / 1000, lng: Math.round(pos.coords.longitude * 1000) / 1000 });
+        }, function () { resolve(null); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+      });
+    }
+    async function pickMiles(m) {
+      if (m === null || m === state.miles) { state.miles = null; nearbyIds = null; renderDistance(); render(); return; }
+      if (!state.coords) {
+        locating = true; distanceHint.textContent = 'Finding your location…'; renderDistance();
+        state.coords = await locate();
+        locating = false;
+        if (!state.coords) {
+          distanceHint.textContent = "Couldn't get your location. Allow location access in your browser to use this.";
+          renderDistance(); return;
+        }
+        distanceHint.textContent = '';
+      }
+      state.miles = m;
+      renderDistance();
+      await refresh();
+    }
+
+    var qInput = document.getElementById('q');
+    qInput.value = state.q;
+    var qTimer;
+    qInput.addEventListener('input', function () {
+      clearTimeout(qTimer);
+      qTimer = setTimeout(function () {
+        var q = qInput.value.trim();
+        if (q === state.q) return;
+        state.q = q; syncUrl(); refresh();
+      }, 300);
+    });
+
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.view = b.dataset.view;
+        document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        syncUrl(); render();
+      });
+      b.setAttribute('aria-pressed', b.dataset.view === state.view ? 'true' : 'false');
+    });
+
+    var maxSel = document.getElementById('maxPrice');
+    maxSel.value = state.maxPrice === null ? '' : String(state.maxPrice);
+    maxSel.addEventListener('change', function () { state.maxPrice = maxSel.value ? Number(maxSel.value) : null; syncUrl(); render(); });
+    var sortSel = document.getElementById('sort');
+    sortSel.value = state.sort;
+    sortSel.addEventListener('change', function () { state.sort = sortSel.value; syncUrl(); render(); });
+    var soldBox = document.getElementById('hideSold');
+    soldBox.checked = state.hideSold;
+    soldBox.addEventListener('change', function () { state.hideSold = soldBox.checked; syncUrl(); render(); });
+
+    clearBtn.addEventListener('click', function () {
+      state.q = ''; qInput.value = ''; state.type = null; state.exclude = []; state.maxPrice = null; state.hideSold = false; state.miles = null;
+      maxSel.value = ''; soldBox.checked = false; nearbyIds = null; search = { vendorIds: null, itemIds: null, directVendorIds: null };
+      renderTypes(); renderAllergens(); renderDistance(); showDisclaimer(); syncUrl(); render();
+    });
+
+    // Re-run the server-side parts (search, distance), then draw. Older
+    // responses are dropped if a newer request has started.
+    async function refresh() {
+      var seq = ++requestSeq;
+      try {
+        await Promise.all([runSearch(state.q), runDistance()]);
+        if (seq === requestSeq) render();
+      } catch (e) {
+        if (seq === requestSeq) renderError(refresh);
+      }
+    }
+
+    async function start() {
+      try {
+        await loadAll();
+        loaded = true;
+        await refresh();
+      } catch (e) {
+        renderError(function () { results.textContent = ''; results.appendChild(el('p', { class: 'loading', text: 'Loading kitchens…' })); start(); });
+      }
+    }
+
+    renderTypes();
+    renderAllergens();
+    if ('geolocation' in navigator) { distanceRow.hidden = false; renderDistance(); }
+    showDisclaimer();
+    start();
+  </script>
+</body>
+</html>
