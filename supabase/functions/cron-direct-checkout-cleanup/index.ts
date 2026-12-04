@@ -12,6 +12,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
+import { requireServiceRole } from "../_shared/require-service-role.ts";
 import { cancelDirectOrder, settleDirectOrder } from "../_shared/direct-checkout.ts";
 import { settleDeliveryBundle } from "../_shared/bundle-checkout.ts";
 
@@ -19,6 +20,9 @@ const ABANDON_AFTER_MS = 30 * 60 * 1000; // founder default, 2026-11-22
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // Only pg_cron (service-role key) may start a run (§55).
+  const denied = requireServiceRole(req, corsHeaders);
+  if (denied) return denied;
 
   try {
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
