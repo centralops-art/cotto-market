@@ -11,8 +11,15 @@ Moved here from the standalone `cotto-web` folder on 2026-12-03 (HANDOFF §52).
 - Most pages (`index.html`, `home.html`, `FAQ.html`, `privacy-policy.html`,
   `terms-and-conditions.html`, the `what-we-*` / `who-we-are` / `how-it-works`
   pages, `*opt-in-evidence.html`, ...) are **generated bundles** from a page
-  builder: fonts, images and scripts are packed inside as base64. Edit them in
-  the tool that made them and replace the whole file; don't hand-edit.
+  builder: fonts, images and scripts are packed inside as base64, and the
+  page's HTML is a JSON string in `<script type="__bundler/template">`
+  (with `</` written as `</`). **Don't swap in a fresh export over a
+  page:** the repo copies have fixes the exports don't (e.g. the favicon
+  links to `/assets/cotto-icon-64.png`). Apply new copy as text edits to
+  the template only, leave everything else byte-identical, and check the
+  page in a browser (done this way for the Dec 3, 2026 edits, PR #90).
+  `home.html` is an old copy of `index.html` (still served at `/home`) and
+  was not edited.
 - `sign-up.html`, `sign-in.html`, `vendor-apply.html` are hand-written (HANDOFF §32).
   `sign-up.html` embeds the Supabase **anon** key. Only ever the anon key:
   this repo is public.
@@ -35,4 +42,6 @@ CLI creates a new project called `web`:
 
     npx vercel link --project cotto-web
 
-Never commit `.vercel/` or `.env*` (both gitignored here).
+Never commit `.vercel/` or `.env*` (both gitignored here). `.vercelignore`
+keeps this README and the git config files off the live site; add any new
+non-page file to it.
