@@ -5530,16 +5530,16 @@ the cart address `IL` placeholder. `America/Chicago` is used in
 2. *Cook sales tax setup.* `stripe-connect-tax-setup` registers the
    kitchen's own state when that state is open, with that state's tax ID
    label and format; IL behavior unchanged.
-   **Status 2026-12-04: PR #95 open; functions NOT deployed yet** (waiting on
-   the founder's OK). `stripe-connect-tax-setup` registers the kitchen's
+   **Status 2026-12-04: PR #95 open; both functions deployed to the hosted
+   project (founder's OK).** Smoke check: each boots, 401 with no login and
+   "Not signed in" with the anon key. The signed-in path (a real cook's tax
+   setup) is untested until a dev-client or store-build test. `stripe-connect-tax-setup` registers the kitchen's
    own open state (wording/format from `states`; AK, DE, MT, NH, OR get no
    registration and an optional ID); `stripe-connect-status` adds
    `taxAccountId` + `taxState`; the app Payments screen uses `taxState`
    (store build). The ID stays in `vendors.il_tax_account_id` (now "the
    kitchen state's tax ID"). Follow-up: a cook who moves to another open
    state keeps the old `stripe_tax_ready_at`; reset it on a state change.
-   Deploy both functions together after merge: `supabase functions deploy
-   stripe-connect-tax-setup` and `stripe-connect-status`.
 3. *Time zones.* Pickup slots, kitchen hours, ready-by, claim timers,
    bundle pricing windows, emails and the CFPM cron use the region's
    `time_zone` instead of America/Chicago. Reuse the DST-tested helpers in
