@@ -65,9 +65,13 @@ const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "frida
 type DayHours = { closed: boolean; open: string; close: string };
 export type WeekHours = Record<string, DayHours>;
 
-export function chicagoParts(date: Date) {
+/** Used when a region's time zone is missing (every region has one since 0078). */
+export const DEFAULT_TIME_ZONE = "America/Chicago";
+
+/** Wall-clock weekday/hour/minute of an instant in a time zone (a region's). */
+export function zonedParts(date: Date, timeZone: string = DEFAULT_TIME_ZONE) {
   const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Chicago",
+    timeZone,
     weekday: "long",
     hour: "2-digit",
     minute: "2-digit",
@@ -80,8 +84,9 @@ export function chicagoParts(date: Date) {
 
 export type DeliveryWindowCheck = { ok: true } | { ok: false; reason: string };
 
+/** Each kitchen's hours are read in its own region's time zone (HANDOFF §54 B step 3). */
 export function isValidDeliveryWindow(
-  kitchens: { name: string; hours: WeekHours }[],
+  kitchens: { name: string; hours: WeekHours; timeZone?: string | null }[],
   windowAt: Date,
   now: Date = new Date(),
   leadMinutes: number = DELIVERY_WINDOW_LEAD_MINUTES
@@ -90,15 +95,16 @@ export function isValidDeliveryWindow(
   if (windowAt.getUTCSeconds() !== 0 || windowAt.getUTCMilliseconds() !== 0) {
     return { ok: false, reason: "Delivery time must be on a 15-minute step" };
   }
-  const { weekday, hour, minute } = chicagoParts(windowAt);
-  if (minute % DELIVERY_WINDOW_STEP_MINUTES !== 0) {
+  // US zones are whole hours off UTC, so the 15-minute step is the same in all.
+  if (zonedParts(windowAt).minute % DELIVERY_WINDOW_STEP_MINUTES !== 0) {
     return { ok: false, reason: "Delivery time must be on a 15-minute step" };
   }
   if (windowAt.getTime() < now.getTime() + leadMinutes * 60_000) {
     return { ok: false, reason: `Pick a delivery time at least ${leadMinutes} minutes from now` };
   }
-  const minutes = hour * 60 + minute;
-  for (const { name, hours } of kitchens) {
+  for (const { name, hours, timeZone } of kitchens) {
+    const { weekday, hour, minute } = zonedParts(windowAt, timeZone ?? DEFAULT_TIME_ZONE);
+    const minutes = hour * 60 + minute;
     const day = hours?.[weekday];
     if (!day || day.closed) return { ok: false, reason: `${name} is closed that day` };
     const [openH, openM] = day.open.split(":").map(Number);

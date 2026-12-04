@@ -9,6 +9,7 @@ import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 import { haversineMiles } from "../../../src/lib/geo";
 import { useApprovedTeamDrivers } from "../../../src/lib/use-team-drivers";
+import { formatReadyBy } from "../../../src/lib/ready-by";
 
 type Coords = { lat: number; lng: number };
 type LocationStatus = "idle" | "requesting" | "granted" | "denied";
@@ -45,9 +46,6 @@ interface PoolBundle {
   stops: { suborder_id: string; vendor_id: string; storefront_name: string; status: string; stop_index: number; lat: number; lng: number }[];
 }
 
-function formatReadyBy(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", hour: "numeric", minute: "2-digit" });
-}
 
 const QUEUE_STATUS_LABELS: Record<string, string> = {
   claimed: "Claimed",
@@ -72,7 +70,7 @@ export default function Deliveries() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("vendors")
-        .select("id, storefront_name, region_id, regions(name, delivery_payout_split_pct, delivery_conflict_rule)")
+        .select("id, storefront_name, region_id, regions(name, delivery_payout_split_pct, delivery_conflict_rule, time_zone)")
         .eq("owner_profile_id", session!.user.id)
         .maybeSingle();
       if (error) throw error;
@@ -521,7 +519,7 @@ export default function Deliveries() {
                 </View>
                 <Text className="text-sm text-white/70">{b.stops.map((st) => st.storefront_name).join(" → ")}</Text>
                 <Text className="text-sm text-white/60">
-                  {b.ready_stop_count} of {b.stop_count} kitchens ready · food ready by {formatReadyBy(b.delivery_window_at)}
+                  {b.ready_stop_count} of {b.stop_count} kitchens ready · food ready by {formatReadyBy(b.delivery_window_at, vendor?.regions?.time_zone)}
                   {b.distanceToPickup != null ? ` · ${b.distanceToPickup.toFixed(1)} mi to nearest ready kitchen` : ""}
                 </Text>
                 <Text className="text-xs text-white/40">

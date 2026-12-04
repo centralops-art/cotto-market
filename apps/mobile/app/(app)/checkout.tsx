@@ -161,7 +161,7 @@ export default function Checkout() {
 
       {isBundle && bundle ? (
         <View className="gap-4 rounded-lg border border-white/10 p-4">
-          <Text className="text-sm text-white/60">Food ready {formatDayClock(new Date(bundle.deliveryWindowAt))}</Text>
+          <Text className="text-sm text-white/60">Food ready {formatDayClock(new Date(bundle.deliveryWindowAt), bundle.timeZone)}</Text>
           <View className="gap-1">
             {bundle.kitchens.map((k) => (
               <Row key={k.vendorId} label={k.vendorName} value={formatCents(k.subtotalCents)} />

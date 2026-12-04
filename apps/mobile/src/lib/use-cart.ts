@@ -37,7 +37,7 @@ export function useCartItems(cartId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("cart_items")
-        .select("*, menu_items(name, image_urls, vendor_id, vendors(storefront_name, hours))")
+        .select("*, menu_items(name, image_urls, vendor_id, vendors(storefront_name, hours, regions(time_zone)))")
         .eq("cart_id", cartId!)
         .order("created_at");
       if (error) throw error;

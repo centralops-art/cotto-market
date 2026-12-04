@@ -7,6 +7,7 @@ import { useKeyboardAwareScroll } from "../../../../src/lib/use-keyboard-aware-s
 import { supabase } from "../../../../src/lib/supabase";
 import { invokeFunction } from "../../../../src/lib/invoke-function";
 import { MessageThread } from "../../../../src/components/message-thread";
+import { formatReadyBy } from "../../../../src/lib/ready-by";
 import { useApprovedTeamDrivers } from "../../../../src/lib/use-team-drivers";
 import { useAuth } from "../../../../src/lib/auth-context";
 import { TopBarButton } from "../../../../src/components/top-bar-button";
@@ -60,7 +61,7 @@ export default function BundleDelivery() {
     queryFn: async () => {
       const { data: bundle, error: bundleError } = await supabase
         .from("delivery_bundles")
-        .select("id, status, delivery_window_at, delivery_address, delivery_lat, delivery_lng, delivery_instructions, route_miles")
+        .select("id, status, delivery_window_at, delivery_address, delivery_lat, delivery_lng, delivery_instructions, route_miles, regions(time_zone)")
         .eq("id", id!)
         .single();
       if (bundleError) throw bundleError;
@@ -202,8 +203,7 @@ export default function BundleDelivery() {
         </Text>
       </View>
       <Text className="text-white/60">
-        Food ready by{" "}
-        {new Date(bundle.delivery_window_at).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", hour: "numeric", minute: "2-digit" })}
+        Food ready by {formatReadyBy(bundle.delivery_window_at, bundle.regions?.time_zone)}
         {claim ? ` · your payout ${formatCents(claim.driver_payout_cents)}` : ""}
       </Text>
       <Text className="text-sm text-white/50">Pick up every kitchen in any order, then deliver everything at once.</Text>

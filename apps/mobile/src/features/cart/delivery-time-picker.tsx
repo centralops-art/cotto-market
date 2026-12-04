@@ -1,6 +1,6 @@
 import { generateDeliveryWindows, type WeekHours } from "@cotto/shared";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { addDaysYMD, chicagoTodayYMD, DAY_LABELS, formatClock } from "./time";
+import { addDaysYMD, DAY_LABELS, formatClock, todayYMD, zoneNote } from "./time";
 
 export interface DeliveryTimeUI {
   when: "asap" | "scheduled";
@@ -22,21 +22,25 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 /**
  * Delivery time (HANDOFF.md §40): ASAP by default, or a 15-minute time at
  * least 30 minutes out while the kitchen is open. A bundled order must have a
- * time (`asapAllowed` false).
+ * time (`asapAllowed` false). Times are in the kitchen's `timeZone` (§54 B).
  */
 export function DeliveryTimePicker({
   hours,
   value,
   onChange,
   asapAllowed,
+  timeZone,
 }: {
   hours: WeekHours;
+  timeZone?: string | null;
   value: DeliveryTimeUI;
   onChange: (patch: Partial<DeliveryTimeUI>) => void;
   asapAllowed: boolean;
 }) {
   const scheduled = value.when === "scheduled" || !asapAllowed;
-  const windows = scheduled ? generateDeliveryWindows([hours], addDaysYMD(chicagoTodayYMD(), value.dayOffset)) : [];
+  const windows = scheduled ? generateDeliveryWindows([hours], addDaysYMD(todayYMD(timeZone), value.dayOffset), undefined, undefined, timeZone ?? undefined)
+    : [];
+  const note = zoneNote(timeZone);
 
   return (
     <View className="gap-2">
@@ -56,14 +60,18 @@ export function DeliveryTimePicker({
             {windows.map((w) => (
               <Chip
                 key={w.toISOString()}
-                label={formatClock(w)}
+                label={formatClock(w, timeZone)}
                 selected={value.window?.getTime() === w.getTime()}
                 onPress={() => onChange({ window: w })}
               />
             ))}
           </ScrollView>
         ))}
-      {scheduled && <Text className="text-xs text-white/40">The time the kitchen has your food ready for the driver.</Text>}
+      {scheduled && (
+        <Text className="text-xs text-white/40">
+          The time the kitchen has your food ready for the driver.{note ? ` ${note}` : ""}
+        </Text>
+      )}
     </View>
   );
 }

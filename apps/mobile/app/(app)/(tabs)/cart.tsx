@@ -10,7 +10,7 @@ import { clearCart, useCartItems, useInvalidateCart, useOpenCart } from "../../.
 import { type AddressUI, emptyAddress, toDeliveryAddress } from "../../../src/features/cart/address";
 import { AddressFields } from "../../../src/features/cart/address-fields";
 import { DeliveryTimePicker, type DeliveryTimeUI } from "../../../src/features/cart/delivery-time-picker";
-import { addDaysYMD, chicagoTodayYMD, DAY_LABELS, formatClock, formatDayClock } from "../../../src/features/cart/time";
+import { addDaysYMD, DAY_LABELS, formatClock, formatDayClock, todayYMD, zoneNote } from "../../../src/features/cart/time";
 import { useBundleQuote, type QuotedBundle } from "../../../src/features/cart/use-bundle-quote";
 
 interface FulfillmentUI {
@@ -40,6 +40,8 @@ interface VendorGroup {
   vendorId: string;
   vendorName: string;
   hours: WeekHours;
+  /** Kitchen's region time zone (§54 B step 3); slots and times are in it. */
+  timeZone: string | null;
   items: CartItems;
 }
 
@@ -61,7 +63,7 @@ export default function Cart() {
   const items = itemsQuery.data ?? [];
   const vendorGroups: VendorGroup[] = Object.values(
     items.reduce<Record<string, VendorGroup>>((acc, item) => {
-      const menuItem = item.menu_items as unknown as { vendors: { storefront_name: string; hours: unknown } | null };
+      const menuItem = item.menu_items as unknown as { vendors: { storefront_name: string; hours: unknown; regions: { time_zone: string } | null } | null };
       const vendorId = item.vendor_id;
       if (!acc[vendorId]) {
         const parsedHours = weekHoursSchema.safeParse(menuItem.vendors?.hours);
@@ -69,6 +71,7 @@ export default function Cart() {
           vendorId,
           vendorName: menuItem.vendors?.storefront_name ?? "Vendor",
           hours: parsedHours.success ? parsedHours.data : defaultWeekHours(),
+          timeZone: menuItem.vendors?.regions?.time_zone ?? null,
           items: [],
         };
       }
@@ -125,7 +128,7 @@ export default function Cart() {
       for (const key of bundleTimes) {
         const candidate = new Date(key);
         for (const dayOffset of [0, 1]) {
-          const windows = generateDeliveryWindows([group.hours], addDaysYMD(chicagoTodayYMD(), dayOffset));
+          const windows = generateDeliveryWindows([group.hours], addDaysYMD(todayYMD(group.timeZone), dayOffset), undefined, undefined, group.timeZone ?? undefined);
           if (windows.some((w) => w.getTime() === candidate.getTime())) {
             time = { when: "scheduled", dayOffset, window: candidate };
             break;
@@ -284,7 +287,8 @@ export default function Cart() {
   /** One kitchen's card. Inside a bundle it has no address or checkout of its own. */
   function vendorCard(group: VendorGroup, inBundle: boolean) {
     const f = fOf(group.vendorId);
-    const slots = f.type === "pickup" ? generatePickupSlots(group.hours, addDaysYMD(chicagoTodayYMD(), f.dayOffset)) : [];
+    const slots = f.type === "pickup" ? generatePickupSlots(group.hours, addDaysYMD(todayYMD(group.timeZone), f.dayOffset), undefined, group.timeZone ?? undefined) : [];
+    const pickupZoneNote = zoneNote(group.timeZone);
 
     return (
       <View key={group.vendorId} className={`gap-3 rounded-lg p-4 ${inBundle ? "border border-white/10 bg-white/5" : "bg-white/5"}`}>
@@ -328,17 +332,19 @@ export default function Cart() {
                       className={`rounded-full border px-3 py-1.5 ${selected ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
                       onPress={() => updateFulfillment(group.vendorId, { slot })}
                     >
-                      <Text className={selected ? "text-cotto-accent" : "text-white/70"}>{formatClock(slot)}</Text>
+                      <Text className={selected ? "text-cotto-accent" : "text-white/70"}>{formatClock(slot, group.timeZone)}</Text>
                     </Pressable>
                   );
                 })}
               </ScrollView>
             )}
+            {pickupZoneNote && <Text className="text-xs text-white/50">{pickupZoneNote}</Text>}
           </View>
         ) : (
           <View className="gap-3">
             <DeliveryTimePicker
               hours={group.hours}
+              timeZone={group.timeZone}
               value={f.time}
               asapAllowed={!f.bundled}
               onChange={(patch) => updateFulfillment(group.vendorId, { time: { ...f.time, ...patch } })}
@@ -507,7 +513,7 @@ function BundleSection({
     <View className="gap-3 rounded-lg border border-cotto-accent/60 p-3">
       <View className="gap-0.5">
         <Text className="text-lg font-semibold text-cotto-accent">Bundled delivery</Text>
-        <Text className="text-sm text-white/60">Food ready {formatDayClock(windowAt)}, one driver, one delivery.</Text>
+        <Text className="text-sm text-white/60">Food ready {formatDayClock(windowAt, members[0]?.timeZone)}, one driver, one delivery.</Text>
       </View>
       {members.map((g) => renderCard(g))}
 
@@ -517,7 +523,7 @@ function BundleSection({
       {members.length < 2 ? (
         <View className="gap-2">
           <Text className="text-sm text-white/60">
-            Pick {formatClock(windowAt)} on another delivery order and turn on bundling to share one driver.
+            Pick {formatClock(windowAt, members[0]?.timeZone)} on another delivery order and turn on bundling to share one driver.
           </Text>
           {renderCheckout(members[0].vendorId, `Check out ${members[0].vendorName}`, () => onCheckoutSingle(members[0]))}
         </View>

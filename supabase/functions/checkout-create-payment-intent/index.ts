@@ -33,7 +33,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
-import { isValidDeliveryWindow, type WeekHours } from "../_shared/bundle-pricing.ts";
+import { DEFAULT_TIME_ZONE, isValidDeliveryWindow, type WeekHours, zonedParts } from "../_shared/bundle-pricing.ts";
 
 type Cents = number;
 
@@ -77,20 +77,6 @@ function metersToMiles(oneWayDistanceMeters: number): number {
   return oneWayDistanceMeters / METERS_PER_MILE;
 }
 
-const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
-
-function chicagoParts(date: Date) {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Chicago",
-    weekday: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  const parts = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
-  const weekday = (parts.weekday as string).toLowerCase() as (typeof WEEKDAY_KEYS)[number];
-  return { weekday, hour: Number(parts.hour), minute: Number(parts.minute) };
-}
 
 interface DeliveryAddress {
   line1: string;
@@ -267,7 +253,8 @@ Deno.serve(async (req) => {
       if (!fulfillment.pickupAt) return json({ error: `Pickup time is required for ${vendor.storefront_name}` }, 400);
       const requested = new Date(fulfillment.pickupAt);
       if (Number.isNaN(requested.getTime())) return json({ error: "Invalid pickup time" }, 400);
-      const { weekday, hour, minute } = chicagoParts(requested);
+      // Kitchen hours are in the kitchen's region's time zone (HANDOFF §54 B).
+      const { weekday, hour, minute } = zonedParts(requested, region.time_zone ?? DEFAULT_TIME_ZONE);
       if (minute % 15 !== 0) return json({ error: "Pickup time must be on a 15-minute slot" }, 400);
       const dayHours = (vendor.hours as Record<string, { closed: boolean; open: string; close: string }>)[weekday];
       if (!dayHours || dayHours.closed) {
@@ -291,7 +278,10 @@ Deno.serve(async (req) => {
 
       if (fulfillment.deliveryWindowAt) {
         const window = new Date(fulfillment.deliveryWindowAt);
-        const check = isValidDeliveryWindow([{ name: vendor.storefront_name, hours: vendor.hours as WeekHours }], window);
+        const check = isValidDeliveryWindow(
+          [{ name: vendor.storefront_name, hours: vendor.hours as WeekHours, timeZone: region.time_zone }],
+          window
+        );
         if (!check.ok) return json({ error: check.reason, code: "bad_delivery_time" }, 400);
         deliveryWindowAt = window.toISOString();
       }

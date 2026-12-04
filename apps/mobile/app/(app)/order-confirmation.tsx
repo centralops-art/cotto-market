@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { supabase } from "../../src/lib/supabase";
 import { PickupAddressLink } from "../../src/components/pickup-address-link";
-import { formatDayClock } from "../../src/features/cart/time";
+import { formatDateTime, formatDayClock } from "../../src/features/cart/time";
 
 interface ConfirmationSuborder {
   id: string;
@@ -13,7 +13,7 @@ interface ConfirmationSuborder {
   status: string;
   pickup_at: string | null;
   delivery_window_at: string | null;
-  vendors: { storefront_name: string } | null;
+  vendors: { storefront_name: string; regions: { time_zone: string } | null } | null;
 }
 
 /**
@@ -33,7 +33,7 @@ export default function OrderConfirmation() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select("*, vendor_suborders(*, vendors(storefront_name))")
+        .select("*, vendor_suborders(*, vendors(storefront_name, regions(time_zone)))")
         .eq("id", orderId!)
         .single();
       if (error) throw error;
@@ -48,13 +48,13 @@ export default function OrderConfirmation() {
     queryFn: async () => {
       const { data: bundle, error } = await supabase
         .from("delivery_bundles")
-        .select("id, status, delivery_window_at, charged_delivery_fee_cents, delivery_fee_cents")
+        .select("id, status, delivery_window_at, charged_delivery_fee_cents, delivery_fee_cents, regions(time_zone)")
         .eq("id", bundleId!)
         .single();
       if (error) throw error;
       const { data: stops, error: stopError } = await supabase
         .from("vendor_suborders")
-        .select("id, fulfillment, status, pickup_at, delivery_window_at, vendors(storefront_name), orders(status, total_cents)")
+        .select("id, fulfillment, status, pickup_at, delivery_window_at, vendors(storefront_name, regions(time_zone)), orders(status, total_cents)")
         .eq("delivery_bundle_id", bundleId!)
         .order("bundle_stop_index");
       if (stopError) throw stopError;
@@ -103,7 +103,7 @@ export default function OrderConfirmation() {
           <Text className="text-center text-white/70">
             {isPaid
               ? bundleId
-                ? `One driver will bring everything. Food ready ${formatDayClock(new Date(bundleQuery.data!.bundle.delivery_window_at))}.`
+                ? `One driver will bring everything. Food ready ${formatDayClock(new Date(bundleQuery.data!.bundle.delivery_window_at), bundleQuery.data!.bundle.regions?.time_zone)}.`
                 : "Thanks for your order -- you'll hear from each vendor as they prepare it."
               : "Your payment went through. We're wrapping up the order details now."}
           </Text>
@@ -123,9 +123,9 @@ export default function OrderConfirmation() {
                 <Text className="font-semibold text-white">{suborder.vendors?.storefront_name ?? "Vendor"}</Text>
                 <Text className="text-sm text-white/60">
                   {suborder.fulfillment === "pickup"
-                    ? `Pickup${suborder.pickup_at ? " at " + new Date(suborder.pickup_at).toLocaleString() : ""}`
+                    ? `Pickup${suborder.pickup_at ? " at " + formatDateTime(new Date(suborder.pickup_at), suborder.vendors?.regions?.time_zone) : ""}`
                     : suborder.delivery_window_at
-                      ? `Delivery, food ready ${formatDayClock(new Date(suborder.delivery_window_at))}`
+                      ? `Delivery, food ready ${formatDayClock(new Date(suborder.delivery_window_at), suborder.vendors?.regions?.time_zone)}`
                       : "Delivery"}
                 </Text>
                 {/* Only once paid: the address is returned to the customer of a paid order. */}
