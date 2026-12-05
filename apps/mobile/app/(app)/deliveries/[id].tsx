@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
@@ -9,6 +9,7 @@ import { MessageThread } from "../../../src/components/message-thread";
 import { useApprovedTeamDrivers } from "../../../src/lib/use-team-drivers";
 import { useAuth } from "../../../src/lib/auth-context";
 import { TopBarButton } from "../../../src/components/top-bar-button";
+import { openDirections } from "../../../src/lib/open-maps";
 
 const NEXT_ACTION: Record<string, { newStatus: string; label: string } | undefined> = {
   claimed: { newStatus: "en_route_to_pickup", label: "Heading to pickup" },
@@ -158,8 +159,7 @@ export default function DeliveryClaimDetail() {
     : { lat: suborder.delivery_lat, lng: suborder.delivery_lng, label: "the customer" };
 
   function openInMaps() {
-    if (destination.lat == null || destination.lng == null) return;
-    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}`);
+    openDirections(destination.lat, destination.lng);
   }
 
   function confirmRelease() {

@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { useAuth } from "../../src/lib/auth-context";
 import { formatDeliveryMiles, parseBundleBreakdownParam, parseCheckoutBreakdownParam } from "../../src/lib/checkout-breakdown";
 import { invokeFunction } from "../../src/lib/invoke-function";
+import { useRefreshAllCarts } from "../../src/lib/use-cart";
 import { setStripeAccount } from "../../src/lib/stripe-config";
 import { formatDayClock } from "../../src/features/cart/time";
 
@@ -51,7 +52,8 @@ export default function Checkout() {
   const bundle = useMemo(() => (isBundle ? parseBundleBreakdownParam(breakdownParam) : null), [breakdownParam, isBundle]);
   const router = useRouter();
   const { profile } = useAuth();
-  const { initPaymentSheet, presentPaymentSheet, handleNextAction } = useStripe();
+  const { initPaymentSheet, presentPaymentSheet, handleNextAction, retrievePaymentIntent } = useStripe();
+  const refreshCarts = useRefreshAllCarts();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,6 +94,13 @@ export default function Checkout() {
     return { bundleId: bundleId ?? "", dropped: names.join("|") };
   }
 
+  // Leaving for the confirmation screen: the server has taken this kitchen's
+  // items out of the cart (or will once Stripe catches up).
+  function goToConfirmation(params: ReturnType<typeof confirmationParams>) {
+    void refreshCarts();
+    router.replace({ pathname: "/(app)/order-confirmation", params });
+  }
+
   async function complete(): Promise<void> {
     const body = isBundle ? { bundleId } : { orderId };
     // One optional 3DS step per kitchen, then the final settle.
@@ -99,10 +108,7 @@ export default function Checkout() {
     for (let attempt = 0; attempt < rounds; attempt++) {
       const result = await invokeFunction<CompleteResult>("checkout-complete", body);
       if (result.status === "paid" || result.status === "processing") {
-        router.replace({
-          pathname: "/(app)/order-confirmation",
-          params: confirmationParams(result.status === "paid" ? result.droppedKitchens : undefined),
-        });
+        goToConfirmation(confirmationParams(result.status === "paid" ? result.droppedKitchens : undefined));
         return;
       }
       if (result.status === "requires_action") {
@@ -126,10 +132,18 @@ export default function Checkout() {
       }
       // awaiting_payment right after PaymentSheet succeeded: Stripe hasn't
       // caught up yet. The confirmation screen keeps checking.
-      router.replace({ pathname: "/(app)/order-confirmation", params: confirmationParams() });
+      goToConfirmation(confirmationParams());
       return;
     }
-    router.replace({ pathname: "/(app)/order-confirmation", params: confirmationParams() });
+    goToConfirmation(confirmationParams());
+  }
+
+  /** Why the sheet's payment failed, if it did. On iOS a failed card check
+   * (3DS) closes the sheet as if the customer had cancelled it, so ask Stripe. */
+  async function sheetFailureMessage(): Promise<string | null> {
+    const { paymentIntent } = await retrievePaymentIntent(clientSecret).catch(() => ({ paymentIntent: undefined }));
+    if (!paymentIntent || paymentIntent.status !== "RequiresPaymentMethod") return null;
+    return paymentIntent.lastPaymentError?.message ?? null;
   }
 
   async function pay() {
@@ -138,7 +152,9 @@ export default function Checkout() {
     try {
       const { error: presentError } = await presentPaymentSheet();
       if (presentError) {
-        if (presentError.code !== "Canceled") setError(presentError.message);
+        const failure = await sheetFailureMessage();
+        if (failure) setError(`${failure} Your card hasn't been charged. Try again or use a different card.`);
+        else if (presentError.code !== "Canceled") setError(presentError.message);
         return;
       }
       await complete();

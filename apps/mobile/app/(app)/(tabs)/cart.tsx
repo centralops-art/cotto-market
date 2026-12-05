@@ -1,7 +1,7 @@
 import { formatCents, generateDeliveryWindows, generatePickupSlots, weekHoursSchema, defaultWeekHours, type WeekHours } from "@cotto/shared";
 import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../../src/lib/supabase";
@@ -53,6 +53,8 @@ export default function Cart() {
   const cartQuery = useOpenCart();
   const itemsQuery = useCartItems(cartQuery.data?.id);
   const invalidateCart = useInvalidateCart(cartQuery.data?.id);
+  // Coming back to this tab after a checkout: show what's really left.
+  useFocusEffect(useCallback(() => invalidateCart(), [invalidateCart]));
   const [fulfillments, setFulfillments] = useState<Record<string, FulfillmentUI>>({});
   // One address for every bundled order (§40: entered once).
   const [bundleAddress, setBundleAddress] = useState<AddressUI>(emptyAddress());
@@ -207,7 +209,11 @@ export default function Cart() {
         },
       });
     },
-    onError: (err, variables) => setCheckoutError({ key: variables.vendorId, message: (err as Error).message }),
+    onError: (err, variables) => {
+      setCheckoutError({ key: variables.vendorId, message: (err as Error).message });
+      // The cart may have changed on the server (e.g. already checked out).
+      invalidateCart();
+    },
   });
 
   // One bundle: several kitchens, one driver, one delivery fee (§40).
@@ -227,7 +233,10 @@ export default function Cart() {
         params: { mode: "bundle", clientSecret: data.clientSecret, bundleId: data.bundleId, orderId: data.orderIds[0] ?? "", breakdown: JSON.stringify(data.breakdown) },
       });
     },
-    onError: (err, variables) => setCheckoutError({ key: variables.key, message: (err as Error).message }),
+    onError: (err, variables) => {
+      setCheckoutError({ key: variables.key, message: (err as Error).message });
+      invalidateCart();
+    },
   });
   const busy = checkout.isPending || bundleCheckout.isPending;
 
