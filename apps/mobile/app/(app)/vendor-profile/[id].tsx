@@ -17,6 +17,7 @@ import { useAuth } from "../../../src/lib/auth-context";
 import { CartButton } from "../../../src/components/cart-button";
 import { ReviewList } from "../../../src/components/review-list";
 import { SocialLinksRow } from "../../../src/components/social-links-row";
+import { KitchenAddress, usePublicKitchenAddress } from "../../../src/components/kitchen-address";
 import { TopBarButton } from "../../../src/components/top-bar-button";
 
 const DAY_LABELS: Record<string, string> = {
@@ -48,6 +49,9 @@ export default function VendorProfile() {
       return data;
     },
   });
+
+  // Only for kitchens that show their address (§58 group 7).
+  const addressQuery = usePublicKitchenAddress(id);
 
   const categoriesQuery = useQuery({
     queryKey: ["menu_categories", id],
@@ -174,6 +178,7 @@ export default function VendorProfile() {
       <View className="gap-1 px-6 pt-4">
         <Text className="text-3xl font-bold text-white">{vendor.storefront_name}</Text>
         {vendor.tagline && <Text className="text-white/70">{vendor.tagline}</Text>}
+        {addressQuery.data && <KitchenAddress address={addressQuery.data} accent={accent} />}
         <SocialLinksRow value={vendor.social_links} accent={accent} />
       </View>
 

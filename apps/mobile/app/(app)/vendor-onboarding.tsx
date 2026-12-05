@@ -12,7 +12,7 @@ import { ServiceAddressStep, type GeocodedAddress } from "../../src/features/ven
 import { CfpmCertStep } from "../../src/features/vendor-onboarding/cfpm-cert-step";
 import { CottageFoodStep } from "../../src/features/vendor-onboarding/cottage-food-step";
 import { StripeConnectStep } from "../../src/features/vendor-onboarding/stripe-connect-step";
-import type { BusinessBasicsInput, Database } from "@cotto/shared";
+import { effectiveShowAddress, type BusinessBasicsInput, type Database } from "@cotto/shared";
 
 type VendorUpdate = Database["public"]["Tables"]["vendors"]["Update"];
 
@@ -120,6 +120,7 @@ export default function VendorOnboarding() {
               zip: vendor.zip ?? "",
             }}
             defaultCoords={vendor.lat && vendor.lng ? { lat: vendor.lat, lng: vendor.lng } : null}
+            defaultShowAddress={effectiveShowAddress(vendor.show_address, vendor.vendor_types)}
             onBack={() => setStep(0)}
             onNext={async (values: GeocodedAddress) => {
               await patchVendor({
@@ -129,6 +130,7 @@ export default function VendorOnboarding() {
                 zip: values.zip,
                 lat: values.lat,
                 lng: values.lng,
+                show_address: values.showAddress,
               });
               setStep(2);
             }}

@@ -1,3 +1,4 @@
+import { effectiveShowAddress } from "@cotto/shared";
 import type { ServiceAddressInput, SocialLinks, StorefrontBasicsInput, ThemePalette, LayoutStyle } from "@cotto/shared";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
@@ -80,6 +81,8 @@ export default function StorefrontEditor() {
             zip: vendor.zip ?? "",
           }}
           defaultCoords={vendor.lat != null && vendor.lng != null ? { lat: vendor.lat, lng: vendor.lng } : null}
+          showAddress={effectiveShowAddress(vendor.show_address, vendor.vendor_types)}
+          onSaveShowAddress={async (value: boolean) => patchVendor({ show_address: value })}
           onSaveAddress={async (values: ServiceAddressInput & { lat: number; lng: number }) => {
             const wasWaitlisted = vendor.status === "waitlisted";
             await patchVendor({

@@ -1582,6 +1582,7 @@ export type Database = {
           region_id: string | null
           rejected_reason: string | null
           search_tsv: unknown
+          show_address: boolean | null
           slug: string
           sms_opt_in: boolean
           social_links: NonNullable<Json>
@@ -1629,6 +1630,7 @@ export type Database = {
           region_id?: string | null
           rejected_reason?: string | null
           search_tsv?: never
+          show_address?: boolean | null
           slug: string
           sms_opt_in?: boolean
           social_links?: NonNullable<Json>
@@ -1675,6 +1677,7 @@ export type Database = {
           region_id?: string | null
           rejected_reason?: string | null
           search_tsv?: never
+          show_address?: boolean | null
           slug?: string
           sms_opt_in?: boolean
           social_links?: NonNullable<Json>
@@ -1888,6 +1891,7 @@ export type Database = {
           region_id: string | null
           rejected_reason: string | null
           search_tsv: unknown
+          show_address: boolean | null
           slug: string
           sms_opt_in: boolean
           social_links: NonNullable<Json>
@@ -2126,6 +2130,21 @@ export type Database = {
           state: string
           zip: string
         }[]
+      }
+      vendor_public_address: {
+        Args: { p_vendor_id: string }
+        Returns: {
+          address_line1: string
+          city: string
+          lat: number
+          lng: number
+          state: string
+          zip: string
+        }[]
+      }
+      vendor_shows_address: {
+        Args: { p_show_address: boolean; p_vendor_types: string[] }
+        Returns: boolean
       }
       vendors_within_miles: {
         Args: { p_lat: number; p_lng: number; p_miles: number }

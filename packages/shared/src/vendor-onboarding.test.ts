@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INVALID_STATE_MESSAGE, US_STATE_CODES, isUsStateCode, serviceAddressSchema } from "./vendor-onboarding";
+import { INVALID_STATE_MESSAGE, US_STATE_CODES, effectiveShowAddress, isUsStateCode, serviceAddressSchema } from "./vendor-onboarding";
 
 const address = { addressLine1: "1 Main St", city: "Evanston", state: "IL", zip: "60201" };
 
@@ -26,5 +26,18 @@ describe("kitchen address state (any US state, HANDOFF §54 B step 5)", () => {
   it("still asks for a 2-letter code first", () => {
     const parsed = serviceAddressSchema.safeParse({ ...address, state: "Illinois" });
     expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe("Use a 2-letter state code");
+  });
+});
+
+describe("effectiveShowAddress", () => {
+  it("uses the cook's choice when made", () => {
+    expect(effectiveShowAddress(true, ["home_cook"])).toBe(true);
+    expect(effectiveShowAddress(false, ["food_truck"])).toBe(false);
+  });
+  it("defaults off only for a home-cook-only kitchen", () => {
+    expect(effectiveShowAddress(null, ["home_cook"])).toBe(false);
+    expect(effectiveShowAddress(null, ["home_cook", "food_truck"])).toBe(true);
+    expect(effectiveShowAddress(undefined, ["pop_up"])).toBe(true);
+    expect(effectiveShowAddress(null, [])).toBe(false);
   });
 });
