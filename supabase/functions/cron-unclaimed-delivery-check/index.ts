@@ -57,7 +57,7 @@ type Candidate = {
   delivery_fee_cents: number;
   tax_cents: number;
   stripe_transfer_id: string | null;
-  delivery_address: { line1?: string; city?: string; state?: string; zip?: string } | null;
+  delivery_address: { line1?: string; line2?: string; city?: string; state?: string; zip?: string } | null;
   vendors: {
     storefront_name: string;
     region_id: string;
@@ -213,7 +213,10 @@ Deno.serve(async (req) => {
         }
         if (region.dispatch_emails.length > 0 && !bundleAlreadyEmailed) {
           const addr = so.delivery_address;
-          const addrText = addr ? `${addr.line1 ?? ""}, ${addr.city ?? ""}, ${addr.state ?? ""} ${addr.zip ?? ""}`.trim() : "unknown address";
+          // Same format as deliveryAddressText in packages/shared (unit line, §58 group 5).
+          const addrText = addr
+            ? [addr.line1, addr.line2, addr.city, [addr.state, addr.zip].filter(Boolean).join(" ")].map((p) => p?.trim()).filter(Boolean).join(", ") || "unknown address"
+            : "unknown address";
           const { error: emailErr } = await sendEmail(
             resendKey,
             region.dispatch_emails,

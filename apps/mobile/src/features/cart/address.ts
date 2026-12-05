@@ -2,10 +2,13 @@
 // one shared by every bundled order (HANDOFF.md §40: a bundle's address is
 // entered once).
 
+import { DELIVERY_LINE2_MAX } from "@cotto/shared";
 import { geocodeStreetAddress } from "../../lib/geocode";
 
 export interface AddressUI {
   line1: string;
+  /** Apartment / unit (optional, HANDOFF.md §58 group 5). Not part of the map lookup. */
+  line2: string;
   city: string;
   state: string;
   zip: string;
@@ -18,7 +21,7 @@ export interface AddressUI {
 }
 
 export function emptyAddress(): AddressUI {
-  return { line1: "", city: "", state: "", zip: "", instructions: "", coords: null, matched: null, geocoding: false, error: null };
+  return { line1: "", line2: "", city: "", state: "", zip: "", instructions: "", coords: null, matched: null, geocoding: false, error: null };
 }
 
 /** The deliveryAddress body the checkout functions take. */
@@ -26,6 +29,7 @@ export function toDeliveryAddress(a: AddressUI) {
   if (!a.coords) return null;
   return {
     line1: a.line1,
+    line2: a.line2.trim().slice(0, DELIVERY_LINE2_MAX) || undefined,
     city: a.city,
     state: a.state,
     zip: a.zip,

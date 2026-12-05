@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
+import { NewMessageTag } from "../../../src/components/new-message-tag";
+import { useUnreadMessages } from "../../../src/lib/use-unread-messages";
 import { haversineMiles } from "../../../src/lib/geo";
 import { useApprovedTeamDrivers } from "../../../src/lib/use-team-drivers";
 import { formatReadyBy } from "../../../src/lib/ready-by";
@@ -57,6 +59,7 @@ const QUEUE_STATUS_LABELS: Record<string, string> = {
 export default function Deliveries() {
   const { session } = useAuth();
   const router = useRouter();
+  const unread = useUnreadMessages();
   const queryClient = useQueryClient();
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
@@ -587,6 +590,7 @@ export default function Deliveries() {
                   <Text className="text-sm text-white/60">
                     {row.stops.some((st) => st.status === "en_route_to_customer") ? "Out for delivery" : `${pickedUp} of ${row.stops.length} picked up`}
                   </Text>
+                  {unread.bundleIds.has(row.bundleId) && <NewMessageTag />}
                 </Pressable>
               );
             }
@@ -604,6 +608,7 @@ export default function Deliveries() {
                   {QUEUE_STATUS_LABELS[so.status] ?? so.status}
                   {activeClaim?.driver_display_name ? ` · ${activeClaim.driver_display_name} delivering` : ""}
                 </Text>
+                {unread.suborderIds.has(so.id) && <NewMessageTag />}
               </Pressable>
             );
           })

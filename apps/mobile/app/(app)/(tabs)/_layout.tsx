@@ -6,13 +6,14 @@ import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 import { AwningTabButton } from "../../../src/components/awning-tab-button";
 import { tabLabelSize } from "../../../src/lib/tab-label-size";
+import { useUnreadMessages } from "../../../src/lib/use-unread-messages";
 
 /** Fixed per-screen so hiding a tab can't shift another tab's color at
  * runtime -- see awning-tab-button.tsx. */
 function makeAwningButton(labelSize: number) {
-  return function awningButton(cupColor: "red" | "cream", label: string, visible = true) {
+  return function awningButton(cupColor: "red" | "cream", label: string, visible = true, badge = 0) {
     return (props: BottomTabBarButtonProps) => (
-      <AwningTabButton {...props} cupColor={cupColor} label={label} labelSize={labelSize} visible={visible} />
+      <AwningTabButton {...props} cupColor={cupColor} label={label} labelSize={labelSize} visible={visible} badge={badge} />
     );
   };
 }
@@ -61,6 +62,7 @@ export default function TabsLayout() {
   // Browse, Orders, Favorites, Cart and Account are always shown.
   const visibleTabs = 5 + (showKitchenTab ? 1 : 0) + (showDeliveriesTab ? 1 : 0);
   const awningButton = makeAwningButton(tabLabelSize(width, visibleTabs));
+  const unread = useUnreadMessages();
 
   return (
     <Tabs
@@ -70,13 +72,13 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Browse", tabBarButton: awningButton("red", "Browse") }} />
-      <Tabs.Screen name="orders" options={{ title: "Orders", tabBarButton: awningButton("cream", "Orders") }} />
+      <Tabs.Screen name="orders" options={{ title: "Orders", tabBarButton: awningButton("cream", "Orders", true, unread.tabs.orders) }} />
       <Tabs.Screen name="favorites" options={{ title: "Favorites", tabBarButton: awningButton("red", "Favorites") }} />
       <Tabs.Screen name="cart" options={{ title: "Cart", tabBarButton: awningButton("cream", "Cart") }} />
-      <Tabs.Screen name="kitchen" options={{ title: "Kitchen", tabBarButton: awningButton("red", "Kitchen", showKitchenTab) }} />
+      <Tabs.Screen name="kitchen" options={{ title: "Kitchen", tabBarButton: awningButton("red", "Kitchen", showKitchenTab, unread.tabs.kitchen) }} />
       <Tabs.Screen
         name="deliveries"
-        options={{ title: "Deliveries", tabBarButton: awningButton("cream", "Deliveries", showDeliveriesTab) }}
+        options={{ title: "Deliveries", tabBarButton: awningButton("cream", "Deliveries", showDeliveriesTab, unread.tabs.deliveries) }}
       />
       <Tabs.Screen name="account" options={{ title: "Account", tabBarButton: awningButton("red", "Account") }} />
     </Tabs>

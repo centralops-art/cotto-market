@@ -1,3 +1,4 @@
+import { deliveryAddressText } from "@cotto/shared";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
@@ -86,7 +87,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <p className="mt-1 text-sm text-muted-foreground">
               {suborder.fulfillment === "pickup"
                 ? `Pickup at ${suborder.pickup_at ? new Date(suborder.pickup_at).toLocaleString() : "--"}`
-                : `Delivery to ${(suborder.delivery_address as { line1?: string })?.line1 ?? "--"}, ${
+                : `Delivery to ${deliveryAddressText(suborder.delivery_address, { full: true }) || "--"}, ${
                     suborder.delivery_window_at ? `ready by ${new Date(suborder.delivery_window_at).toLocaleString()}` : "ASAP"
                   }`}
             </p>

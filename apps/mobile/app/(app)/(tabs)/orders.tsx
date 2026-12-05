@@ -3,6 +3,8 @@ import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
+import { NewMessageTag } from "../../../src/components/new-message-tag";
+import { useUnreadMessages } from "../../../src/lib/use-unread-messages";
 
 const STATUS_LABELS: Record<string, string> = {
   received: "Received",
@@ -21,6 +23,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function Orders() {
   const router = useRouter();
+  const unread = useUnreadMessages();
   const { profile } = useAuth();
 
   const ordersQuery = useQuery({
@@ -77,6 +80,7 @@ export default function Orders() {
                   <View className="flex-1">
                     <Text className="font-semibold text-white">{so.vendors?.storefront_name ?? "Vendor"}</Text>
                     <Text className="text-xs text-white/50">{so.fulfillment === "pickup" ? "Pickup" : "Delivery"}</Text>
+                    {unread.suborderIds.has(so.id) && <NewMessageTag />}
                   </View>
                   <View className="rounded-full bg-cotto-accent/20 px-3 py-1">
                     <Text className="text-xs font-semibold text-cotto-accent">{STATUS_LABELS[so.status] ?? so.status}</Text>

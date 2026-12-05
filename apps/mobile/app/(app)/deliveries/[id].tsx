@@ -1,3 +1,4 @@
+import { deliveryAddressText } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -214,8 +215,7 @@ export default function DeliveryClaimDetail() {
 
       {suborder.delivery_address && (
         <Text className="text-white/60">
-          Delivering to: {(suborder.delivery_address as { line1: string; city: string }).line1},{" "}
-          {(suborder.delivery_address as { city: string }).city}
+          Delivering to: {deliveryAddressText(suborder.delivery_address)}
         </Text>
       )}
       {suborder.delivery_instructions && <Text className="text-white/60">Instructions: {suborder.delivery_instructions}</Text>}
