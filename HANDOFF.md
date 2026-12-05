@@ -11,7 +11,7 @@ and what's waiting for the next build), then §54 (latest decisions).**
 - Last store build: **iOS 17 / Android vc 16** (SDK 58 + multi-state, §56),
   gate test passed on both phones (founder, 2026-12-05, §57).
 - Waiting for the next store build: PR #103 (gate test fixes, §57) and the
-  founder's UX fixes (to be supplied in a new session).
+  founder's UX fixes (§58, planned 2026-12-05, no code yet).
 - Admin (admin.cottomarket.com) and the marketing site (cottomarket.com, now
   in `apps/web`, §52/§53) are live with everything merged. One Supabase
   project serves the app, admin and site.
@@ -25,8 +25,10 @@ and what's waiting for the next build), then §54 (latest decisions).**
    next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
    **Gate test passed 2026-12-05** (§57).
-4. **Now:** the founder's UX fixes (new session), then merge PR #103 with
-   them and make one store build; quick check on both phones (§57).
+4. **Now:** the founder's UX fixes (listed and planned in §58), then merge
+   PR #103 with them and make one store build; quick check on both phones
+   (§57). Delivery Partner Agreement W-9 wording waits for the founder's
+   tax advisor (§58).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
 
 **Collaboration rules** are in §1; **architecture decisions** in §3 (don't
@@ -146,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0079 (all applied to hosted; table below stops at 0049, later ones are in §21–§54)
+## 4. Database: migrations 0001–0080 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -5779,4 +5781,122 @@ fixes.
 §54 B step 7 are still in place; decide before Stripe live whether they
 stay. Checkouts left in `pending_payment` by failed card tests (e.g. order
 e48a316c) are closed by the direct-checkout cleanup cron after 30 minutes.
+
+---
+
+## 58. Founder's UX fixes for the next build (2026-12-05; planned, no code yet)
+
+The fix list §57 was waiting for. Founder's answers are below each item.
+Plan: groups 1-2 go live without a build; groups 3-7 each get their own PR,
+merged with PR #103, dev-client test, then one store build (§57).
+
+**To be confirmed (founder's tax advisor): Delivery Partner Agreement
+W-9 / 1099 wording.** The live text (0058, 0062) still requires a W-9
+before payouts and mentions 1099 reporting. Founder first wanted it
+removed, then decided to check with the tax advisor first. **Keep the
+current text until the founder confirms.** When they do, change it the same
+way as group 1 (a versioned migration, not a one-off hosted update).
+
+**Group 1. Cottage Food disclaimer text** (database only, live at once,
+fixes old builds too). `system_settings.cottage_food_disclaimer_md` still
+says Illinois (0057 text). New text from the founder, three paragraphs:
+> Some products sold on Cotto Market are made in home kitchens under the
+> cottage food or food freedom laws of the state where the vendor operates.
+> Home kitchens are generally not inspected by state or local health
+> departments.
+>
+> Requirements for cottage food vary by state, and each vendor is
+> responsible for following the laws that apply to them. Cotto Market does
+> not independently verify the safety, quality, or legal compliance of any
+> vendor's products.
+>
+> Customers with food allergies or dietary restrictions should review
+> ingredient and allergen information carefully before ordering.
+
+Used by vendor signup (`cottage-food-step.tsx`), the customer disclaimer
+popup and the website browse page (`apps/web/browse.js`).
+**Status 2026-12-05:** `0080_cottage_food_disclaimer_all_states.sql` on
+branch `fix/cottage-food-disclaimer-all-states` (blank line between
+paragraphs; the app shows it as is, the website splits on it). Tested in
+PGlite: three paragraphs, text matches the founder's exactly, no
+"Illinois". **APPLIED to hosted 2026-12-05 (founder's OK), PR #105.**
+Checked signed out over REST (as the website reads it): the new three
+paragraphs, no "Illinois". No function deploy or app build needed.
+
+**Group 2. Admin: search and filter Vendors and Customers** (admin only).
+Search name, email, phone, ZIP. Filters: status (existing tabs), region,
+state; customers also signup date and order count. Founder approved this
+set. Today's pages: `apps/admin/src/app/dashboard/{vendors,customers}/page.tsx`.
+
+**Group 3. Quick app fixes** (one PR, app only):
+- Splash (`app/index.tsx`): remove "North Shore Chicago"; show the logo
+  instead of the "Cotto" text.
+- Browse header (`app/(app)/(tabs)/index.tsx`): the logo instead of the
+  "Cotto" text, centered.
+- Logo file: `apps/mobile/assets/cotto-logo-source.png` (founder's file,
+  1536x1024, awning "COTTO / FRESH & LOCAL" sign on a white background).
+  Crop the white margin and make it transparent for the dark background.
+- State field hint "IL" -> "State": `cart/address-fields.tsx`,
+  `storefront-editor/address-section.tsx`,
+  `vendor-onboarding/service-address-step.tsx`.
+- Delivery Partner Agreement doesn't scroll to the end on Android
+  (`delivery-onboarding/agreement-step.tsx`: a `max-h-64` ScrollView inside
+  the screen's ScrollView; needs `nestedScrollEnabled`, check iOS too).
+- Cart dish names squeezed to a few letters per line on iPhone (name,
+  stepper, price and Remove in one row). Stack: name on its own line,
+  controls below (§48 A: prefer stacking when the buttons are wide).
+
+**Group 4. Address check matches the street, not just the ZIP** (found by
+the founder 2026-12-05). All three Mapbox lookups (vendor signup, Edit
+Storefront, customer cart address in `cart/address.ts`) take
+`features[0]` whatever it is, so a made-up street in a real ZIP is
+"confirmed" at the ZIP's center. Fix: one shared helper that asks for
+`types=address`, accepts only a feature whose `place_type` is `address`
+with a house number and matching ZIP/state, shows the matched address back
+("Is this right?"), and refuses otherwise. Affects drivers (wrong pickup and
+dropoff pins) and delivery distance and fees.
+
+**Group 5. Order improvements:**
+- Apartment / unit line on the customer's delivery address (optional field,
+  `line2`). Stored in the `delivery_address` json; the checkout functions
+  (`_shared/checkout-kitchen.ts` validates `line1/city/state/zip`) must
+  pass it through; show it on checkout, order detail, and the driver's
+  delivery screens.
+- New-message alert: a badge on the order (customer and kitchen) and on
+  the Orders / Kitchen tabs when a message is unread. `messages.read_at`
+  already exists and `message-thread.tsx` sets it, so no migration.
+
+**Group 6. Delivery warnings** (one migration):
+- *Beyond the free radius:* a badge on a kitchen when the distance from
+  the customer's delivery address to the kitchen is past the region's
+  current `regions.free_delivery_miles` (read live, admin can change it).
+  Browse, storefront and cart. Without an address entered yet, use the
+  saved/last address or show nothing.
+- *No active drivers:* at checkout, if 0 drivers are on duty
+  (`vendor_delivery_profiles.on_duty`, approved) with their vendor in the
+  kitchen's region, the customer sees a note: no drivers are active right
+  now; Cotto's regional dispatch will look for one; if none is found they
+  can switch to pickup or get a refund (this is Phase 9's existing T2
+  offer, §19). The order still goes through. On payment, the region's
+  dispatch contact (`regions.dispatch_emails`) gets an **email** (not SMS:
+  A2P scope) saying delivery order(s) came in with no active driver, with a
+  link to sign in to the admin console (the order's page). Count needs a
+  SECURITY DEFINER function (driver vendors' rows aren't readable to
+  customers).
+
+**Group 7. Kitchen address shown by choice, then a cart map** (migration):
+- New `vendors` column (e.g. `show_address`), added to the column grant
+  (§46). Default **on for every kitchen except home cooks**; a home cook
+  who is also another type defaults **on**. Existing kitchens get the same
+  default by type in the migration. Cook can change it in Edit Storefront
+  and vendor signup.
+- When on: storefront shows the street address (a SECURITY DEFINER
+  function returns it only for opted-in active kitchens; 0068's column lock
+  stays). When off: today's rule (address only after a paid order, §44).
+- Cart map: **interactive (pan and zoom)**, founder's requirement, so a new
+  native module (likely `react-native-maps`: Apple Maps on iOS, Google Maps
+  on Android, which needs a Google Maps API key as an EAS secret; ask the
+  founder for it). Pins for the cart's kitchens plus the delivery address;
+  hidden-address kitchens show an approximate area, not a pin.
+  Lowest priority of the list; it can slip to the build after.
 
