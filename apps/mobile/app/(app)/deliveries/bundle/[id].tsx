@@ -2,10 +2,11 @@ import { formatCents } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../../../src/lib/supabase";
 import { invokeFunction } from "../../../../src/lib/invoke-function";
+import { openDirections } from "../../../../src/lib/open-maps";
 import { MessageThread } from "../../../../src/components/message-thread";
 import { formatReadyBy } from "../../../../src/lib/ready-by";
 import { useApprovedTeamDrivers } from "../../../../src/lib/use-team-drivers";
@@ -172,8 +173,7 @@ export default function BundleDelivery() {
   const address = bundle.delivery_address as { line1?: string; city?: string } | null;
 
   function openMaps(lat: number | null | undefined, lng: number | null | undefined) {
-    if (lat == null || lng == null) return;
-    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
+    openDirections(lat, lng);
   }
 
   function confirmRelease() {
