@@ -5879,6 +5879,35 @@ Storefront, customer cart address in `cart/address.ts`) take
 with a house number and matching ZIP/state, shows the matched address back
 ("Is this right?"), and refuses otherwise. Affects drivers (wrong pickup and
 dropoff pins) and delivery distance and fees.
+**Status 2026-12-05:** branch `fix/address-street-match`, stacked on group
+3's `fix/ux-quick-fixes` (both touch the address forms; rebase per §41
+after #107 squash-merges). `src/lib/geocode.ts`: Mapbox `types=address`,
+`autocomplete=false`, `limit=5`; accepts the first result with the same
+house number, ZIP and state **and the same street name** (abbreviations,
+directions, units and one typo in a 5+ letter word allowed; found live:
+Mapbox turned "1 Battery Park Plz" into "1 Battery Place"). Refusals say
+why: no house number; found in another ZIP or state (names it); closest
+match on another street (names it); not found. Used by the cart,
+Edit Storefront and vendor signup, which now show "Found: <address>".
+Tested: 15 unit tests from real Mapbox responses, plus a live run (IL, NY,
+FL, WI addresses; made-up street, fake number, wrong ZIP refused).
+Limits: the check is in the app only (no server re-check); an address
+Mapbox doesn't know can't be saved (message says to contact support);
+**kitchens saved before this fix may have ZIP-center pins**, nothing
+rechecks them yet.
+**Audit 2026-12-05 (read-only, hosted):** 13 kitchens with an address
+run through the new check. 10 pass, pin exactly on the matched address.
+3 fail (no data changed; addresses not recorded here, the repo is public):
+- *Deebus Mero's Kitchen* (Lower Manhattan): pin correct, but the saved
+  ZIP isn't the building's ZIP. Changing the ZIP could move it out of its
+  region (placement is by ZIP): add the real ZIP to the region first.
+- *LT Kitchen* (Lower Manhattan): pin correct, but the street text names a
+  neighborhood instead of the street, so drivers see the wrong text.
+- *Second Test Kitchen* (North Shore Chicago, active): made-up test
+  address; its pin is about a mile from anything real. Fix or unpublish
+  before launch.
+The cook can fix each in Edit Storefront once the new build is out (the
+new check then applies).
 
 **Group 5. Order improvements:**
 - Apartment / unit line on the customer's delivery address (optional field,

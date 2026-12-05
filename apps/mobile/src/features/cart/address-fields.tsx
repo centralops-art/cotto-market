@@ -6,8 +6,8 @@ export function AddressFields({ value, onChange }: { value: AddressUI; onChange:
   async function confirm() {
     onChange({ geocoding: true, error: null });
     const result = await geocodeAddress(value);
-    if ("error" in result) onChange({ geocoding: false, error: result.error });
-    else onChange({ geocoding: false, coords: result.coords });
+    if (!result.ok) onChange({ geocoding: false, coords: null, matched: null, error: result.error });
+    else onChange({ geocoding: false, coords: result.coords, matched: result.matched });
   }
 
   return (
@@ -60,6 +60,7 @@ export function AddressFields({ value, onChange }: { value: AddressUI; onChange:
           <Text className="text-white">{value.coords ? "Address confirmed" : "Confirm address"}</Text>
         )}
       </Pressable>
+      {value.coords && value.matched && <Text className="text-sm text-white/60">Found: {value.matched}</Text>}
       {value.error && <Text className="text-sm text-red-400">{value.error}</Text>}
     </View>
   );
