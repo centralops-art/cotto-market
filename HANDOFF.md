@@ -22,7 +22,8 @@ what comes next).**
    2026-12-04; dev-client test on both phones still to do (§54 A).
 2. **Multi-state framework**: steps 1-6 merged and live (#94-#100, plus
    the cron fix #98, §55). Step 7 (testing WI/NY/FL) needs the next build
-   and test regions; plan in §54 B step 7.
+   and test regions; regions made and states opened 2026-12-04, testers
+   next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 on TestFlight,
    Android vc 16 on Play internal. **Now: gate test** on both phones:
    §50's list, §49's Discord card, §54's SDK checks, §54 B step 7.
@@ -5627,6 +5628,19 @@ the cart address `IL` placeholder. `America/Chicago` is used in
       Florida Panhandle by adding ZIPs). Then States > WI / NY / FL: check
       the tax ID label, leave the format empty (any value) unless the advisor
       gives one, leave the retail delivery fee off, open the state.
+
+   **b and c DONE 2026-12-04 (founder OK, ZIPs from the founder):** testers
+   use iOS 17 (TestFlight) / vc 16 (Play internal), §56. Applied by SQL the
+   way the admin form does (settings copied from North Shore Chicago; audit
+   entries say "via Claude Code"):
+   - Lower Manhattan (NY, Eastern): 10004 10005 10007 10013 10038 10280 10282
+   - Fort Lauderdale (FL, Eastern): 33301 33304 33305 33308 33309 33311-33316
+   - Florida Panhandle (FL, Eastern) gained 32305 and 32307 (now 32304-32307
+     minus 32306)
+   - Racine & Kenosha (WI, Central): 53140 53143 53144 53402-53406 53408 53410
+   - WI, NY and FL opened. No kitchens were in those ZIPs, so none were
+     released or emailed. Tax ID formats empty, retail delivery fee off.
+   Dispatch contact and fees are North Shore Chicago's (the founder).
 
    *Per test state (cook tester):*
    1. Sign up as a cook with the test-state address: address accepted, no
