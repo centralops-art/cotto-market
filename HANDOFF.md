@@ -148,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0079 (all applied to hosted; table below stops at 0049, later ones are in §21–§54)
+## 4. Database: migrations 0001–0080 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -5819,8 +5819,9 @@ popup and the website browse page (`apps/web/browse.js`).
 branch `fix/cottage-food-disclaimer-all-states` (blank line between
 paragraphs; the app shows it as is, the website splits on it). Tested in
 PGlite: three paragraphs, text matches the founder's exactly, no
-"Illinois". **Not applied to hosted yet** (needs the founder's OK, then
-`db push`; no function deploy or app build needed).
+"Illinois". **APPLIED to hosted 2026-12-05 (founder's OK), PR #105.**
+Checked signed out over REST (as the website reads it): the new three
+paragraphs, no "Illinois". No function deploy or app build needed.
 
 **Group 2. Admin: search and filter Vendors and Customers** (admin only).
 Search name, email, phone, ZIP. Filters: status (existing tabs), region,
