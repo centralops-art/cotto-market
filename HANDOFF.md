@@ -23,7 +23,8 @@ what comes next).**
 2. **Multi-state framework**: steps 1-6 merged and live (#94-#100, plus
    the cron fix #98, §55). Step 7 (testing WI/NY/FL) needs the next build
    and test regions; plan in §54 B step 7.
-3. **Next EAS build** from `main` (SDK 58 + multi-state). Gate test:
+3. **EAS build done 2026-12-04** (§56): iOS build 17 on TestFlight,
+   Android vc 16 on Play internal. **Now: gate test** on both phones:
    §50's list, §49's Discord card, §54's SDK checks, §54 B step 7.
    (§51 item 12 is superseded: other states are now accepted.)
 4. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
@@ -5680,3 +5681,34 @@ use the same vault key; confirm their first run on 2026-12-05.
 To recheck: `select status_code, created from net._http_response order by id
 desc`.
 **For new server-only functions: call `requireServiceRole` first.**
+
+## 56. First SDK 58 production build (2026-12-04, PR #101)
+
+*Result:* iOS build 17 submitted to TestFlight; Android versionCode 16
+submitted to the Play internal track. Both submissions finished with no
+errors. Built from `fix/stripe-081-build` (now merged as #101), so main
+matches what shipped.
+
+*What broke:* Stripe RN 0.81 (pulled in by the SDK 58 upgrade, #93) and one
+pnpm hoisting gap. Dev builds skip every step that failed, so the dev build
+didn't catch them. Numbers burned: iOS 15-16, Android vc 13-15 (none reached
+a store).
+1. **iOS pod install:** Stripe now resolves its iOS SDK through Swift Package
+   Manager, which needs dynamic frameworks. Fix: `disableSPM: true` on the
+   Stripe plugin in `app.json` (CocoaPods, as before). Stripe calls CocoaPods
+   deprecated; moving to `useFrameworks: "dynamic"` is a later build of its
+   own.
+2. **Release JS bundle (both):** `Cannot find module
+   '@babel/plugin-transform-react-jsx'`. nativewind/babel uses it without
+   declaring it, and Babel resolves it from `apps/mobile`. Local pnpm's
+   hidden hoist exposed it; EAS (pnpm 11.28) didn't. Fix: pinned
+   devDependency in `apps/mobile/package.json`. To reproduce locally, move
+   `node_modules/.pnpm/node_modules/<pkg>` aside and run
+   `npx expo export --platform ios --clear`.
+3. **Android release lint and R8:** Stripe compiles against its optional
+   push-provisioning library, which needs a private Google artifact
+   (`play-services-tapandpay`). Fix: `plugins/withStripeAndroidRelease.js`
+   turns off release lint (`checkReleaseBuilds false`) and adds
+   `-dontwarn com.stripe.android.pushProvisioning.**`. Cotto doesn't use
+   push provisioning. No Android SDK on the dev PC, so Android release
+   fixes only get tested on EAS.
