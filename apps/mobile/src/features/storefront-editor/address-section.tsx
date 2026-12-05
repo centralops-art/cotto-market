@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { serviceAddressSchema, type ServiceAddressInput } from "@cotto/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
 import { geocodeStreetAddress } from "../../lib/geocode";
+import { ShowAddressChoice } from "./show-address-choice";
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 
@@ -11,9 +12,32 @@ interface Props {
   defaultValues: ServiceAddressInput;
   defaultCoords: { lat: number; lng: number } | null;
   onSaveAddress: (values: ServiceAddressInput & { lat: number; lng: number }) => Promise<void>;
+  showAddress: boolean;
+  onSaveShowAddress: (value: boolean) => Promise<void>;
 }
 
-export function AddressSection({ defaultValues, defaultCoords, onSaveAddress }: Props) {
+export function AddressSection({ defaultValues, defaultCoords, onSaveAddress, showAddress, onSaveShowAddress }: Props) {
+  const [show, setShow] = useState(showAddress);
+  const [savingShow, setSavingShow] = useState(false);
+  const [showError, setShowError] = useState<string | null>(null);
+  // The default follows the vendor types until the cook picks, so keep in step.
+  useEffect(() => setShow(showAddress), [showAddress]);
+
+  async function changeShowAddress(value: boolean) {
+    const before = show;
+    setShow(value);
+    setShowError(null);
+    setSavingShow(true);
+    try {
+      await onSaveShowAddress(value);
+    } catch (err) {
+      setShow(before);
+      setShowError((err as Error).message);
+    } finally {
+      setSavingShow(false);
+    }
+  }
+
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(defaultCoords);
   const [geocoding, setGeocoding] = useState(false);
   const [matched, setMatched] = useState<string | null>(null);
@@ -194,6 +218,9 @@ export function AddressSection({ defaultValues, defaultCoords, onSaveAddress }: 
       >
         {saving ? <ActivityIndicator color="#fff" /> : <Text className="font-semibold text-white">Save address</Text>}
       </Pressable>
+
+      <ShowAddressChoice value={show} onChange={(v) => void changeShowAddress(v)} disabled={savingShow} />
+      {showError && <Text className="text-red-400">{showError}</Text>}
     </View>
   );
 }

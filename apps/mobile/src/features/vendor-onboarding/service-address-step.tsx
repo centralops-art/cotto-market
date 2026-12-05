@@ -4,22 +4,26 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
 import { geocodeStreetAddress } from "../../lib/geocode";
+import { ShowAddressChoice } from "../storefront-editor/show-address-choice";
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 
 export interface GeocodedAddress extends ServiceAddressInput {
   lat: number;
   lng: number;
+  showAddress: boolean;
 }
 
 interface Props {
   defaultValues: ServiceAddressInput;
   defaultCoords?: { lat: number; lng: number } | null;
+  defaultShowAddress: boolean;
   onNext: (values: GeocodedAddress) => Promise<void>;
   onBack: () => void;
 }
 
-export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBack }: Props) {
+export function ServiceAddressStep({ defaultValues, defaultCoords, defaultShowAddress, onNext, onBack }: Props) {
+  const [showAddress, setShowAddress] = useState(defaultShowAddress);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(defaultCoords ?? null);
   const [geocoding, setGeocoding] = useState(false);
   const [matched, setMatched] = useState<string | null>(null);
@@ -63,7 +67,7 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
     }
     setFormError(null);
     try {
-      await onNext({ ...values, ...coords });
+      await onNext({ ...values, ...coords, showAddress });
     } catch (err) {
       setFormError((err as Error).message);
     }
@@ -171,6 +175,8 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
       )}
 
       {coords && matched && <Text className="text-sm text-white/60">Found: {matched}</Text>}
+      <ShowAddressChoice value={showAddress} onChange={setShowAddress} />
+
       {formError && <Text className="text-red-400">{formError}</Text>}
 
       <View className="flex-row gap-3">

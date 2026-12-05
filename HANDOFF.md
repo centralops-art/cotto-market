@@ -148,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0080 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
+## 4. Database: migrations 0001–0081 (all applied to hosted except 0081, see §58 group 7; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -6021,3 +6021,21 @@ check would disagree with the fee near the edge. No migration.
   hidden-address kitchens show an approximate area, not a pin.
   Lowest priority of the list; it can slip to the build after.
 
+**Status 2026-12-05, part A (address choice) in a PR, not merged:**
+- `0081_vendor_show_address.sql`: nullable `vendors.show_address` (null =
+  default by type, so existing kitchens need no backfill), granted for
+  select; `vendor_shows_address(show, types)` holds the rule (same as
+  `effectiveShowAddress` in `packages/shared`); `vendor_public_address(id)`
+  (SECURITY DEFINER) returns the street, city, state, ZIP and coordinates
+  only for an active, non-deleted kitchen that shows its address. Tested
+  in PGlite: home-cook-only hidden, home cook + food truck shown, the cook's
+  choice wins, pending kitchens hidden, anon still can't read
+  `address_line1` directly.
+- App: "Show my street address to customers" switch in Edit Storefront
+  (saves at once) and in the signup address step (saved with the address).
+  The storefront and the cook's preview show the address with a
+  Directions link (Google Maps, same as the driver screens).
+- **Apply 0081 to hosted before any dev client or build with this code**
+  (the storefront calls `vendor_public_address`; without it the address
+  just doesn't show, nothing breaks).
+- Part B (cart map) not started: needs the founder's Google Maps API key.

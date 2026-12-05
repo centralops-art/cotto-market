@@ -63,3 +63,12 @@ export const cottageFoodAgreementSchema = z.object({
   agreed: z.boolean().refine((v) => v === true, "You must accept the cottage food law agreement to continue"),
 });
 export type CottageFoodAgreementInput = z.infer<typeof cottageFoodAgreementSchema>;
+
+// Is the kitchen's street address shown to customers (HANDOFF.md §58 group 7)?
+// showAddress is null until the cook chooses: then every kitchen shows it
+// except a home-cook-only one. Same rule as vendor_shows_address (0081).
+export function effectiveShowAddress(showAddress: boolean | null | undefined, vendorTypes: readonly string[] | null | undefined): boolean {
+  if (showAddress != null) return showAddress;
+  const types = vendorTypes ?? [];
+  return !types.every((t) => t === "home_cook");
+}
