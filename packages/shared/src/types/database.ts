@@ -1782,6 +1782,16 @@ export type Database = {
       }
       can_view_pool_bundle: { Args: { b_id: string }; Returns: boolean }
       can_view_pool_suborder: { Args: { so_id: string }; Returns: boolean }
+      cart_map_kitchens: {
+        Args: { p_cart_id: string }
+        Returns: {
+          exact: boolean
+          lat: number
+          lng: number
+          storefront_name: string
+          vendor_id: string
+        }[]
+      }
       claim_delivery: {
         Args: { delivering_member_id?: string; so_id: string }
         Returns: {

@@ -10,6 +10,7 @@ import { clearCart, useCartItems, useInvalidateCart, useOpenCart } from "../../.
 import { type AddressUI, emptyAddress, toDeliveryAddress } from "../../../src/features/cart/address";
 import { AddressFields } from "../../../src/features/cart/address-fields";
 import { DeliveryZoneNotes } from "../../../src/features/cart/delivery-zone-notes";
+import { CartMap } from "../../../src/features/cart/cart-map";
 import { DeliveryTimePicker, type DeliveryTimeUI } from "../../../src/features/cart/delivery-time-picker";
 import { addDaysYMD, DAY_LABELS, formatClock, formatDayClock, todayYMD, zoneNote } from "../../../src/features/cart/time";
 import { useBundleQuote, type QuotedBundle } from "../../../src/features/cart/use-bundle-quote";
@@ -60,6 +61,8 @@ export default function Cart() {
   const [checkoutError, setCheckoutError] = useState<{ key: string; message: string } | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [clearing, setClearing] = useState(false);
+  // A finger on the cart map: let the map pan instead of the cart scrolling.
+  const [mapGesture, setMapGesture] = useState(false);
 
   const items = itemsQuery.data ?? [];
   const vendorGroups: VendorGroup[] = Object.values(
@@ -415,6 +418,18 @@ export default function Cart() {
     );
   }
 
+  // Confirmed delivery addresses, for the map (one pin each).
+  const deliveryPoints = Array.from(
+    new Map(
+      vendorGroups
+        .map((g) => fOf(g.vendorId))
+        .filter((f) => f.type === "delivery")
+        .map((f) => (f.bundled ? bundleAddress : f.address).coords)
+        .filter((c): c is { lat: number; lng: number } => !!c)
+        .map((c) => [`${c.lat},${c.lng}`, c] as const)
+    ).values()
+  );
+
   // Bundled orders move together: each bundle renders where its first order sits.
   const rendered = new Set<string>();
   const sections = vendorGroups.map((group) => {
@@ -431,6 +446,7 @@ export default function Cart() {
       onScroll={keyboard.onScroll}
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={!mapGesture}
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 96 + keyboard.keyboardHeight, gap: 20 }}
     >
@@ -453,6 +469,15 @@ export default function Cart() {
             </Pressable>
           ))}
       </View>
+
+      {vendorGroups.length > 0 && (
+        <CartMap
+          cartId={cartQuery.data?.id}
+          vendorIds={vendorGroups.map((g) => g.vendorId)}
+          deliveryPoints={deliveryPoints}
+          onGestureChange={setMapGesture}
+        />
+      )}
 
       {vendorGroups.length === 0 ? <Text className="text-white/60">Your cart is empty. Add a dish from a vendor's storefront.</Text> : sections}
 
