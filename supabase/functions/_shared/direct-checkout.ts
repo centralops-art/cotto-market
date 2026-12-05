@@ -18,6 +18,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type Stripe from "npm:stripe@17";
 import { recordTaxTransaction } from "./stripe-tax.ts";
+import { alertDispatchIfNoDriver } from "./dispatch-alert.ts";
 import { cancelDeliveryBundle, settleDeliveryBundle, type BundleSettleResult } from "./bundle-checkout.ts";
 
 export type SettleResult =
@@ -307,6 +308,10 @@ export async function finalizeDirectOrder(
   }
 
   await sendConfirmationEmails(service, order, suborder);
+
+  // No driver on duty in the region: tell dispatch now (§58 group 6).
+  // Best-effort, never throws; once per order or bundle.
+  await alertDispatchIfNoDriver(service, suborder);
 }
 
 async function sendConfirmationEmails(
