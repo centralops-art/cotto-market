@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { supabase } from "./supabase";
 import { useAuth } from "./auth-context";
 
@@ -124,11 +125,26 @@ export async function addToCart(
 export function useInvalidateCart(cartId: string | undefined) {
   const queryClient = useQueryClient();
   const { profile } = useAuth();
-  return () => {
+  const profileId = profile?.id;
+  // Stable between renders, so screens can use it in effect dependencies.
+  return useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["cart_items", cartId] });
     queryClient.invalidateQueries({ queryKey: ["cart_item_count", cartId] });
-    queryClient.invalidateQueries({ queryKey: ["cart_badge_count", profile?.id] });
-  };
+    queryClient.invalidateQueries({ queryKey: ["cart_badge_count", profileId] });
+  }, [queryClient, cartId, profileId]);
+}
+
+/** Reloads every cart query, whatever cart it's for. Checkout removes a
+ * kitchen's items on the server, so screens still showing them must reload
+ * (a tab stays mounted, so it won't refetch on its own). */
+export function useRefreshAllCarts() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      ["cart", "cart_items", "cart_item_count", "cart_badge_count"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })
+      )
+    );
 }
 
 /** Deletes every item in the cart (used by the "Clear cart" action). */
