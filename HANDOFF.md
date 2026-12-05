@@ -25,8 +25,8 @@ and what's waiting for the next build), then §54 (latest decisions).**
    next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
    **Gate test passed 2026-12-05** (§57).
-4. **Now:** the founder's UX fixes (§58; groups 1-5 merged, server parts
-   live; groups 6-7 next), then merge PR #103 with them and make one store build; quick check on both phones
+4. **Now:** the founder's UX fixes (§58; groups 1-6 merged, server parts
+   live; group 7 next), then merge PR #103 with them and make one store build; quick check on both phones
    (§57). Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
@@ -148,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0081 (all applied to hosted except 0081, see §58 group 7; table below stops at 0049, later ones are in §21–§58)
+## 4. Database: migrations 0001–0081 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -5964,7 +5964,13 @@ bundle 400 (missing input), cron 403 (service role only). pg_cron's
   SECURITY DEFINER function (driver vendors' rows aren't readable to
   customers).
 
-**Group 6 status 2026-12-05:** branch `feat/delivery-warnings` (PR #111).
+**Group 6 status 2026-12-05: PR #111 MERGED; all six functions DEPLOYED
+2026-12-05 from `main` (founder's OK).** Smoke check: no login gets 401 on
+the four app/cron functions; with the anon key, zone check 401 "Not signed
+in", checkout-complete and create-bundle 400 (input), cleanup cron 403;
+both webhooks answer "Missing stripe-signature header" (400) with or
+without a token, so `--no-verify-jwt` held. pg_cron's 21:10 UTC runs after
+the deploy (incl. `cron-direct-checkout-cleanup`): all 200.
 Built as an edge function instead of the planned SQL function: checkout
 bills on **driving** distance (Mapbox Directions), and a straight-line
 check would disagree with the fee near the edge. No migration.
@@ -6015,7 +6021,12 @@ check would disagree with the fee near the edge. No migration.
   hidden-address kitchens show an approximate area, not a pin.
   Lowest priority of the list; it can slip to the build after.
 
-**Status 2026-12-05, part A (address choice) in a PR, not merged:**
+**Status 2026-12-05, part A (address choice): PR #113 MERGED, 0081 APPLIED to hosted.**
+Checked on hosted: 8 active kitchens show their address (the function
+returns it), 2 active home-cook-only kitchens are hidden; drafts and
+unpublished kitchens never return one; anon can read `show_address` and
+call the function but still can't select `address_line1`. Not yet tried
+on a phone.
 - `0081_vendor_show_address.sql`: nullable `vendors.show_address` (null =
   default by type, so existing kitchens need no backfill), granted for
   select; `vendor_shows_address(show, types)` holds the rule (same as
@@ -6029,7 +6040,4 @@ check would disagree with the fee near the edge. No migration.
   (saves at once) and in the signup address step (saved with the address).
   The storefront and the cook's preview show the address with a
   Directions link (Google Maps, same as the driver screens).
-- **Apply 0081 to hosted before any dev client or build with this code**
-  (the storefront calls `vendor_public_address`; without it the address
-  just doesn't show, nothing breaks).
 - Part B (cart map) not started: needs the founder's Google Maps API key.
