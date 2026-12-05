@@ -35,6 +35,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
 import { DEFAULT_TIME_ZONE, isValidDeliveryWindow, type WeekHours, zonedParts } from "../_shared/bundle-pricing.ts";
 import { loadRetailDeliveryFee, NO_RDF } from "../_shared/retail-delivery-fee.ts";
+import { storedDeliveryAddress } from "../_shared/delivery-address.ts";
 
 type Cents = number;
 
@@ -81,6 +82,7 @@ function metersToMiles(oneWayDistanceMeters: number): number {
 
 interface DeliveryAddress {
   line1: string;
+  line2?: string;
   city: string;
   state: string;
   zip: string;
@@ -274,7 +276,8 @@ Deno.serve(async (req) => {
       if (!addr || !addr.line1 || !addr.city || !addr.state || !addr.zip || addr.lat == null || addr.lng == null) {
         return json({ error: `Delivery address is required for ${vendor.storefront_name}` }, 400);
       }
-      deliveryAddress = addr;
+      // Only the known fields are stored, plus the optional unit line (§58 group 5).
+      deliveryAddress = storedDeliveryAddress(addr);
       taxAddress = { line1: addr.line1, city: addr.city, state: addr.state, zip: addr.zip };
 
       if (fulfillment.deliveryWindowAt) {

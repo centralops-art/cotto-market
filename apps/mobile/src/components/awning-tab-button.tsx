@@ -22,6 +22,8 @@ type Props = BottomTabBarButtonProps & {
    * project previously hid role-gated tabs (Kitchen/Deliveries). Defaults
    * to true. */
   visible?: boolean;
+  /** Unread messages for this tab (HANDOFF.md §58 group 5); 0 shows nothing. */
+  badge?: number;
 };
 
 /** Bottom-tab button colored like one stripe of the site's awning (same
@@ -37,6 +39,7 @@ export function AwningTabButton({
   label,
   labelSize,
   visible = true,
+  badge = 0,
   accessibilityState,
   style,
   onPress,
@@ -54,7 +57,7 @@ export function AwningTabButton({
       {...rest}
       onPress={onPress}
       accessibilityState={accessibilityState}
-      accessibilityLabel={label}
+      accessibilityLabel={badge > 0 ? `${label}, ${badge} new ${badge === 1 ? "message" : "messages"}` : label}
       style={style}
       className="flex-1 items-center justify-center bg-awning-brown px-px py-1.5"
     >
@@ -79,6 +82,16 @@ export function AwningTabButton({
         >
           {label}
         </Text>
+        {badge > 0 && (
+          <View
+            className="absolute right-0.5 top-0.5 min-w-[16px] items-center justify-center rounded-full border border-awning-brown bg-cotto-accent px-1"
+            style={{ height: 16 }}
+          >
+            <Text allowFontScaling={false} className="text-[10px] font-bold leading-[12px] text-white">
+              {badge > 9 ? "9+" : badge}
+            </Text>
+          </View>
+        )}
       </View>
     </Pressable>
   );

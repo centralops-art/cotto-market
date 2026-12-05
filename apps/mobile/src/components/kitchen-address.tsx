@@ -1,0 +1,52 @@
+import { useQuery } from "@tanstack/react-query";
+import { Linking, Pressable, Text, View } from "react-native";
+import { supabase } from "../lib/supabase";
+
+// A kitchen's street address on its storefront, only when the cook shows it
+// (HANDOFF.md §58 group 7). vendor_public_address (0081) returns nothing for
+// a kitchen that keeps its address private.
+
+export interface KitchenAddressValue {
+  address_line1: string;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+export function usePublicKitchenAddress(vendorId: string | undefined) {
+  return useQuery({
+    queryKey: ["vendor_public_address", vendorId],
+    enabled: !!vendorId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("vendor_public_address", { p_vendor_id: vendorId! });
+      if (error) throw error;
+      return (data?.[0] ?? null) as KitchenAddressValue | null;
+    },
+  });
+}
+
+export function KitchenAddress({ address, accent }: { address: KitchenAddressValue; accent: string }) {
+  const cityLine = [address.city, [address.state, address.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const destination =
+    address.lat != null && address.lng != null
+      ? `${address.lat},${address.lng}`
+      : encodeURIComponent(`${address.address_line1}, ${cityLine}`);
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      <View className="flex-1">
+        <Text className="text-white/70">{address.address_line1}</Text>
+        {cityLine ? <Text className="text-white/70">{cityLine}</Text> : null}
+      </View>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Directions to this kitchen"
+        hitSlop={8}
+        onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${destination}`)}
+      >
+        <Text style={{ color: accent }}>Directions</Text>
+      </Pressable>
+    </View>
+  );
+}

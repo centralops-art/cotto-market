@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth-context";
+import { UNREAD_MESSAGES_KEY } from "../lib/use-unread-messages";
 
 /** Simple per-suborder message thread, shared by the cook's Kitchen detail
  * screen and the customer's order-tracking detail screen. RLS (migration
@@ -35,7 +36,11 @@ export function MessageThread({ vendorSuborderId, otherProfileId }: { vendorSubo
       const { error } = await supabase.from("messages").update({ read_at: new Date().toISOString() }).in("id", ids);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["messages", vendorSuborderId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["messages", vendorSuborderId] });
+      // Clear the tab and list badges right away (HANDOFF.md §58 group 5).
+      queryClient.invalidateQueries({ queryKey: [UNREAD_MESSAGES_KEY] });
+    },
   });
 
   useEffect(() => {

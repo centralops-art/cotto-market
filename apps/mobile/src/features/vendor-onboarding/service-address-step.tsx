@@ -3,24 +3,30 @@ import { serviceAddressSchema, type ServiceAddressInput } from "@cotto/shared";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
+import { geocodeStreetAddress } from "../../lib/geocode";
+import { ShowAddressChoice } from "../storefront-editor/show-address-choice";
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 
 export interface GeocodedAddress extends ServiceAddressInput {
   lat: number;
   lng: number;
+  showAddress: boolean;
 }
 
 interface Props {
   defaultValues: ServiceAddressInput;
   defaultCoords?: { lat: number; lng: number } | null;
+  defaultShowAddress: boolean;
   onNext: (values: GeocodedAddress) => Promise<void>;
   onBack: () => void;
 }
 
-export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBack }: Props) {
+export function ServiceAddressStep({ defaultValues, defaultCoords, defaultShowAddress, onNext, onBack }: Props) {
+  const [showAddress, setShowAddress] = useState(defaultShowAddress);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(defaultCoords ?? null);
   const [geocoding, setGeocoding] = useState(false);
+  const [matched, setMatched] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
     control,
@@ -37,26 +43,18 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
       setFormError(parsed.error.issues[0]?.message ?? "Fill in the address fields first.");
       return;
     }
-    if (!MAPBOX_TOKEN) {
-      setFormError("Mapbox isn't configured yet -- ask the founder to add EXPO_PUBLIC_MAPBOX_TOKEN.");
-      return;
-    }
+    // Street-level match only: house number, ZIP and state must agree
+    // (lib/geocode.ts, HANDOFF.md §58 group 4).
     setGeocoding(true);
     try {
-      const query = encodeURIComponent(`${addressLine1}, ${city}, ${state} ${zip}`);
-      const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${query}.json?access_token=${MAPBOX_TOKEN}&limit=1&country=us`
-      );
-      const json = await res.json();
-      const feature = json.features?.[0];
-      if (!feature) {
-        setFormError("Couldn't find that address. Double check it and try again.");
+      const result = await geocodeStreetAddress({ line1: addressLine1, city, state, zip });
+      if (!result.ok) {
+        setCoords(null);
+        setFormError(result.error);
         return;
       }
-      const [lng, lat] = feature.center as [number, number];
-      setCoords({ lat, lng });
-    } catch {
-      setFormError("Couldn't reach Mapbox. Check your connection and try again.");
+      setCoords(result.coords);
+      setMatched(result.matched);
     } finally {
       setGeocoding(false);
     }
@@ -69,7 +67,7 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
     }
     setFormError(null);
     try {
-      await onNext({ ...values, ...coords });
+      await onNext({ ...values, ...coords, showAddress });
     } catch (err) {
       setFormError((err as Error).message);
     }
@@ -126,8 +124,8 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
           name="state"
           render={({ field: { onChange, onBlur, value } }) => (
             <TextInput
-              className="w-16 rounded-lg bg-white/10 px-4 py-3 text-white"
-              placeholder="IL"
+              className="w-20 rounded-lg bg-white/10 px-3 py-3 text-white"
+              placeholder="State"
               placeholderTextColor="#9CA3AF"
               autoCapitalize="characters"
               maxLength={2}
@@ -175,6 +173,9 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
       {staticMapUrl && (
         <Image source={{ uri: staticMapUrl }} className="h-48 w-full rounded-lg" resizeMode="cover" />
       )}
+
+      {coords && matched && <Text className="text-sm text-white/60">Found: {matched}</Text>}
+      <ShowAddressChoice value={showAddress} onChange={setShowAddress} />
 
       {formError && <Text className="text-red-400">{formError}</Text>}
 

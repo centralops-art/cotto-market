@@ -1,18 +1,17 @@
 # Cotto Marketplace — Handoff
 
-Last updated: 2026-12-04. **Start here, then read §54 (latest decisions and
-what comes next).**
+Last updated: 2026-12-05. **Start here, then read §57 (gate test results
+and what's waiting for the next build), then §54 (latest decisions).**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
   kitchen privacy (§44-§48), **bundled + scheduled delivery** (§40) and the
   **region framework** (§50) are all on `main` and on the hosted project
   (migrations 0001-0076 applied). Everything is still on **Stripe test mode**.
-- Last store build: **iOS 14 / Android vc 12** (bundling), gate test passed
-  on both phones (founder, confirmed 2026-12-04).
-- On `main` since that build, not yet in a store build: region framework app
-  part (§50 step 5), vendor type editor (#80), vendor Discord card (§49),
-  Illinois-only kitchen check (§51).
+- Last store build: **iOS 17 / Android vc 16** (SDK 58 + multi-state, §56),
+  gate test passed on both phones (founder, 2026-12-05, §57).
+- Waiting for the next store build: PR #103 (gate test fixes, §57) and the
+  founder's UX fixes (§58, planned 2026-12-05, no code yet).
 - Admin (admin.cottomarket.com) and the marketing site (cottomarket.com, now
   in `apps/web`, §52/§53) are live with everything merged. One Supabase
   project serves the app, admin and site.
@@ -24,11 +23,13 @@ what comes next).**
    the cron fix #98, §55). Step 7 (testing WI/NY/FL) needs the next build
    and test regions; regions made and states opened 2026-12-04, testers
    next (§54 B step 7).
-3. **EAS build done 2026-12-04** (§56): iOS build 17 on TestFlight,
-   Android vc 16 on Play internal. **Now: gate test** on both phones:
-   §50's list, §49's Discord card, §54's SDK checks, §54 B step 7.
-   (§51 item 12 is superseded: other states are now accepted.)
-4. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
+3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
+   **Gate test passed 2026-12-05** (§57).
+4. **Now:** the founder's UX fixes (§58; groups 1-6 merged, server parts
+   live; group 7 next), then merge PR #103 with them and make one store build; quick check on both phones
+   (§57). Delivery Partner Agreement W-9 wording waits for the founder's
+   tax advisor (§58).
+5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
 
 **Collaboration rules** are in §1; **architecture decisions** in §3 (don't
 re-litigate). Dev environment gotchas (Windows, pnpm.cmd, Deno, stacked PRs):
@@ -147,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0079 (all applied to hosted; table below stops at 0049, later ones are in §21–§54)
+## 4. Database: migrations 0001–0082 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -5726,3 +5727,340 @@ a store).
    `-dontwarn com.stripe.android.pushProvisioning.**`. Cotto doesn't use
    push provisioning. No Android SDK on the dev PC, so Android release
    fixes only get tested on EAS.
+
+---
+
+## 57. Gate test on iOS 17 / Android vc 16 passed (2026-12-05)
+
+*Result:* founder ran the full gate test on both phones (§50's list, §49's
+Discord card, §54's SDK checks, §54 B step 7 for WI/NY/FL): **all passed**.
+Two bugs and two other issues came up along the way; their fixes are in
+**PR #103** (branch `fix/checkout-gate-findings`, open, not merged). The
+founder also has some minor UX fixes, to be supplied in a new session.
+**Plan (founder, 2026-12-05):** do those UX fixes, merge them with PR #103,
+then one store build. Stripe stays in test mode until after that build.
+
+*Findings and fixes (all in PR #103 unless noted):*
+1. **Android: "There's nothing from this kitchen in your cart" on retry.**
+   A kitchen's order had already been paid (the server had removed its
+   items), but the Cart tab still showed them because tabs stay mounted
+   and don't refetch. Fix: the Cart tab refetches when it comes into view
+   (`useFocusEffect`), after a failed checkout, and every cart query is
+   refreshed after a successful one (`useRefreshAllCarts`).
+2. **iOS: no message after a failed 3D Secure check.** On iOS the
+   PaymentSheet closes as if cancelled. Fix: checkout reads the payment's
+   `lastPaymentError` (`retrievePaymentIntent`) and shows it with
+   "Your card hasn't been charged." Android already showed a message.
+3. **Sentry COTTO-MOBILE-1, "Unable to open URL" (Google Maps directions).**
+   Only iOS raises this; the driver directions buttons didn't catch it.
+   Fix: driver directions (single and bundle) and the pickup address link
+   use `src/lib/open-maps.ts`: Google Maps, then Apple Maps (iOS) or
+   `geo:` (Android), then an alert; repeat taps while opening are ignored.
+4. **Stripe onboarding asked for more in rounds** (finish, then the full
+   SSN, then an ID). The Account Link now uses
+   `collection_options: { fields: "eventually_due" }`, so Stripe asks for
+   everything up front. **Already deployed** (`stripe-connect-onboarding`
+   v13, 2026-12-05). Not yet tried on a fresh test vendor: if the full SSN
+   still only appears later, Stripe ignores this for full-dashboard
+   accounts and it can be reverted. Test-mode values that verify at once:
+   date of birth 1901-01-01, SSN 000-00-0000 (last 4: 0000), address line
+   1 `address_full_match` with a real city, state and ZIP.
+5. **New: admin-only crash reporting test** on the Account screen (above
+   Sign out, `ops_admin`/`ops_owner` only): "Send a test error" and
+   "Test crash" (report arrives on the next launch). Sentry is off in dev
+   builds, so it only works in a store build.
+
+*Check on the next build (both phones):* a paid kitchen disappears from the
+Cart tab right away; a failed 3DS card (4000 0027 6000 3184) shows the
+message on iOS; driver Navigate opens maps; the two Sentry test buttons
+show up in Sentry (crash after reopening); a fresh test vendor sees the
+full SSN field on the first pass of Stripe setup; plus the founder's UX
+fixes.
+
+*Test state left on hosted:* the WI/NY/FL test regions and open states from
+§54 B step 7 are still in place; decide before Stripe live whether they
+stay. Checkouts left in `pending_payment` by failed card tests (e.g. order
+e48a316c) are closed by the direct-checkout cleanup cron after 30 minutes.
+
+---
+
+## 58. Founder's UX fixes for the next build (2026-12-05; planned, no code yet)
+
+The fix list §57 was waiting for. Founder's answers are below each item.
+Plan: groups 1-2 go live without a build; groups 3-7 each get their own PR,
+merged with PR #103, dev-client test, then one store build (§57).
+
+**To be confirmed (founder's tax advisor): Delivery Partner Agreement
+W-9 / 1099 wording.** The live text (0058, 0062) still requires a W-9
+before payouts and mentions 1099 reporting. Founder first wanted it
+removed, then decided to check with the tax advisor first. **Keep the
+current text until the founder confirms.** When they do, change it the same
+way as group 1 (a versioned migration, not a one-off hosted update).
+
+**Group 1. Cottage Food disclaimer text** (database only, live at once,
+fixes old builds too). `system_settings.cottage_food_disclaimer_md` still
+says Illinois (0057 text). New text from the founder, three paragraphs:
+> Some products sold on Cotto Market are made in home kitchens under the
+> cottage food or food freedom laws of the state where the vendor operates.
+> Home kitchens are generally not inspected by state or local health
+> departments.
+>
+> Requirements for cottage food vary by state, and each vendor is
+> responsible for following the laws that apply to them. Cotto Market does
+> not independently verify the safety, quality, or legal compliance of any
+> vendor's products.
+>
+> Customers with food allergies or dietary restrictions should review
+> ingredient and allergen information carefully before ordering.
+
+Used by vendor signup (`cottage-food-step.tsx`), the customer disclaimer
+popup and the website browse page (`apps/web/browse.js`).
+**Status 2026-12-05:** `0080_cottage_food_disclaimer_all_states.sql` on
+branch `fix/cottage-food-disclaimer-all-states` (blank line between
+paragraphs; the app shows it as is, the website splits on it). Tested in
+PGlite: three paragraphs, text matches the founder's exactly, no
+"Illinois". **APPLIED to hosted 2026-12-05 (founder's OK), PR #105.**
+Checked signed out over REST (as the website reads it): the new three
+paragraphs, no "Illinois". No function deploy or app build needed.
+
+**Group 2. Admin: search and filter Vendors and Customers** (admin only).
+Search name, email, phone, ZIP. Filters: status (existing tabs), region,
+state; customers also signup date and order count. Founder approved this
+set. Today's pages: `apps/admin/src/app/dashboard/{vendors,customers}/page.tsx`.
+**Status 2026-12-05: PR #106 MERGED (deploys to admin from `main`).** GET
+params (bookmarkable), filtered in memory after one fetch; phone search
+matches by digits (`apps/admin/src/lib/list-search.ts`, tested). Vendors
+also search city and filter "No region"; status tabs keep the filters and
+show counts. Customers: "Joined from / to" are Chicago calendar dates;
+orders count paid / refunded / partially refunded only (as KPIs). Not
+clicked through signed in (magic link + MFA): founder to check.
+
+**Group 3. Quick app fixes** (one PR, app only):
+- Splash (`app/index.tsx`): remove "North Shore Chicago"; show the logo
+  instead of the "Cotto" text.
+- Browse header (`app/(app)/(tabs)/index.tsx`): the logo instead of the
+  "Cotto" text, centered.
+- Logo file: `apps/mobile/assets/cotto-logo-source.png` (founder's file,
+  1536x1024, awning "COTTO / FRESH & LOCAL" sign on a white background).
+  Crop the white margin and make it transparent for the dark background.
+- State field hint "IL" -> "State": `cart/address-fields.tsx`,
+  `storefront-editor/address-section.tsx`,
+  `vendor-onboarding/service-address-step.tsx`.
+- Delivery Partner Agreement doesn't scroll to the end on Android
+  (`delivery-onboarding/agreement-step.tsx`: a `max-h-64` ScrollView inside
+  the screen's ScrollView; needs `nestedScrollEnabled`, check iOS too).
+- Cart dish names squeezed to a few letters per line on iPhone (name,
+  stepper, price and Remove in one row). Stack: name on its own line,
+  controls below (§48 A: prefer stacking when the buttons are wide).
+
+**Group 3 status 2026-12-05: PR #107 MERGED.**
+- Logo: `assets/cotto-logo.png` (720x592, white background flood-filled
+  to transparent from the edges, so the cream stripes stay; cropped).
+  Imported once in `src/lib/logo.ts` (`images.d.ts` declares `*.png`;
+  lint forbids `require()`). Splash: logo only, up to 360 wide. Browse:
+  logo 150 wide, centered. The native launch screen is Expo's default
+  (no `splash` in `app.json`), unchanged.
+- State hint: "State" in all three address forms, fields widened to `w-20`.
+- The same nested scroll box was in vendor signup's Cottage Food step;
+  both it and the Delivery Partner Agreement now use `nestedScrollEnabled`
+  with the padding on the content.
+- Cart rows stacked; -/+ got a larger tap area and screen reader labels.
+- Checks: typecheck, lint, tests; `expo export --platform android` bundles
+  the logo (132 KB; the source file isn't bundled). **Not seen on a phone
+  yet:** check on the dev client (splash, Browse header, agreement scroll on
+  Android, cart on iPhone at 320pt).
+
+**Group 4. Address check matches the street, not just the ZIP** (found by
+the founder 2026-12-05). All three Mapbox lookups (vendor signup, Edit
+Storefront, customer cart address in `cart/address.ts`) take
+`features[0]` whatever it is, so a made-up street in a real ZIP is
+"confirmed" at the ZIP's center. Fix: one shared helper that asks for
+`types=address`, accepts only a feature whose `place_type` is `address`
+with a house number and matching ZIP/state, shows the matched address back
+("Is this right?"), and refuses otherwise. Affects drivers (wrong pickup and
+dropoff pins) and delivery distance and fees.
+**Status 2026-12-05: PR #108 MERGED** (rebased onto `main` after #107). `src/lib/geocode.ts`: Mapbox `types=address`,
+`autocomplete=false`, `limit=5`; accepts the first result with the same
+house number, ZIP and state **and the same street name** (abbreviations,
+directions, units and one typo in a 5+ letter word allowed; found live:
+Mapbox turned "1 Battery Park Plz" into "1 Battery Place"). Refusals say
+why: no house number; found in another ZIP or state (names it); closest
+match on another street (names it); not found. Used by the cart,
+Edit Storefront and vendor signup, which now show "Found: <address>".
+Tested: 15 unit tests from real Mapbox responses, plus a live run (IL, NY,
+FL, WI addresses; made-up street, fake number, wrong ZIP refused).
+Limits: the check is in the app only (no server re-check); an address
+Mapbox doesn't know can't be saved (message says to contact support);
+**kitchens saved before this fix may have ZIP-center pins**, nothing
+rechecks them yet.
+**Audit 2026-12-05 (read-only, hosted):** 13 kitchens with an address
+run through the new check. 10 pass, pin exactly on the matched address.
+3 fail (no data changed; addresses not recorded here, the repo is public):
+- *Deebus Mero's Kitchen* (Lower Manhattan): pin correct, but the saved
+  ZIP isn't the building's ZIP. Changing the ZIP could move it out of its
+  region (placement is by ZIP): add the real ZIP to the region first.
+- *LT Kitchen* (Lower Manhattan): pin correct, but the street text names a
+  neighborhood instead of the street, so drivers see the wrong text.
+- *Second Test Kitchen* (North Shore Chicago, active): made-up test
+  address; its pin is about a mile from anything real. Fix or unpublish
+  before launch.
+The cook can fix each in Edit Storefront once the new build is out (the
+new check then applies).
+
+**Group 5. Order improvements:**
+- Apartment / unit line on the customer's delivery address (optional field,
+  `line2`). Stored in the `delivery_address` json; the checkout functions
+  (`_shared/checkout-kitchen.ts` validates `line1/city/state/zip`) must
+  pass it through; show it on checkout, order detail, and the driver's
+  delivery screens.
+- New-message alert: a badge on the order (customer and kitchen) and on
+  the Orders / Kitchen tabs when a message is unread. `messages.read_at`
+  already exists and `message-thread.tsx` sets it, so no migration.
+
+**Group 5 status 2026-12-05: PR #109 MERGED; the three functions below
+DEPLOYED 2026-12-05 from `main` (founder's OK).** Smoke check: 401 with no
+login on all three; with the anon key, payment intent 426 (version gate),
+bundle 400 (missing input), cron 403 (service role only). pg_cron's
+20:55 UTC runs after the deploy: all four 5-minute jobs returned 200.
+- *Unit line:* optional "Apt, suite or unit" field in the cart (not part of
+  the map lookup, so editing it keeps the confirmed address), max 60.
+  Stored as `delivery_address.line2`. New `_shared/delivery-address.ts`
+  (`storedDeliveryAddress`) builds the stored object in
+  `checkout-create-payment-intent` and `checkout-create-bundle`; single
+  checkout used to store the app's object as sent (any extra field too).
+  Shown via `deliveryAddressText` (`packages/shared`) on the driver's
+  delivery and bundle screens, the cook's order, the customer's tracking,
+  admin order detail, and the dispatch email in
+  `cron-unclaimed-delivery-check` (its own copy of the format). Old orders
+  have no `line2` and show as before. **Deploy:** those three functions
+  (`checkout-quote-bundle` doesn't read the address text; not changed).
+  Old builds send no `line2`, so deploying before the build is safe.
+- *Message badges:* `useUnreadMessages` (`src/lib/use-unread-messages.ts`,
+  counting in `unread-summary.ts`, tested): my unread messages
+  (`to_profile_id` = me, `read_at` null), every 20 s and right after a
+  thread marks messages read. Each goes to Orders (I'm the order's
+  customer), Kitchen (my kitchen's order) or Deliveries (anything else: RLS
+  hides the order from drivers). Count badge on those tab buttons
+  (`AwningTabButton badge`, "9+" max, screen reader says "N new
+  messages"); "New message" tag on order, kitchen and delivery-queue rows
+  (bundle rows if any stop has one). No migration; the select was checked
+  against hosted (200). No push notifications (still none in the app).
+
+**Group 6. Delivery warnings** (one migration):
+- *Beyond the free radius:* a badge on a kitchen when the distance from
+  the customer's delivery address to the kitchen is past the region's
+  current `regions.free_delivery_miles` (read live, admin can change it).
+  Browse, storefront and cart. Without an address entered yet, use the
+  saved/last address or show nothing.
+- *No active drivers:* at checkout, if 0 drivers are on duty
+  (`vendor_delivery_profiles.on_duty`, approved) with their vendor in the
+  kitchen's region, the customer sees a note: no drivers are active right
+  now; Cotto's regional dispatch will look for one; if none is found they
+  can switch to pickup or get a refund (this is Phase 9's existing T2
+  offer, §19). The order still goes through. On payment, the region's
+  dispatch contact (`regions.dispatch_emails`) gets an **email** (not SMS:
+  A2P scope) saying delivery order(s) came in with no active driver, with a
+  link to sign in to the admin console (the order's page). Count needs a
+  SECURITY DEFINER function (driver vendors' rows aren't readable to
+  customers).
+
+**Group 6 status 2026-12-05: PR #111 MERGED; all six functions DEPLOYED
+2026-12-05 from `main` (founder's OK).** Smoke check: no login gets 401 on
+the four app/cron functions; with the anon key, zone check 401 "Not signed
+in", checkout-complete and create-bundle 400 (input), cleanup cron 403;
+both webhooks answer "Missing stripe-signature header" (400) with or
+without a token, so `--no-verify-jwt` held. pg_cron's 21:10 UTC runs after
+the deploy (incl. `cron-direct-checkout-cleanup`): all 200.
+Built as an edge function instead of the planned SQL function: checkout
+bills on **driving** distance (Mapbox Directions), and a straight-line
+check would disagree with the fee near the edge. No migration.
+- `delivery-zone-check` (new): `{ cartId, vendorIds, deliveryAddress? }`,
+  kitchens must be in the caller's own cart; returns per kitchen
+  `freeDeliveryMiles`, `beyondFreeRadius` (driving miles > the region's
+  current `free_delivery_miles`; null without an address or if Mapbox
+  fails) and `hasActiveDriver` (a `delivery_active`, on-duty driver whose
+  kitchen is in the same region, the pool rule). Yes/no only, no
+  distances. Needs `MAPBOX_TOKEN` (already set for checkout).
+- Cart (`src/features/cart/delivery-zone-notes.tsx`): under each delivery
+  kitchen, a "Beyond the free delivery zone (N mi)" badge once the address
+  is confirmed, and a yellow "No delivery drivers are on duty in this area
+  right now" note (order still allowed; dispatch looks; pickup or refund
+  if none). Rechecked every minute. **Not on Browse or storefronts:** no
+  delivery address exists there yet (founder: measure from the delivery
+  address).
+- Dispatch email (`_shared/dispatch-alert.ts`), called at the end of
+  `finalizeDirectOrder` (once per paid order): if no active driver in the
+  kitchen's region, email `regions.dispatch_emails` ("Delivery order with
+  no active driver -- <region>", kitchens, food-ready time in the region's
+  zone, admin order links). Once per order or bundle (audit_log action
+  `dispatch_no_driver_alert`, also logged when the region has no dispatch
+  email). Never throws; failures logged as `dispatch_no_driver_alert_failed`.
+- **Deploy (founder's OK):** `delivery-zone-check` (new), and everything
+  that bundles `_shared/direct-checkout.ts`: `checkout-complete`,
+  `checkout-create-bundle`, `cron-direct-checkout-cleanup`, and
+  `stripe-webhook` + `stripe-connect-webhook` **with `--no-verify-jwt`**.
+  Old builds never call the new function; the email works for them too.
+- Tests: typecheck, lint, all unit tests; `deno check` on all six shows only
+  the known Stripe `apiVersion` errors. Not tested end to end: needs a
+  signed-in cart (dev client) and a paid delivery order with every driver
+  off duty.
+
+**Group 7. Kitchen address shown by choice, then a cart map** (migration):
+- New `vendors` column (e.g. `show_address`), added to the column grant
+  (§46). Default **on for every kitchen except home cooks**; a home cook
+  who is also another type defaults **on**. Existing kitchens get the same
+  default by type in the migration. Cook can change it in Edit Storefront
+  and vendor signup.
+- When on: storefront shows the street address (a SECURITY DEFINER
+  function returns it only for opted-in active kitchens; 0068's column lock
+  stays). When off: today's rule (address only after a paid order, §44).
+- Cart map: **interactive (pan and zoom)**, founder's requirement, so a new
+  native module (likely `react-native-maps`: Apple Maps on iOS, Google Maps
+  on Android, which needs a Google Maps API key as an EAS secret; ask the
+  founder for it). Pins for the cart's kitchens plus the delivery address;
+  hidden-address kitchens show an approximate area, not a pin.
+  Lowest priority of the list; it can slip to the build after.
+
+**Status 2026-12-05, part A (address choice): PR #113 MERGED, 0081 APPLIED to hosted.** (All of §58 is now merged; next: PR #103, then one build.)
+Checked on hosted: 8 active kitchens show their address (the function
+returns it), 2 active home-cook-only kitchens are hidden; drafts and
+unpublished kitchens never return one; anon can read `show_address` and
+call the function but still can't select `address_line1`. Not yet tried
+on a phone.
+- `0081_vendor_show_address.sql`: nullable `vendors.show_address` (null =
+  default by type, so existing kitchens need no backfill), granted for
+  select; `vendor_shows_address(show, types)` holds the rule (same as
+  `effectiveShowAddress` in `packages/shared`); `vendor_public_address(id)`
+  (SECURITY DEFINER) returns the street, city, state, ZIP and coordinates
+  only for an active, non-deleted kitchen that shows its address. Tested
+  in PGlite: home-cook-only hidden, home cook + food truck shown, the cook's
+  choice wins, pending kitchens hidden, anon still can't read
+  `address_line1` directly.
+- App: "Show my street address to customers" switch in Edit Storefront
+  (saves at once) and in the signup address step (saved with the address).
+  The storefront and the cook's preview show the address with a
+  Directions link (Google Maps, same as the driver screens).
+
+**Status 2026-12-05, part B (cart map): PR #114 MERGED, 0082 APPLIED to hosted.**
+Checked on hosted: signed-in users can call `cart_map_kitchens`, anon
+can't, and without a sign-in it returns no rows. Not yet tried on a phone
+(needs the next dev client or store build).
+- `react-native-maps` 1.29.11 (a native module: **needs a new dev client
+  or store build**, no OTA). Apple Maps on iOS (no key), Google Maps on
+  Android. The key is the EAS environment variable
+  `GOOGLE_MAPS_ANDROID_API_KEY` (sensitive; development, preview and
+  production), read by `apps/mobile/app.config.ts` into the
+  `react-native-maps` config plugin. Never commit it. The founder should
+  restrict it in Google Cloud to "Maps SDK for Android", package
+  `market.cotto.app`, and the SHA-1 fingerprints of the EAS upload key
+  (`eas credentials`) and the Play app signing key (Play Console, App
+  integrity).
+- `0082_cart_map_kitchens.sql`: `cart_map_kitchens(cart_id)` (SECURITY
+  DEFINER, signed-in users, own cart only) returns each kitchen's point:
+  exact when it shows its address, otherwise rounded to 2 decimals (same
+  precision as the browse distance filter, 0076). Tested in PGlite.
+- Cart: "Map" section above the kitchens (Hide/Show), pan and zoom. Orange
+  pins for kitchens that show their address, a shaded 800 m circle for
+  those that don't (founder's choice; 800 m so the rounded area always
+  contains the kitchen), a blue pin for each confirmed delivery address.
+  The cart stops scrolling while a finger is on the map.

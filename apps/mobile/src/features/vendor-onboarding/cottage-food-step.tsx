@@ -46,7 +46,10 @@ export function CottageFoodStep({ onNext, onBack }: Props) {
     <View className="gap-4">
       <Text className="text-2xl font-bold text-white">Cottage food law agreement</Text>
 
-      <ScrollView className="max-h-64 rounded-lg bg-white/10 p-4">
+      {/* Scroll box inside the screen's own ScrollView: Android only scrolls it
+          with nestedScrollEnabled (HANDOFF.md §58 group 3). Padding goes on
+          the content so the last line can scroll fully into view. */}
+      <ScrollView className="max-h-64 rounded-lg bg-white/10" contentContainerStyle={{ padding: 16 }} nestedScrollEnabled>
         {settingsQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" />
         ) : (

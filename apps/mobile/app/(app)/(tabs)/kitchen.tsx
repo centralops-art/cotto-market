@@ -5,6 +5,8 @@ import { formatReadyBy } from "../../../src/lib/ready-by";
 import { formatDateTime } from "../../../src/features/cart/time";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
+import { NewMessageTag } from "../../../src/components/new-message-tag";
+import { useUnreadMessages } from "../../../src/lib/use-unread-messages";
 
 const STATUS_LABELS: Record<string, string> = {
   received: "New",
@@ -20,6 +22,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function Kitchen() {
   const router = useRouter();
+  const unread = useUnreadMessages();
   const { session } = useAuth();
 
   // Distinct key from ["vendor", ...] (account.tsx/use-vendor.ts select the
@@ -91,6 +94,7 @@ export default function Kitchen() {
                 {so.fulfillment === "delivery" ? (so.delivery_window_at ? ` · Ready by ${formatReadyBy(so.delivery_window_at, vendorQuery.data?.regions?.time_zone)}` : " · ASAP") : ""}
               </Text>
               <Text className="text-xs text-white/40">Received {new Date(so.created_at).toLocaleString()}</Text>
+              {unread.suborderIds.has(so.id) && <NewMessageTag />}
             </Pressable>
           );
         })

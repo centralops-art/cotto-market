@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CottageFoodDisclaimerModal, useCottageFoodDisclaimer } from "../../../src/components/cottage-food-disclaimer-modal";
+import { COTTO_LOGO, COTTO_LOGO_ASPECT_RATIO } from "../../../src/lib/logo";
 import { supabase } from "../../../src/lib/supabase";
 import { PUBLIC_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
 import { useDistanceLocation } from "../../../src/features/browse/use-distance-location";
@@ -97,7 +98,13 @@ export default function Browse() {
   return (
     <View className="flex-1 bg-cotto-dark">
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}>
-        <Text className="text-3xl font-bold text-cotto-accent">Cotto</Text>
+        <Image
+          source={COTTO_LOGO}
+          accessibilityRole="header"
+          accessibilityLabel="Cotto"
+          resizeMode="contain"
+          style={{ alignSelf: "center", width: 150, aspectRatio: COTTO_LOGO_ASPECT_RATIO }}
+        />
 
         <TextInput
           className="rounded-lg bg-white/10 px-4 py-3 text-white"
