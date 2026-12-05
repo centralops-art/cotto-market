@@ -17,8 +17,3 @@ export function formatPickupAddress(vendor: VendorAddressFields | null | undefin
   const stateZip = [vendor?.state?.trim(), vendor?.zip?.trim()].filter(Boolean).join(" ");
   return [line1, city, stateZip].filter(Boolean).join(", ");
 }
-
-/** Maps link that works on both platforms (opens Apple/Google Maps or the browser). */
-export function mapsUrlForAddress(address: string): string {
-  return `https://maps.google.com/?q=${encodeURIComponent(address)}`;
-}

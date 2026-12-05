@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPickupAddress, mapsUrlForAddress } from "./pickup-address";
+import { formatPickupAddress } from "./pickup-address";
 
 describe("formatPickupAddress", () => {
   it("formats a full address", () => {
@@ -15,13 +15,5 @@ describe("formatPickupAddress", () => {
   it("returns null without a street line", () => {
     expect(formatPickupAddress({ address_line1: "  ", city: "Evanston" })).toBeNull();
     expect(formatPickupAddress(null)).toBeNull();
-  });
-});
-
-describe("mapsUrlForAddress", () => {
-  it("encodes the address", () => {
-    expect(mapsUrlForAddress("123 Main St, Evanston, IL 60201")).toBe(
-      "https://maps.google.com/?q=123%20Main%20St%2C%20Evanston%2C%20IL%2060201",
-    );
   });
 });
