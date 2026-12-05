@@ -25,8 +25,8 @@ and what's waiting for the next build), then §54 (latest decisions).**
    next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
    **Gate test passed 2026-12-05** (§57).
-4. **Now:** the founder's UX fixes (§58; groups 1-5 merged, server parts
-   live; groups 6-7 next), then merge PR #103 with them and make one store build; quick check on both phones
+4. **Now:** the founder's UX fixes (§58; groups 1-6 merged, server parts
+   live; group 7 next), then merge PR #103 with them and make one store build; quick check on both phones
    (§57). Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
@@ -5964,7 +5964,13 @@ bundle 400 (missing input), cron 403 (service role only). pg_cron's
   SECURITY DEFINER function (driver vendors' rows aren't readable to
   customers).
 
-**Group 6 status 2026-12-05:** branch `feat/delivery-warnings` (PR #111).
+**Group 6 status 2026-12-05: PR #111 MERGED; all six functions DEPLOYED
+2026-12-05 from `main` (founder's OK).** Smoke check: no login gets 401 on
+the four app/cron functions; with the anon key, zone check 401 "Not signed
+in", checkout-complete and create-bundle 400 (input), cleanup cron 403;
+both webhooks answer "Missing stripe-signature header" (400) with or
+without a token, so `--no-verify-jwt` held. pg_cron's 21:10 UTC runs after
+the deploy (incl. `cron-direct-checkout-cleanup`): all 200.
 Built as an edge function instead of the planned SQL function: checkout
 bills on **driving** distance (Mapbox Directions), and a straight-line
 check would disagree with the fee near the edge. No migration.
