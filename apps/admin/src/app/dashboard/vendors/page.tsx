@@ -6,35 +6,58 @@ import { StatusBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { DISCORD_INVITE_AUDIT_ACTION } from "@/lib/discord";
 import { DiscordInvite } from "./discord-invite";
+import { FilterBar, FilterField, filterInputClass, listHref } from "@/components/list-filters";
+import { matchesSearch, normalizeQuery, param } from "@/lib/list-search";
 
 const STATUS_TABS = ["pending_review", "waitlisted", "draft", "unpublished", "active", "suspended", "all"] as const;
 
 export default async function VendorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; region?: string; state?: string }>;
 }) {
   const admin = await requireAdmin();
   if (!admin) redirect("/login");
 
-  const { status } = await searchParams;
+  const params = await searchParams;
+  const status = param(params.status);
   const activeTab: (typeof STATUS_TABS)[number] = STATUS_TABS.includes(status as (typeof STATUS_TABS)[number])
     ? (status as (typeof STATUS_TABS)[number])
     : "pending_review";
+  // Search and filters (HANDOFF §58 group 2), applied in memory: the list is
+  // small and phone numbers match by digits (lib/list-search.ts).
+  const q = normalizeQuery(params.q);
+  const regionFilter = param(params.region);
+  const stateFilter = param(params.state).toUpperCase();
 
-  let query = admin.service
-    .from("vendors")
-    .select("id, storefront_name, email, status, zip, state, created_at, vendor_types, regions(name), vendor_delivery_profiles(status), vendor_team_drivers(status)")
-    .order("created_at", { ascending: false });
-  if (activeTab !== "all") query = query.eq("status", activeTab);
-  const { data: vendors } = await query;
+  const [{ data: allVendors }, { data: regionRows }, { data: stateRows }] = await Promise.all([
+    admin.service
+      .from("vendors")
+      .select(
+        "id, storefront_name, email, phone, status, city, zip, state, region_id, created_at, vendor_types, regions(name), vendor_delivery_profiles(status), vendor_team_drivers(status)"
+      )
+      .order("created_at", { ascending: false }),
+    admin.service.from("regions").select("id, name").order("name"),
+    admin.service.from("states").select("code, name, is_open"),
+  ]);
 
   // Waitlist reason (HANDOFF §54 B step 6): state not open, or ZIP not served.
   const states = new Map<string, { name: string; is_open: boolean }>();
-  if (activeTab === "waitlisted" || activeTab === "all") {
-    const { data: stateRows } = await admin.service.from("states").select("code, name, is_open");
-    for (const s of stateRows ?? []) states.set(s.code, { name: s.name, is_open: s.is_open });
-  }
+  for (const s of stateRows ?? []) states.set(s.code, { name: s.name, is_open: s.is_open });
+
+  const vendorState = (v: { state: string | null }) => v.state?.trim().toUpperCase() ?? "";
+  const filtered = (allVendors ?? []).filter(
+    (v) =>
+      (!regionFilter || (regionFilter === "none" ? !v.region_id : v.region_id === regionFilter)) &&
+      (!stateFilter || vendorState(v) === stateFilter) &&
+      matchesSearch(q, { text: [v.storefront_name, v.email, v.zip, v.city], phones: [v.phone] })
+  );
+  const tabCount = (tab: (typeof STATUS_TABS)[number]) =>
+    tab === "all" ? filtered.length : filtered.filter((v) => v.status === tab).length;
+  const vendors = activeTab === "all" ? filtered : filtered.filter((v) => v.status === activeTab);
+  const filtering = !!(q || regionFilter || stateFilter);
+  // States with at least one kitchen, for the State filter.
+  const vendorStates = Array.from(new Set((allVendors ?? []).map(vendorState).filter(Boolean))).sort();
 
   // Latest Discord invite per vendor (rows come newest-first, so the first one
   // seen for each vendor wins).
@@ -58,17 +81,56 @@ export default async function VendorsPage({
       </Link>
       <h1 className="mb-6 mt-4 text-2xl font-bold">Vendors</h1>
 
+      <FilterBar
+        action="/dashboard/vendors"
+        clearHref={listHref("/dashboard/vendors", { status: activeTab })}
+        active={filtering}
+      >
+        <input type="hidden" name="status" value={activeTab} />
+        <FilterField label="Search">
+          <input
+            type="search"
+            name="q"
+            defaultValue={param(params.q)}
+            placeholder="Name, email, phone or ZIP"
+            className={`${filterInputClass} w-64`}
+          />
+        </FilterField>
+        <FilterField label="Region">
+          <select name="region" defaultValue={regionFilter} className={filterInputClass}>
+            <option value="">All regions</option>
+            {(regionRows ?? []).map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+            <option value="none">No region</option>
+          </select>
+        </FilterField>
+        <FilterField label="State">
+          <select name="state" defaultValue={stateFilter} className={filterInputClass}>
+            <option value="">All states</option>
+            {vendorStates.map((code) => (
+              <option key={code} value={code}>
+                {states.get(code)?.name ?? code}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </FilterBar>
+
       <nav className="mb-6 flex flex-wrap gap-2 border-b border-border pb-3">
         {STATUS_TABS.map((tab) => (
           <Link
             key={tab}
-            href={`/dashboard/vendors?status=${tab}`}
+            href={listHref("/dashboard/vendors", { status: tab, q: param(params.q), region: regionFilter, state: stateFilter })}
             className={cn(
               "rounded-md px-3 py-1.5 text-sm",
               activeTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
             )}
           >
             {tab.replace("_", " ")}
+            {filtering && <span className="ml-1 opacity-70">({tabCount(tab)})</span>}
           </Link>
         ))}
       </nav>
@@ -131,7 +193,9 @@ export default async function VendorsPage({
             </div>
           ))
         ) : (
-          <p className="text-muted-foreground">No vendors in this status.</p>
+          <p className="text-muted-foreground">
+            {filtering ? "No vendors match this search in this status." : "No vendors in this status."}
+          </p>
         )}
       </div>
     </main>
