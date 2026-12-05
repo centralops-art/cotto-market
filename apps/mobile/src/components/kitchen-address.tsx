@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { openAddress, openDirections } from "../lib/open-maps";
 import { supabase } from "../lib/supabase";
 
 // A kitchen's street address on its storefront, only when the cook shows it
@@ -29,10 +30,6 @@ export function usePublicKitchenAddress(vendorId: string | undefined) {
 
 export function KitchenAddress({ address, accent }: { address: KitchenAddressValue; accent: string }) {
   const cityLine = [address.city, [address.state, address.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  const destination =
-    address.lat != null && address.lng != null
-      ? `${address.lat},${address.lng}`
-      : encodeURIComponent(`${address.address_line1}, ${cityLine}`);
   return (
     <View className="flex-row items-center justify-between gap-3">
       <View className="flex-1">
@@ -43,7 +40,11 @@ export function KitchenAddress({ address, accent }: { address: KitchenAddressVal
         accessibilityRole="link"
         accessibilityLabel="Directions to this kitchen"
         hitSlop={8}
-        onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${destination}`)}
+        onPress={() =>
+          address.lat != null && address.lng != null
+            ? openDirections(address.lat, address.lng)
+            : openAddress(`${address.address_line1}, ${cityLine}`)
+        }
       >
         <Text style={{ color: accent }}>Directions</Text>
       </Pressable>
