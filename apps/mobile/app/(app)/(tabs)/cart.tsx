@@ -9,6 +9,7 @@ import { invokeFunction } from "../../../src/lib/invoke-function";
 import { clearCart, useCartItems, useInvalidateCart, useOpenCart } from "../../../src/lib/use-cart";
 import { type AddressUI, emptyAddress, toDeliveryAddress } from "../../../src/features/cart/address";
 import { AddressFields } from "../../../src/features/cart/address-fields";
+import { DeliveryZoneNotes } from "../../../src/features/cart/delivery-zone-notes";
 import { DeliveryTimePicker, type DeliveryTimeUI } from "../../../src/features/cart/delivery-time-picker";
 import { addDaysYMD, DAY_LABELS, formatClock, formatDayClock, todayYMD, zoneNote } from "../../../src/features/cart/time";
 import { useBundleQuote, type QuotedBundle } from "../../../src/features/cart/use-bundle-quote";
@@ -370,6 +371,13 @@ export default function Cart() {
             </View>
             {f.bundled && !f.time.window && <Text className="text-sm text-white/60">Pick a delivery time to bundle this order.</Text>}
             {!inBundle && !f.bundled && <AddressFields value={f.address} onChange={(patch) => updateFulfillment(group.vendorId, { address: { ...f.address, ...patch } })} />}
+            {/* Free-zone badge and no-driver note (HANDOFF.md §58 group 6), measured
+                from this kitchen's delivery address (the shared one when bundled). */}
+            <DeliveryZoneNotes
+              cartId={cartQuery.data?.id}
+              vendorId={group.vendorId}
+              coords={(f.bundled || inBundle ? bundleAddress : f.address).coords}
+            />
           </View>
         )}
 

@@ -5963,6 +5963,41 @@ stacked on group 4's `fix/address-street-match` (PR #109).
   SECURITY DEFINER function (driver vendors' rows aren't readable to
   customers).
 
+**Group 6 status 2026-12-05:** branch `feat/delivery-warnings` (PR #111).
+Built as an edge function instead of the planned SQL function: checkout
+bills on **driving** distance (Mapbox Directions), and a straight-line
+check would disagree with the fee near the edge. No migration.
+- `delivery-zone-check` (new): `{ cartId, vendorIds, deliveryAddress? }`,
+  kitchens must be in the caller's own cart; returns per kitchen
+  `freeDeliveryMiles`, `beyondFreeRadius` (driving miles > the region's
+  current `free_delivery_miles`; null without an address or if Mapbox
+  fails) and `hasActiveDriver` (a `delivery_active`, on-duty driver whose
+  kitchen is in the same region, the pool rule). Yes/no only, no
+  distances. Needs `MAPBOX_TOKEN` (already set for checkout).
+- Cart (`src/features/cart/delivery-zone-notes.tsx`): under each delivery
+  kitchen, a "Beyond the free delivery zone (N mi)" badge once the address
+  is confirmed, and a yellow "No delivery drivers are on duty in this area
+  right now" note (order still allowed; dispatch looks; pickup or refund
+  if none). Rechecked every minute. **Not on Browse or storefronts:** no
+  delivery address exists there yet (founder: measure from the delivery
+  address).
+- Dispatch email (`_shared/dispatch-alert.ts`), called at the end of
+  `finalizeDirectOrder` (once per paid order): if no active driver in the
+  kitchen's region, email `regions.dispatch_emails` ("Delivery order with
+  no active driver -- <region>", kitchens, food-ready time in the region's
+  zone, admin order links). Once per order or bundle (audit_log action
+  `dispatch_no_driver_alert`, also logged when the region has no dispatch
+  email). Never throws; failures logged as `dispatch_no_driver_alert_failed`.
+- **Deploy (founder's OK):** `delivery-zone-check` (new), and everything
+  that bundles `_shared/direct-checkout.ts`: `checkout-complete`,
+  `checkout-create-bundle`, `cron-direct-checkout-cleanup`, and
+  `stripe-webhook` + `stripe-connect-webhook` **with `--no-verify-jwt`**.
+  Old builds never call the new function; the email works for them too.
+- Tests: typecheck, lint, all unit tests; `deno check` on all six shows only
+  the known Stripe `apiVersion` errors. Not tested end to end: needs a
+  signed-in cart (dev client) and a paid delivery order with every driver
+  off duty.
+
 **Group 7. Kitchen address shown by choice, then a cart map** (migration):
 - New `vendors` column (e.g. `show_address`), added to the column grant
   (§46). Default **on for every kitchen except home cooks**; a home cook
