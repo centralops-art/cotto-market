@@ -1,18 +1,17 @@
 # Cotto Marketplace — Handoff
 
-Last updated: 2026-12-04. **Start here, then read §54 (latest decisions and
-what comes next).**
+Last updated: 2026-12-05. **Start here, then read §57 (gate test results
+and what's waiting for the next build), then §54 (latest decisions).**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
   kitchen privacy (§44-§48), **bundled + scheduled delivery** (§40) and the
   **region framework** (§50) are all on `main` and on the hosted project
   (migrations 0001-0076 applied). Everything is still on **Stripe test mode**.
-- Last store build: **iOS 14 / Android vc 12** (bundling), gate test passed
-  on both phones (founder, confirmed 2026-12-04).
-- On `main` since that build, not yet in a store build: region framework app
-  part (§50 step 5), vendor type editor (#80), vendor Discord card (§49),
-  Illinois-only kitchen check (§51).
+- Last store build: **iOS 17 / Android vc 16** (SDK 58 + multi-state, §56),
+  gate test passed on both phones (founder, 2026-12-05, §57).
+- Waiting for the next store build: PR #103 (gate test fixes, §57) and the
+  founder's UX fixes (to be supplied in a new session).
 - Admin (admin.cottomarket.com) and the marketing site (cottomarket.com, now
   in `apps/web`, §52/§53) are live with everything merged. One Supabase
   project serves the app, admin and site.
@@ -24,11 +23,11 @@ what comes next).**
    the cron fix #98, §55). Step 7 (testing WI/NY/FL) needs the next build
    and test regions; regions made and states opened 2026-12-04, testers
    next (§54 B step 7).
-3. **EAS build done 2026-12-04** (§56): iOS build 17 on TestFlight,
-   Android vc 16 on Play internal. **Now: gate test** on both phones:
-   §50's list, §49's Discord card, §54's SDK checks, §54 B step 7.
-   (§51 item 12 is superseded: other states are now accepted.)
-4. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
+3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
+   **Gate test passed 2026-12-05** (§57).
+4. **Now:** the founder's UX fixes (new session), then merge PR #103 with
+   them and make one store build; quick check on both phones (§57).
+5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
 
 **Collaboration rules** are in §1; **architecture decisions** in §3 (don't
 re-litigate). Dev environment gotchas (Windows, pnpm.cmd, Deno, stacked PRs):
@@ -5726,3 +5725,58 @@ a store).
    `-dontwarn com.stripe.android.pushProvisioning.**`. Cotto doesn't use
    push provisioning. No Android SDK on the dev PC, so Android release
    fixes only get tested on EAS.
+
+---
+
+## 57. Gate test on iOS 17 / Android vc 16 passed (2026-12-05)
+
+*Result:* founder ran the full gate test on both phones (§50's list, §49's
+Discord card, §54's SDK checks, §54 B step 7 for WI/NY/FL): **all passed**.
+Two bugs and two other issues came up along the way; their fixes are in
+**PR #103** (branch `fix/checkout-gate-findings`, open, not merged). The
+founder also has some minor UX fixes, to be supplied in a new session.
+**Plan (founder, 2026-12-05):** do those UX fixes, merge them with PR #103,
+then one store build. Stripe stays in test mode until after that build.
+
+*Findings and fixes (all in PR #103 unless noted):*
+1. **Android: "There's nothing from this kitchen in your cart" on retry.**
+   A kitchen's order had already been paid (the server had removed its
+   items), but the Cart tab still showed them because tabs stay mounted
+   and don't refetch. Fix: the Cart tab refetches when it comes into view
+   (`useFocusEffect`), after a failed checkout, and every cart query is
+   refreshed after a successful one (`useRefreshAllCarts`).
+2. **iOS: no message after a failed 3D Secure check.** On iOS the
+   PaymentSheet closes as if cancelled. Fix: checkout reads the payment's
+   `lastPaymentError` (`retrievePaymentIntent`) and shows it with
+   "Your card hasn't been charged." Android already showed a message.
+3. **Sentry COTTO-MOBILE-1, "Unable to open URL" (Google Maps directions).**
+   Only iOS raises this; the driver directions buttons didn't catch it.
+   Fix: driver directions (single and bundle) and the pickup address link
+   use `src/lib/open-maps.ts`: Google Maps, then Apple Maps (iOS) or
+   `geo:` (Android), then an alert; repeat taps while opening are ignored.
+4. **Stripe onboarding asked for more in rounds** (finish, then the full
+   SSN, then an ID). The Account Link now uses
+   `collection_options: { fields: "eventually_due" }`, so Stripe asks for
+   everything up front. **Already deployed** (`stripe-connect-onboarding`
+   v13, 2026-12-05). Not yet tried on a fresh test vendor: if the full SSN
+   still only appears later, Stripe ignores this for full-dashboard
+   accounts and it can be reverted. Test-mode values that verify at once:
+   date of birth 1901-01-01, SSN 000-00-0000 (last 4: 0000), address line
+   1 `address_full_match` with a real city, state and ZIP.
+5. **New: admin-only crash reporting test** on the Account screen (above
+   Sign out, `ops_admin`/`ops_owner` only): "Send a test error" and
+   "Test crash" (report arrives on the next launch). Sentry is off in dev
+   builds, so it only works in a store build.
+
+*Check on the next build (both phones):* a paid kitchen disappears from the
+Cart tab right away; a failed 3DS card (4000 0027 6000 3184) shows the
+message on iOS; driver Navigate opens maps; the two Sentry test buttons
+show up in Sentry (crash after reopening); a fresh test vendor sees the
+full SSN field on the first pass of Stripe setup; plus the founder's UX
+fixes.
+
+*Test state left on hosted:* the WI/NY/FL test regions and open states from
+§54 B step 7 are still in place; decide before Stripe live whether they
+stay. Checkouts left in `pending_payment` by failed card tests (e.g. order
+e48a316c) are closed by the direct-checkout cleanup cron after 30 minutes.
+
