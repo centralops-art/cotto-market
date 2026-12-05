@@ -25,8 +25,8 @@ and what's waiting for the next build), then §54 (latest decisions).**
    next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
    **Gate test passed 2026-12-05** (§57).
-4. **Now:** the founder's UX fixes (listed and planned in §58), then merge
-   PR #103 with them and make one store build; quick check on both phones
+4. **Now:** the founder's UX fixes (§58; groups 1-5 merged, server parts
+   live; groups 6-7 next), then merge PR #103 with them and make one store build; quick check on both phones
    (§57). Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
@@ -5853,7 +5853,7 @@ clicked through signed in (magic link + MFA): founder to check.
   stepper, price and Remove in one row). Stack: name on its own line,
   controls below (§48 A: prefer stacking when the buttons are wide).
 
-**Group 3 status 2026-12-05:** branch `fix/ux-quick-fixes` (PR #107).
+**Group 3 status 2026-12-05: PR #107 MERGED.**
 - Logo: `assets/cotto-logo.png` (720x592, white background flood-filled
   to transparent from the edges, so the cream stripes stay; cropped).
   Imported once in `src/lib/logo.ts` (`images.d.ts` declares `*.png`;
@@ -5879,9 +5879,7 @@ Storefront, customer cart address in `cart/address.ts`) take
 with a house number and matching ZIP/state, shows the matched address back
 ("Is this right?"), and refuses otherwise. Affects drivers (wrong pickup and
 dropoff pins) and delivery distance and fees.
-**Status 2026-12-05:** branch `fix/address-street-match`, stacked on group
-3's `fix/ux-quick-fixes` (both touch the address forms; rebase per §41
-after #107 squash-merges). `src/lib/geocode.ts`: Mapbox `types=address`,
+**Status 2026-12-05: PR #108 MERGED** (rebased onto `main` after #107). `src/lib/geocode.ts`: Mapbox `types=address`,
 `autocomplete=false`, `limit=5`; accepts the first result with the same
 house number, ZIP and state **and the same street name** (abbreviations,
 directions, units and one typo in a 5+ letter word allowed; found live:
@@ -5919,8 +5917,11 @@ new check then applies).
   the Orders / Kitchen tabs when a message is unread. `messages.read_at`
   already exists and `message-thread.tsx` sets it, so no migration.
 
-**Group 5 status 2026-12-05:** branch `feat/unit-line-message-badge`,
-stacked on group 4's `fix/address-street-match` (PR #109).
+**Group 5 status 2026-12-05: PR #109 MERGED; the three functions below
+DEPLOYED 2026-12-05 from `main` (founder's OK).** Smoke check: 401 with no
+login on all three; with the anon key, payment intent 426 (version gate),
+bundle 400 (missing input), cron 403 (service role only). pg_cron's
+20:55 UTC runs after the deploy: all four 5-minute jobs returned 200.
 - *Unit line:* optional "Apt, suite or unit" field in the cart (not part of
   the map lookup, so editing it keeps the confirmed address), max 60.
   Stored as `delivery_address.line2`. New `_shared/delivery-address.ts`
