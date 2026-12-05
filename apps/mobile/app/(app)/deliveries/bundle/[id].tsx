@@ -1,4 +1,4 @@
-import { formatCents } from "@cotto/shared";
+import { deliveryAddressText, formatCents } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -169,7 +169,7 @@ export default function BundleDelivery() {
   const outForDelivery = active.length > 0 && active.every((s) => s.status === "en_route_to_customer");
   const done = bundle.status === "delivered" || active.every((s) => ["delivered", "completed"].includes(s.status));
   const busy = stopTransition.isPending || bundleTransition.isPending;
-  const address = bundle.delivery_address as { line1?: string; city?: string } | null;
+  const addressText = deliveryAddressText(bundle.delivery_address);
 
   function openMaps(lat: number | null | undefined, lng: number | null | undefined) {
     if (lat == null || lng == null) return;
@@ -273,12 +273,7 @@ export default function BundleDelivery() {
 
       <View className="gap-2 rounded-lg border border-white/10 p-4">
         <Text className="font-semibold text-white">Drop-off</Text>
-        {address?.line1 && (
-          <Text className="text-white/70">
-            {address.line1}
-            {address.city ? `, ${address.city}` : ""}
-          </Text>
-        )}
+        {!!addressText && <Text className="text-white/70">{addressText}</Text>}
         {bundle.delivery_instructions && <Text className="text-white/60">Instructions: {bundle.delivery_instructions}</Text>}
         <Pressable className="items-center rounded-lg border border-white/20 py-2" onPress={() => openMaps(bundle.delivery_lat, bundle.delivery_lng)}>
           <Text className="text-white">Open in Maps (the customer)</Text>

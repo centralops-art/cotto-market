@@ -5919,6 +5919,32 @@ new check then applies).
   the Orders / Kitchen tabs when a message is unread. `messages.read_at`
   already exists and `message-thread.tsx` sets it, so no migration.
 
+**Group 5 status 2026-12-05:** branch `feat/unit-line-message-badge`,
+stacked on group 4's `fix/address-street-match` (PR #109).
+- *Unit line:* optional "Apt, suite or unit" field in the cart (not part of
+  the map lookup, so editing it keeps the confirmed address), max 60.
+  Stored as `delivery_address.line2`. New `_shared/delivery-address.ts`
+  (`storedDeliveryAddress`) builds the stored object in
+  `checkout-create-payment-intent` and `checkout-create-bundle`; single
+  checkout used to store the app's object as sent (any extra field too).
+  Shown via `deliveryAddressText` (`packages/shared`) on the driver's
+  delivery and bundle screens, the cook's order, the customer's tracking,
+  admin order detail, and the dispatch email in
+  `cron-unclaimed-delivery-check` (its own copy of the format). Old orders
+  have no `line2` and show as before. **Deploy:** those three functions
+  (`checkout-quote-bundle` doesn't read the address text; not changed).
+  Old builds send no `line2`, so deploying before the build is safe.
+- *Message badges:* `useUnreadMessages` (`src/lib/use-unread-messages.ts`,
+  counting in `unread-summary.ts`, tested): my unread messages
+  (`to_profile_id` = me, `read_at` null), every 20 s and right after a
+  thread marks messages read. Each goes to Orders (I'm the order's
+  customer), Kitchen (my kitchen's order) or Deliveries (anything else: RLS
+  hides the order from drivers). Count badge on those tab buttons
+  (`AwningTabButton badge`, "9+" max, screen reader says "N new
+  messages"); "New message" tag on order, kitchen and delivery-queue rows
+  (bundle rows if any stop has one). No migration; the select was checked
+  against hosted (200). No push notifications (still none in the app).
+
 **Group 6. Delivery warnings** (one migration):
 - *Beyond the free radius:* a badge on a kitchen when the distance from
   the customer's delivery address to the kitchen is past the region's

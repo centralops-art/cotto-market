@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { DELIVERY_LINE2_MAX } from "@cotto/shared";
 import { type AddressUI, geocodeAddress } from "./address";
 
 /** Street / city / state / ZIP / instructions plus "Confirm address" (Mapbox lookup). */
@@ -18,6 +19,15 @@ export function AddressFields({ value, onChange }: { value: AddressUI; onChange:
         placeholderTextColor="#9CA3AF"
         value={value.line1}
         onChangeText={(t) => onChange({ line1: t, coords: null })}
+      />
+      {/* Not part of the map lookup, so changing it keeps the confirmed address. */}
+      <TextInput
+        className="rounded-md bg-white/10 px-3 py-2 text-white"
+        placeholder="Apt, suite or unit (optional)"
+        placeholderTextColor="#9CA3AF"
+        maxLength={DELIVERY_LINE2_MAX}
+        value={value.line2}
+        onChangeText={(t) => onChange({ line2: t })}
       />
       <View className="flex-row gap-2">
         <TextInput

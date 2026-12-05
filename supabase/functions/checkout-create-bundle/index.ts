@@ -36,6 +36,7 @@ import {
 } from "../_shared/checkout-kitchen.ts";
 import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
 import { loadRetailDeliveryFee } from "../_shared/retail-delivery-fee.ts";
+import { storedDeliveryAddress } from "../_shared/delivery-address.ts";
 
 const MAX_KITCHENS = 20; // Mapbox Directions takes at most 25 waypoints.
 
@@ -174,15 +175,8 @@ Deno.serve(async (req) => {
       window
     );
 
-    const address = {
-      line1: deliveryAddress.line1,
-      city: deliveryAddress.city,
-      state: deliveryAddress.state,
-      zip: deliveryAddress.zip,
-      lat: deliveryAddress.lat,
-      lng: deliveryAddress.lng,
-      instructions: deliveryAddress.instructions,
-    };
+    // Known fields plus the optional unit line (HANDOFF.md §58 group 5).
+    const address = storedDeliveryAddress(deliveryAddress);
 
     const { data: bundle, error: bundleError } = await service
       .from("delivery_bundles")

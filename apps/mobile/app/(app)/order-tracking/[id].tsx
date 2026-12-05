@@ -1,3 +1,4 @@
+import { deliveryAddressText } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
@@ -180,8 +181,7 @@ export default function OrderTracking() {
       {suborder.fulfillment === "pickup" && <PickupAddressLink suborderId={suborder.id} />}
       {suborder.fulfillment === "delivery" && suborder.delivery_address && (
         <Text className="text-white/60">
-          Delivering to: {(suborder.delivery_address as { line1: string; city: string; state: string; zip: string }).line1},{" "}
-          {(suborder.delivery_address as { city: string }).city}
+          Delivering to: {deliveryAddressText(suborder.delivery_address)}
         </Text>
       )}
       {suborder.fulfillment === "delivery" && (
