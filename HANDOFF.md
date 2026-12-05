@@ -148,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0082 (all applied to hosted except 0082, see §58 group 7 part B; table below stops at 0049, later ones are in §21–§58)
+## 4. Database: migrations 0001–0082 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -6021,7 +6021,7 @@ check would disagree with the fee near the edge. No migration.
   hidden-address kitchens show an approximate area, not a pin.
   Lowest priority of the list; it can slip to the build after.
 
-**Status 2026-12-05, part A (address choice): PR #113 MERGED, 0081 APPLIED to hosted.**
+**Status 2026-12-05, part A (address choice): PR #113 MERGED, 0081 APPLIED to hosted.** (All of §58 is now merged; next: PR #103, then one build.)
 Checked on hosted: 8 active kitchens show their address (the function
 returns it), 2 active home-cook-only kitchens are hidden; drafts and
 unpublished kitchens never return one; anon can read `show_address` and
@@ -6041,7 +6041,10 @@ on a phone.
   The storefront and the cook's preview show the address with a
   Directions link (Google Maps, same as the driver screens).
 
-**Status 2026-12-05, part B (cart map) in a PR, not merged:**
+**Status 2026-12-05, part B (cart map): PR #114 MERGED, 0082 APPLIED to hosted.**
+Checked on hosted: signed-in users can call `cart_map_kitchens`, anon
+can't, and without a sign-in it returns no rows. Not yet tried on a phone
+(needs the next dev client or store build).
 - `react-native-maps` 1.29.11 (a native module: **needs a new dev client
   or store build**, no OTA). Apple Maps on iOS (no key), Google Maps on
   Android. The key is the EAS environment variable
@@ -6061,4 +6064,3 @@ on a phone.
   those that don't (founder's choice; 800 m so the rounded area always
   contains the kitchen), a blue pin for each confirmed delivery address.
   The cart stops scrolling while a finger is on the map.
-- **Apply 0082 to hosted before a build with this code.**
