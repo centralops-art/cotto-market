@@ -148,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0081 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
+## 4. Database: migrations 0001–0082 (all applied to hosted except 0082, see §58 group 7 part B; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -6040,4 +6040,25 @@ on a phone.
   (saves at once) and in the signup address step (saved with the address).
   The storefront and the cook's preview show the address with a
   Directions link (Google Maps, same as the driver screens).
-- Part B (cart map) not started: needs the founder's Google Maps API key.
+
+**Status 2026-12-05, part B (cart map) in a PR, not merged:**
+- `react-native-maps` 1.29.11 (a native module: **needs a new dev client
+  or store build**, no OTA). Apple Maps on iOS (no key), Google Maps on
+  Android. The key is the EAS environment variable
+  `GOOGLE_MAPS_ANDROID_API_KEY` (sensitive; development, preview and
+  production), read by `apps/mobile/app.config.ts` into the
+  `react-native-maps` config plugin. Never commit it. The founder should
+  restrict it in Google Cloud to "Maps SDK for Android", package
+  `market.cotto.app`, and the SHA-1 fingerprints of the EAS upload key
+  (`eas credentials`) and the Play app signing key (Play Console, App
+  integrity).
+- `0082_cart_map_kitchens.sql`: `cart_map_kitchens(cart_id)` (SECURITY
+  DEFINER, signed-in users, own cart only) returns each kitchen's point:
+  exact when it shows its address, otherwise rounded to 2 decimals (same
+  precision as the browse distance filter, 0076). Tested in PGlite.
+- Cart: "Map" section above the kitchens (Hide/Show), pan and zoom. Orange
+  pins for kitchens that show their address, a shaded 800 m circle for
+  those that don't (founder's choice; 800 m so the rounded area always
+  contains the kitchen), a blue pin for each confirmed delivery address.
+  The cart stops scrolling while a finger is on the map.
+- **Apply 0082 to hosted before a build with this code.**
