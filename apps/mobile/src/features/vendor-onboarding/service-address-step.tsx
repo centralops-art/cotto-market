@@ -126,8 +126,8 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, onNext, onBac
           name="state"
           render={({ field: { onChange, onBlur, value } }) => (
             <TextInput
-              className="w-16 rounded-lg bg-white/10 px-4 py-3 text-white"
-              placeholder="IL"
+              className="w-20 rounded-lg bg-white/10 px-3 py-3 text-white"
+              placeholder="State"
               placeholderTextColor="#9CA3AF"
               autoCapitalize="characters"
               maxLength={2}
