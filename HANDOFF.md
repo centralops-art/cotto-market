@@ -148,7 +148,7 @@ it's tested via Expo dev client + EAS builds.
 
 ---
 
-## 4. Database: migrations 0001–0081 (all applied to hosted except 0081, see §58 group 7; table below stops at 0049, later ones are in §21–§58)
+## 4. Database: migrations 0001–0081 (all applied to hosted; table below stops at 0049, later ones are in §21–§58)
 
 | # | Contents |
 |---|---|
@@ -6021,7 +6021,12 @@ check would disagree with the fee near the edge. No migration.
   hidden-address kitchens show an approximate area, not a pin.
   Lowest priority of the list; it can slip to the build after.
 
-**Status 2026-12-05, part A (address choice) in a PR, not merged:**
+**Status 2026-12-05, part A (address choice): PR #113 MERGED, 0081 APPLIED to hosted.**
+Checked on hosted: 8 active kitchens show their address (the function
+returns it), 2 active home-cook-only kitchens are hidden; drafts and
+unpublished kitchens never return one; anon can read `show_address` and
+call the function but still can't select `address_line1`. Not yet tried
+on a phone.
 - `0081_vendor_show_address.sql`: nullable `vendors.show_address` (null =
   default by type, so existing kitchens need no backfill), granted for
   select; `vendor_shows_address(show, types)` holds the rule (same as
@@ -6035,7 +6040,4 @@ check would disagree with the fee near the edge. No migration.
   (saves at once) and in the signup address step (saved with the address).
   The storefront and the cook's preview show the address with a
   Directions link (Google Maps, same as the driver screens).
-- **Apply 0081 to hosted before any dev client or build with this code**
-  (the storefront calls `vendor_public_address`; without it the address
-  just doesn't show, nothing breaks).
 - Part B (cart map) not started: needs the founder's Google Maps API key.
