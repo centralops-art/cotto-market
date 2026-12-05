@@ -117,6 +117,10 @@ Deno.serve(async (req) => {
       refresh_url: returnUrlBase,
       return_url: `${returnUrlBase}?vendor_id=${vendorId}`,
       type: "account_onboarding",
+      // Ask for everything up front (full SSN included), not just what's due
+      // now. The default (currently_due) made cooks finish the form, then
+      // come back for the full SSN and an ID once Stripe tried to verify them.
+      collection_options: { fields: "eventually_due" },
     });
 
     return new Response(JSON.stringify({ url: accountLink.url, stripeAccountId: accountId }), {
