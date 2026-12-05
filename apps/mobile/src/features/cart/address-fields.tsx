@@ -28,8 +28,8 @@ export function AddressFields({ value, onChange }: { value: AddressUI; onChange:
           onChangeText={(t) => onChange({ city: t, coords: null })}
         />
         <TextInput
-          className="w-14 rounded-md bg-white/10 px-3 py-2 text-white"
-          placeholder="IL"
+          className="w-20 rounded-md bg-white/10 px-3 py-2 text-white"
+          placeholder="State"
           placeholderTextColor="#9CA3AF"
           maxLength={2}
           autoCapitalize="characters"

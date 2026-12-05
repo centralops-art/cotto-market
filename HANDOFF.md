@@ -5827,6 +5827,13 @@ paragraphs, no "Illinois". No function deploy or app build needed.
 Search name, email, phone, ZIP. Filters: status (existing tabs), region,
 state; customers also signup date and order count. Founder approved this
 set. Today's pages: `apps/admin/src/app/dashboard/{vendors,customers}/page.tsx`.
+**Status 2026-12-05: PR #106 MERGED (deploys to admin from `main`).** GET
+params (bookmarkable), filtered in memory after one fetch; phone search
+matches by digits (`apps/admin/src/lib/list-search.ts`, tested). Vendors
+also search city and filter "No region"; status tabs keep the filters and
+show counts. Customers: "Joined from / to" are Chicago calendar dates;
+orders count paid / refunded / partially refunded only (as KPIs). Not
+clicked through signed in (magic link + MFA): founder to check.
 
 **Group 3. Quick app fixes** (one PR, app only):
 - Splash (`app/index.tsx`): remove "North Shore Chicago"; show the logo
@@ -5845,6 +5852,23 @@ set. Today's pages: `apps/admin/src/app/dashboard/{vendors,customers}/page.tsx`.
 - Cart dish names squeezed to a few letters per line on iPhone (name,
   stepper, price and Remove in one row). Stack: name on its own line,
   controls below (§48 A: prefer stacking when the buttons are wide).
+
+**Group 3 status 2026-12-05:** branch `fix/ux-quick-fixes` (PR #107).
+- Logo: `assets/cotto-logo.png` (720x592, white background flood-filled
+  to transparent from the edges, so the cream stripes stay; cropped).
+  Imported once in `src/lib/logo.ts` (`images.d.ts` declares `*.png`;
+  lint forbids `require()`). Splash: logo only, up to 360 wide. Browse:
+  logo 150 wide, centered. The native launch screen is Expo's default
+  (no `splash` in `app.json`), unchanged.
+- State hint: "State" in all three address forms, fields widened to `w-20`.
+- The same nested scroll box was in vendor signup's Cottage Food step;
+  both it and the Delivery Partner Agreement now use `nestedScrollEnabled`
+  with the padding on the content.
+- Cart rows stacked; -/+ got a larger tap area and screen reader labels.
+- Checks: typecheck, lint, tests; `expo export --platform android` bundles
+  the logo (132 KB; the source file isn't bundled). **Not seen on a phone
+  yet:** check on the dev client (splash, Browse header, agreement scroll on
+  Android, cart on iPhone at 320pt).
 
 **Group 4. Address check matches the street, not just the ZIP** (found by
 the founder 2026-12-05). All three Mapbox lookups (vendor signup, Edit

@@ -243,15 +243,27 @@ export default function Cart() {
     return group.items.map((item) => {
       const menuItem = item.menu_items as unknown as { name: string };
       return (
-        <View key={item.id} className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {/* On a narrow screen the controls drop below the name instead of squeezing it. */}
-          <Text className="shrink grow basis-[90px] text-white">{menuItem.name}</Text>
-          <View className="ml-auto flex-row items-center gap-3">
-            <Pressable onPress={() => updateQuantity(item.id, item.quantity - 1)}>
+        <View key={item.id} className="gap-1">
+          {/* Stacked: name on its own line, controls below. A wrapping row
+              squeezed the name to a few letters per line on iPhone
+              (HANDOFF.md §48 A, §58 group 3). */}
+          <Text className="text-white">{menuItem.name}</Text>
+          <View className="flex-row items-center justify-end gap-3">
+            <Pressable
+              onPress={() => updateQuantity(item.id, item.quantity - 1)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`One less ${menuItem.name}`}
+            >
               <Text className="text-lg text-white/70">-</Text>
             </Pressable>
             <Text className="w-6 text-center text-white">{item.quantity}</Text>
-            <Pressable onPress={() => updateQuantity(item.id, item.quantity + 1)}>
+            <Pressable
+              onPress={() => updateQuantity(item.id, item.quantity + 1)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`One more ${menuItem.name}`}
+            >
               <Text className="text-lg text-white/70">+</Text>
             </Pressable>
             <Text className="w-16 text-right text-white/80">{formatCents(item.unit_price_cents * item.quantity)}</Text>
