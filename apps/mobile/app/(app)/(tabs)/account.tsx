@@ -6,6 +6,7 @@ import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { useAuth } from "../../../src/lib/auth-context";
 import { useStateInfo, waitlistReason } from "../../../src/lib/use-state-info";
+import { isCottoAdmin, SentryTestButtons } from "../../../src/components/sentry-test-buttons";
 
 function slugify(input: string) {
   return (
@@ -296,6 +297,8 @@ export default function Account() {
           })}
         </View>
       </View>
+
+      {isCottoAdmin(profile?.role) && <SentryTestButtons />}
 
       <Pressable className="mt-8 items-center py-3" onPress={signOut}>
         <Text className="text-white/60">Sign out</Text>
