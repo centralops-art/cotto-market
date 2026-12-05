@@ -1,10 +1,11 @@
-import { ALLERGEN_LABELS, themePaletteSchema, THEME_PRESETS, type Allergen } from "@cotto/shared";
+import { effectiveShowAddress, ALLERGEN_LABELS, themePaletteSchema, THEME_PRESETS, type Allergen } from "@cotto/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { SocialLinksRow } from "../../../src/components/social-links-row";
+import { KitchenAddress } from "../../../src/components/kitchen-address";
 import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function StorefrontPreview() {
@@ -67,6 +68,13 @@ export default function StorefrontPreview() {
       <View className="gap-1 px-6 pt-4">
         <Text className="text-3xl font-bold text-white">{vendor.storefront_name}</Text>
         {vendor.tagline && <Text className="text-white/70">{vendor.tagline}</Text>}
+        {/* What customers see: the address only if the cook shows it (§58 group 7). */}
+        {vendor.address_line1 && effectiveShowAddress(vendor.show_address, vendor.vendor_types) && (
+          <KitchenAddress
+            address={{ address_line1: vendor.address_line1, city: vendor.city, state: vendor.state, zip: vendor.zip, lat: vendor.lat, lng: vendor.lng }}
+            accent={accent}
+          />
+        )}
         <SocialLinksRow value={vendor.social_links} accent={accent} />
       </View>
 
