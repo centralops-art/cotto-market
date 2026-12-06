@@ -53,7 +53,9 @@ export default function AnalyticsPage() {
     queryKey: ["kitchen-stats", kitchen?.id, days],
     enabled: !!kitchen,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("my_kitchen_stats", { p_days: days, p_bucket: bucket });
+      // null p_days means all time; the generated types don't mark the
+      // argument nullable, hence the cast.
+      const { data, error } = await supabase.rpc("my_kitchen_stats", { p_days: days as number, p_bucket: bucket });
       if (error) throw error;
       return data as unknown as KitchenStats | null;
     },

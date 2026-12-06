@@ -1873,7 +1873,7 @@ export type Database = {
       }
       is_valid_time_zone: { Args: { p_tz: string }; Returns: boolean }
       my_kitchen_stats: {
-        Args: { p_bucket?: string; p_days?: number | null }
+        Args: { p_bucket?: string; p_days?: number }
         Returns: Json
       }
       my_vendor: {
