@@ -159,7 +159,6 @@ export default function VendorProfile() {
 
   return (
     <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: 48 }}>
-      <StatusBar style={colors.isLight ? "dark" : "light"} />
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
         <TopBarButton label="← Back" accessibilityLabel="Back" tint={colors.text} onPress={() => router.back()} />
         <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
@@ -175,6 +174,8 @@ export default function VendorProfile() {
         </View>
       </View>
 
+      {/* Status bar icons readable on the kitchen's background (§61 group B). */}
+      <StatusBar style={colors.isLight ? "dark" : "light"} />
       {vendor.header_image_url && (
         <Image source={{ uri: vendor.header_image_url }} className="mt-4 h-40 w-full" resizeMode="cover" />
       )}
