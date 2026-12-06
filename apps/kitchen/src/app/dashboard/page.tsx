@@ -68,12 +68,19 @@ export default function OverviewPage() {
         </section>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-3">
         <section className="rounded-lg border border-border bg-card p-6">
           <h2 className="text-lg font-bold">Storefront</h2>
           <p className="mt-1 text-sm text-muted-foreground">Name, header image, hours, address, team, theme and more.</p>
           <Link href="/dashboard/storefront" className={buttonClass("primary", "mt-4")}>
             Edit storefront
+          </Link>
+        </section>
+        <section className="rounded-lg border border-border bg-card p-6">
+          <h2 className="text-lg font-bold">Menu</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Categories, dishes, prices, photos, sold out and hidden dishes.</p>
+          <Link href="/dashboard/menu" className={buttonClass("primary", "mt-4")}>
+            Edit menu
           </Link>
         </section>
         <section className="rounded-lg border border-border bg-card p-6">
@@ -84,8 +91,6 @@ export default function OverviewPage() {
           </Link>
         </section>
       </div>
-
-      <p className="text-sm text-muted-foreground">Menu editing on the website is coming soon. For now, use Menu in the Cotto app.</p>
     </div>
   );
 }
