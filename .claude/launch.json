@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "mobile", "start", "--dev-client"],
       "port": 8081
+    },
+    {
+      "name": "kitchen",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "kitchen", "dev"],
+      "port": 3001
     }
   ]
 }
