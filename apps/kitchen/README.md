@@ -31,11 +31,15 @@ rules**, not the hidden URL.
 | Path | What |
 |---|---|
 | `/kitchen` | Sign in |
-| `/kitchen/dashboard` | Status and links |
+| `/kitchen/dashboard` | Status, Published switch (approved kitchens only, as in the app), payments-setup reminder, links |
+| `/kitchen/dashboard/storefront` | Edit storefront: header image, name, tagline, vendor types, social media, hours, preorder hours, address (street-level Mapbox check + "show my address" switch), team members and photos, theme and layout. Same saves as the app's Edit Storefront; family drivers stay in the app |
 | `/kitchen/dashboard/analytics` | Sales, orders, average order, rating, sales by week/month chart (hover + table view), top dishes, customers (new / came back / 2+ orders), favorites, recent reviews. Ranges: 7, 30, 90 days, 12 months, all time |
 
-Planned: storefront editor, then menu editor (same controls as the app's
-Edit Storefront and Menu).
+Planned: menu editor (same controls as the app's Menu).
+
+The address check is `geocodeStreetAddress` in `@cotto/shared` (`geocode.ts`), a
+copy of the app's `apps/mobile/src/lib/geocode.ts` with the same rules. The
+app keeps its own copy for now; switch it over in the next app PR.
 
 ## Local
 
@@ -47,7 +51,10 @@ Edit Storefront and Menu).
 1. Create a Vercel project for this folder (e.g. `cotto-kitchen`): Root
    Directory `apps/kitchen`, framework Next.js, env vars
    `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the
-   public values the marketing site already uses).
+   public values the marketing site already uses), and
+   `NEXT_PUBLIC_MAPBOX_TOKEN`: a public Mapbox token, best a new one
+   URL-restricted to cottomarket.com. Without it the address can't be saved
+   ("Mapbox isn't configured").
 2. In `apps/web/vercel.json`, add a rewrite so the marketing site serves it:
 
        "rewrites": [
