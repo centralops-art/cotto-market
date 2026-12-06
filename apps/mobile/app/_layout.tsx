@@ -3,14 +3,14 @@ import "../src/lib/sentry";
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
-import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { queryClient } from "../src/lib/query-client";
 import { AuthProvider, useAuth } from "../src/lib/auth-context";
 import { AppErrorBoundary } from "../src/components/error-boundary";
+import { SPLASH_MIN_MS, SplashLogo } from "../src/components/splash-logo";
 import { Sentry } from "../src/lib/sentry";
 
 import { STRIPE_MERCHANT_IDENTIFIER, STRIPE_PUBLISHABLE_KEY } from "../src/lib/stripe-config";
@@ -19,9 +19,15 @@ function RootNavigation() {
   const { session, profile, loading, isPasswordRecovery } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  // Keep the logo up for SPLASH_MIN_MS on every cold start, then route.
+  const [splashDone, setSplashDone] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSplashDone(true), SPLASH_MIN_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !splashDone) return;
 
     const inAuthGroup = segments[0] === "(auth)";
     const inAppGroup = segments[0] === "(app)";
@@ -42,15 +48,11 @@ function RootNavigation() {
     if (!inAppGroup || onCompleteProfile) {
       router.replace("/(app)/(tabs)");
     }
-  }, [session, profile, loading, segments, router, isPasswordRecovery]);
+  }, [session, profile, loading, splashDone, segments, router, isPasswordRecovery]);
 
-  if (loading) {
-    return (
-      <View className="flex-1 items-center justify-center bg-cotto-dark">
-        <ActivityIndicator color="#D96A3E" />
-      </View>
-    );
-  }
+  // The logo (not a spinner) while signing in from storage; once loaded,
+  // the Stack opens on app/index.tsx, the same logo, until splashDone.
+  if (loading) return <SplashLogo />;
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }
