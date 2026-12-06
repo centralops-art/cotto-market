@@ -2,6 +2,7 @@ import "../global.css";
 import "../src/lib/sentry";
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { needsPhoneVerification } from "@cotto/shared";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -34,7 +35,9 @@ function RootNavigation() {
       return;
     }
 
-    if (profile && !profile.phone) {
+    // No phone, or a new/changed one not yet confirmed by a texted code
+    // (§61 group E; accounts that had a phone before 0086 aren't asked).
+    if (profile && needsPhoneVerification(profile)) {
       if (!onCompleteProfile) router.replace("/(app)/complete-profile");
       return;
     }

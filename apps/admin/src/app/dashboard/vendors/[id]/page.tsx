@@ -1,3 +1,4 @@
+import { formatUsPhone } from "@cotto/shared";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
@@ -62,12 +63,16 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
     .select("*, vendor_team_members(display_name)")
     .eq("vendor_id", vendor.id)
     .order("created_at");
+  // Family drivers' verified phones (0086, §61 group E).
+  const { data: memberPhones } = await admin.service.from("team_member_phones").select("team_member_id, phone").eq("vendor_id", vendor.id);
+  const phoneByMember = new Map((memberPhones ?? []).map((p) => [p.team_member_id, p.phone]));
   const signLicense = async (path: string) =>
     (await admin.service.storage.from("drivers-licenses").createSignedUrl(path, 300)).data?.signedUrl ?? null;
   const teamDrivers = await Promise.all(
     (teamDriverRows ?? []).map(async (row) => ({
       ...row,
       memberName: (row.vendor_team_members as unknown as { display_name: string } | null)?.display_name ?? "Team member",
+      memberPhone: phoneByMember.get(row.team_member_id) ?? null,
       frontSignedUrl: await signLicense(row.drivers_license_front_url),
       backSignedUrl: await signLicense(row.drivers_license_back_url),
     }))
@@ -233,6 +238,8 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
               )}
 
               <dl className="mt-4 grid grid-cols-[140px_1fr] gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Phone</dt>
+                <dd>{td.memberPhone ? `${formatUsPhone(td.memberPhone)} (verified)` : <span className="text-destructive">No phone yet</span>}</dd>
                 <dt className="text-muted-foreground">Vehicle type</dt>
                 <dd>{td.vehicle_type}</dd>
                 <dt className="text-muted-foreground">License expires</dt>
