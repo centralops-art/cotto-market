@@ -6096,6 +6096,33 @@ it.**
    failing the check, shows "Your card hasn't been charged."; driver
    directions open a maps app.
 
+**Android vc 17 crashed at launch** (before the splash; founder's phone,
+2026-12-05). Cause: react-native-maps pulls in androidx.work 2.9.1 / Room
+2.5.0, and the SDK 58 release build's R8 (full mode, minify on) strips
+`WorkDatabase_Impl.<init>()`, so WorkManager's startup initializer throws
+"Unable to get provider androidx.startup.InitializationProvider". Known
+upstream: react-native-maps/react-native-maps#6044 (open); Expo fixed the
+same thing in expo-widgets (expo/expo#51337). Fix:
+`apps/mobile/plugins/withWorkManagerKeepRules.js` adds
+`-keep class * extends androidx.room.RoomDatabase { <init>(); }` and
+`-keep class * extends androidx.work.InputMerger { <init>(); }` to
+`proguard-rules.pro` (checked with a local prebuild). Remove the plugin
+once react-native-maps or androidx.work ships the rules. Dev builds never
+shrink code, so only a release build shows this: **test any new native
+module in a release build before calling it done.** iOS is unaffected.
+
+**iOS 18 check (founder, partial, 2026-12-05):** kitchen addresses and the
+cart map work. **Bug:** the Browse logo was drawn at the PNG's own 720x592
+size, far past the screen edge, ignoring the Image's
+`width: 150, aspectRatio` style. Fix: `src/components/cotto-logo.tsx` puts
+the logo in a View with explicit width and height (never more than 60% of
+the screen width, founder 2026-12-05; Browse 150 pt, splash up to 360 pt),
+sized by className like every other Image in the app, and clips it. Used
+on Browse and the splash. Needs the next build on both platforms.
+
+**Next builds** iOS 19 / Android vc 18 replace iOS 18 / vc 17; then the
+store release.
+
 **Then the store release** is these same builds (no rebuild): submit iOS
 18 for App Store review and promote Android vc 17 from internal testing,
 once the founder says the check passed.
