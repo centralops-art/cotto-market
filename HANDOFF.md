@@ -6120,9 +6120,14 @@ the screen width, founder 2026-12-05; Browse 150 pt, splash up to 360 pt),
 sized by className like every other Image in the app, and clips it. Used
 on Browse and the splash. Needs the next build on both platforms.
 
-**Next builds** iOS 19 / Android vc 18 replace iOS 18 / vc 17; then the
-store release.
+**Builds iOS 19 / Android vc 18 done (2026-12-05)** from `main` at 9496a65
+(PR #119; expo-doctor clean, JS bundles exported locally, the Android
+keep rules confirmed in a local prebuild). They replace iOS 18 / vc 17:
+iOS 19 is processed (VALID) in TestFlight, vc 18 auto-submitted to the
+Play internal track. Founder to check: Android opens past the splash, the
+logo is at most 60% of the screen width on Browse and the splash, then the
+rest of the checklist above. Then the store release.
 
 **Then the store release** is these same builds (no rebuild): submit iOS
-18 for App Store review and promote Android vc 17 from internal testing,
+19 for App Store review and promote Android vc 18 from internal testing,
 once the founder says the check passed.
