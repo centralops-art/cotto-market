@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/dashboard", label: "Overview" },
+  { href: "/dashboard/storefront", label: "Storefront" },
   { href: "/dashboard/analytics", label: "Analytics" },
 ];
 
