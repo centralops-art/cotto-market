@@ -31,7 +31,7 @@ Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
    live-payments build. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 4b. **Now (2026-12-06):** founder's fix list, §61: PRs #131-#135 open,
-   0084-0086 and the  function waiting for the founder's OK,
+   0084-0086 and the `phone-verify` function waiting for the founder's OK,
    then one test build.
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
