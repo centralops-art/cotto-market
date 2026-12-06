@@ -6115,7 +6115,8 @@ module in a release build before calling it done.** iOS is unaffected.
 cart map work. **Bug:** the Browse logo was drawn at the PNG's own 720x592
 size, far past the screen edge, ignoring the Image's
 `width: 150, aspectRatio` style. Fix: `src/components/cotto-logo.tsx` puts
-the logo in a View with explicit width and height (capped to the screen),
+the logo in a View with explicit width and height (never more than 60% of
+the screen width, founder 2026-12-05; Browse 150 pt, splash up to 360 pt),
 sized by className like every other Image in the app, and clips it. Used
 on Browse and the splash. Needs the next build on both platforms.
 
