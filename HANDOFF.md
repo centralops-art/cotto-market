@@ -25,11 +25,12 @@ and what's waiting for the next build), then §54 (latest decisions).**
    next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
    **Gate test passed 2026-12-05** (§57).
-4. **Now:** the founder's UX fixes (§58; groups 1-6 merged, server parts
-   live; group 7 next), then merge PR #103 with them and make one store build; quick check on both phones
-   (§57). Delivery Partner Agreement W-9 wording waits for the founder's
+4. **Now:** the founder's UX fixes (§58) are all merged and live, PR #103
+   too. Test build iOS 18 / Android vc 17 is in TestFlight and Play internal
+   testing (§59): the founder checks both phones, then the store release. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
-5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4).
+5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
+   **only when the founder explicitly asks.** Don't propose it.
 
 **Collaboration rules** are in §1; **architecture decisions** in §3 (don't
 re-litigate). Dev environment gotchas (Windows, pnpm.cmd, Deno, stacked PRs):
@@ -6064,3 +6065,37 @@ can't, and without a sign-in it returns no rows. Not yet tried on a phone
   those that don't (founder's choice; 800 m so the rounded area always
   contains the kitchen), a blue pin for each confirmed delivery address.
   The cart stops scrolling while a finger is on the map.
+
+## 59. Test build iOS 18 / Android vc 17 (2026-12-05)
+
+PR #103 merged after bringing it up to date with §58 (one follow-up: the
+storefront Directions link uses `src/lib/open-maps.ts`). Built from a
+clean worktree of `main` at f60fe31 (`expo install --check` and
+expo-doctor clean, iOS and Android JS bundles exported locally first):
+`eas build --profile production --platform all --auto-submit`. Both
+builds finished; iOS 18 is processed (VALID) in TestFlight, Android vc 17
+was auto-submitted to the Play internal track. **Stripe stays in test
+mode: the founder will ask explicitly for the live switch; don't propose
+it.**
+
+**Phone checklist (both phones unless noted):**
+1. Splash shows only the logo; Browse shows the logo centered.
+2. Vendor signup / Edit Storefront: State hint reads "State"; an address on
+   the wrong street is refused; the "Show my street address to customers"
+   switch saves.
+3. Storefront: a kitchen that shows its address has it with Directions;
+   a home-cook-only kitchen doesn't.
+4. Cart: dish names readable (iPhone); apartment/unit line; the map pans
+   and zooms, with pins, a shaded circle for a private kitchen and a blue
+   delivery pin (**Android: a blank map means a key or SHA-1 problem**);
+   the beyond-free-zone badge for a far address; the no-driver note when
+   no driver is on duty, and the dispatch email after paying.
+5. Agreements scroll to the bottom; the Cottage Food text has no Illinois.
+6. A new message shows a tab badge and a "New message" tag.
+7. #103: the cart empties after checkout; iOS card 4000 0027 6000 3184,
+   failing the check, shows "Your card hasn't been charged."; driver
+   directions open a maps app.
+
+**Then the store release** is these same builds (no rebuild): submit iOS
+18 for App Store review and promote Android vc 17 from internal testing,
+once the founder says the check passed.
