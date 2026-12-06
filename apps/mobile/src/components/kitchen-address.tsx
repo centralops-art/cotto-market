@@ -28,13 +28,21 @@ export function usePublicKitchenAddress(vendorId: string | undefined) {
   });
 }
 
-export function KitchenAddress({ address, accent }: { address: KitchenAddressValue; accent: string }) {
+export function KitchenAddress({
+  address,
+  accent,
+  textColor = "rgba(255,255,255,0.7)",
+}: {
+  address: KitchenAddressValue;
+  accent: string;
+  textColor?: string;
+}) {
   const cityLine = [address.city, [address.state, address.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
     <View className="flex-row items-center justify-between gap-3">
       <View className="flex-1">
-        <Text className="text-white/70">{address.address_line1}</Text>
-        {cityLine ? <Text className="text-white/70">{cityLine}</Text> : null}
+        <Text style={{ color: textColor }}>{address.address_line1}</Text>
+        {cityLine ? <Text style={{ color: textColor }}>{cityLine}</Text> : null}
       </View>
       <Pressable
         accessibilityRole="link"
