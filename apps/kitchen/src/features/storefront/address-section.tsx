@@ -122,6 +122,20 @@ export function AddressSection({ defaultValues, defaultCoords, onSaveAddress, sh
         <Field label="Street address">
           <input className={inputClass} autoComplete="street-address" value={values.addressLine1} onChange={(e) => setField("addressLine1", e.target.value)} />
         </Field>
+        <Field label="Apt, suite or unit (optional)">
+          <input
+            className={inputClass}
+            autoComplete="address-line2"
+            maxLength={60}
+            value={values.addressLine2 ?? ""}
+            onChange={(e) => {
+              // Not part of the map lookup, so the confirmed pin stays (§61 group C).
+              const addressLine2 = e.target.value;
+              setValues((prev) => ({ ...prev, addressLine2 }));
+              setSaved(false);
+            }}
+          />
+        </Field>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_6rem_7rem]">
           <Field label="City" className="col-span-2 sm:col-span-1">
             <input className={inputClass} autoComplete="address-level2" value={values.city} onChange={(e) => setField("city", e.target.value)} />

@@ -40,7 +40,7 @@ interface Stop {
   bundle_stop_index: number;
   vendors: { storefront_name: string } | null;
   order_items: { id: string; name_snapshot: string; quantity: number }[];
-  pickup: { address_line1: string | null; city: string | null; lat: number | null; lng: number | null } | null;
+  pickup: { address_line1: string | null; address_line2?: string | null; city: string | null; lat: number | null; lng: number | null } | null;
 }
 
 /**
@@ -246,6 +246,7 @@ export default function BundleDelivery() {
             {stop.pickup?.address_line1 && !gone && (
               <Text className="text-sm text-white/60">
                 {stop.pickup.address_line1}
+                {stop.pickup.address_line2 ? `, ${stop.pickup.address_line2}` : ""}
                 {stop.pickup.city ? `, ${stop.pickup.city}` : ""}
               </Text>
             )}

@@ -858,6 +858,61 @@ export type Database = {
           },
         ]
       }
+      phone_verifications: {
+        Row: {
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          phone: string
+          profile_id: string
+          purpose: string
+          team_member_id: string | null
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          phone: string
+          profile_id: string
+          purpose: string
+          team_member_id?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          phone?: string
+          profile_id?: string
+          purpose?: string
+          team_member_id?: string | null
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phone_verifications_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "phone_verifications_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       processed_stripe_events: {
         Row: {
           event_id: string
@@ -885,6 +940,8 @@ export type Database = {
           full_name: string | null
           id: string
           phone: string | null
+          phone_verification_exempt: boolean
+          phone_verified_at: string | null
           role: Database["public"]["Enums"]["user_role"]
           sms_opt_in: boolean
           status: Database["public"]["Enums"]["profile_status"]
@@ -901,6 +958,8 @@ export type Database = {
           full_name?: string | null
           id: string
           phone?: string | null
+          phone_verification_exempt?: boolean
+          phone_verified_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           sms_opt_in?: boolean
           status?: Database["public"]["Enums"]["profile_status"]
@@ -916,6 +975,8 @@ export type Database = {
           full_name?: string | null
           id?: string
           phone?: string | null
+          phone_verification_exempt?: boolean
+          phone_verified_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           sms_opt_in?: boolean
           status?: Database["public"]["Enums"]["profile_status"]
@@ -1212,6 +1273,46 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      team_member_phones: {
+        Row: {
+          phone: string
+          team_member_id: string
+          updated_at: string
+          vendor_id: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          phone: string
+          team_member_id: string
+          updated_at?: string
+          vendor_id: string
+          verified_at: string
+        }
+        Update: {
+          phone?: string
+          team_member_id?: string
+          updated_at?: string
+          vendor_id?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_member_phones_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "vendor_team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_member_phones_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       vendor_delivery_profiles: {
         Row: {
@@ -1557,6 +1658,7 @@ export type Database = {
       vendors: {
         Row: {
           address_line1: string | null
+          address_line2: string | null
           cfpm_cert_expires_on: string | null
           cfpm_cert_url: string | null
           cfpm_expiry_warned_at: string | null
@@ -1605,6 +1707,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address_line1?: string | null
+          address_line2?: string | null
           cfpm_cert_expires_on?: string | null
           cfpm_cert_url?: string | null
           cfpm_expiry_warned_at?: string | null
@@ -1652,6 +1755,7 @@ export type Database = {
         }
         Update: {
           address_line1?: string | null
+          address_line2?: string | null
           cfpm_cert_expires_on?: string | null
           cfpm_cert_url?: string | null
           cfpm_expiry_warned_at?: string | null
@@ -1880,6 +1984,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           address_line1: string | null
+          address_line2: string | null
           cfpm_cert_expires_on: string | null
           cfpm_cert_url: string | null
           cfpm_expiry_warned_at: string | null
@@ -2138,6 +2243,7 @@ export type Database = {
         Args: { so_id: string }
         Returns: {
           address_line1: string
+          address_line2: string
           city: string
           lat: number
           lng: number
@@ -2149,6 +2255,7 @@ export type Database = {
         Args: { p_vendor_id: string }
         Returns: {
           address_line1: string
+          address_line2: string
           city: string
           lat: number
           lng: number

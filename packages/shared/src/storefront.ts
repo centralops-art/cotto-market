@@ -35,10 +35,28 @@ export const LAYOUT_STYLE_LABELS: Record<LayoutStyle, string> = {
   detail_grid: "Detail grid",
 };
 
+// A storefront's colors (vendors.theme_palette, jsonb):
+// - primary: the page background
+// - accent: prices, links and highlighted buttons
+// - surface (optional, added 2026-12-06): dish cards and boxes; when
+//   missing, a shade of the background (storefrontColors).
+// Text color is never stored: it is worked out from each background so it
+// stays readable (storefront-colors.ts). The first three presets are the
+// originals; each preset's accent passes a 3:1 contrast check on both its
+// background and its cards (tested).
 export const THEME_PRESETS = [
-  { name: "Cotto Classic", primary: "#2B1D14", accent: "#D96A3E" },
-  { name: "Fresh Market", primary: "#1B3A2B", accent: "#5FA777" },
-  { name: "Bakery Blush", primary: "#3A1F2B", accent: "#E88BA1" },
+  { name: "Cotto Classic", primary: "#2B1D14", accent: "#D96A3E", surface: "#3A2A1F" },
+  { name: "Fresh Market", primary: "#1B3A2B", accent: "#5FA777", surface: "#244A38" },
+  { name: "Bakery Blush", primary: "#3A1F2B", accent: "#E88BA1", surface: "#4A2938" },
+  { name: "Midnight", primary: "#14213D", accent: "#FCA311", surface: "#1E2F55" },
+  { name: "Smokehouse", primary: "#1A1A1A", accent: "#E4572E", surface: "#2A2A2A" },
+  { name: "Seaside", primary: "#0F3B46", accent: "#FFB86B", surface: "#17505E" },
+  { name: "Berry Patch", primary: "#2D1B3D", accent: "#F2A7C3", surface: "#3D2652" },
+  { name: "Vanilla Cream", primary: "#FFF8EE", accent: "#B4532A", surface: "#FFFFFF" },
+  { name: "Garden Sage", primary: "#EEF3EC", accent: "#2F6B45", surface: "#FFFFFF" },
+  { name: "Pastry Pink", primary: "#FFF1F3", accent: "#B03A5B", surface: "#FFFFFF" },
+  { name: "Lemon Bar", primary: "#FFFBEA", accent: "#8A5A00", surface: "#FFFFFF" },
+  { name: "Slate", primary: "#F3F4F6", accent: "#1D4ED8", surface: "#FFFFFF" },
 ] as const;
 export type ThemePreset = (typeof THEME_PRESETS)[number];
 
@@ -47,8 +65,36 @@ export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 export const themePaletteSchema = z.object({
   primary: z.string().regex(HEX_COLOR_PATTERN, "Use a hex color like #2B1D14"),
   accent: z.string().regex(HEX_COLOR_PATTERN, "Use a hex color like #D96A3E"),
+  surface: z.string().regex(HEX_COLOR_PATTERN, "Use a hex color like #3A2A1F").optional(),
 });
 export type ThemePalette = z.infer<typeof themePaletteSchema>;
+
+/** A kitchen's saved palette, or Cotto Classic when it has none or it is invalid. */
+export function parseThemePalette(value: unknown): ThemePalette {
+  const parsed = themePaletteSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  const { primary, accent, surface } = THEME_PRESETS[0];
+  return { primary, accent, surface };
+}
+
+/** The palette a preset saves. */
+export function presetPalette(preset: ThemePreset): ThemePalette {
+  return { primary: preset.primary, accent: preset.accent, surface: preset.surface };
+}
+
+/** Swatches offered for each color (any hex can also be typed). */
+export const BACKGROUND_SWATCHES = [
+  "#2B1D14", "#1A1A1A", "#14213D", "#1B3A2B", "#0F3B46", "#3A1F2B", "#2D1B3D", "#4A3426",
+  "#FFFFFF", "#FFF8EE", "#FFFBEA", "#EEF3EC", "#FFF1F3", "#F3F4F6", "#F5EBDD", "#E8F1F8",
+] as const;
+export const SURFACE_SWATCHES = [
+  "#3A2A1F", "#2A2A2A", "#1E2F55", "#244A38", "#17505E", "#4A2938", "#3D2652", "#5A4434",
+  "#FFFFFF", "#FFFDF8", "#F7F1E6", "#F9FAFB", "#FDF2F4", "#F1F6EF", "#FEF9E7", "#EAF2F8",
+] as const;
+export const ACCENT_SWATCHES = [
+  "#D96A3E", "#E4572E", "#FCA311", "#FFB86B", "#F2C14E", "#5FA777", "#3DB2A6", "#5AA9E6",
+  "#E88BA1", "#B983FF", "#B4532A", "#8A5A00", "#2F6B45", "#1D4ED8", "#B03A5B", "#6D28D9",
+] as const;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 

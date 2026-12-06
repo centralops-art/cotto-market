@@ -41,6 +41,8 @@ export function isUsStateCode(state: string): boolean {
 
 export const serviceAddressSchema = z.object({
   addressLine1: z.string().trim().min(1, "Street address is required"),
+  // Apartment, suite or unit (§61 group C). Not part of the map lookup.
+  addressLine2: z.string().trim().max(60, "Keep the unit line under 60 characters").optional(),
   city: z.string().trim().min(1, "City is required"),
   state: z
     .string()

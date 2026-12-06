@@ -78,6 +78,7 @@ export default function StorefrontPage() {
       <AddressSection
         defaultValues={{
           addressLine1: kitchen.address_line1 ?? "",
+          addressLine2: kitchen.address_line2 ?? "",
           city: kitchen.city ?? "",
           state: kitchen.state ?? "",
           zip: kitchen.zip ?? "",
@@ -87,7 +88,7 @@ export default function StorefrontPage() {
         onSaveShowAddress={async (value) => patchKitchen({ show_address: value })}
         onSaveAddress={async (v) => {
           const wasWaitlisted = kitchen.status === "waitlisted";
-          await patchKitchen({ address_line1: v.addressLine1, city: v.city, state: v.state, zip: v.zip, lat: v.lat, lng: v.lng });
+          await patchKitchen({ address_line1: v.addressLine1, address_line2: v.addressLine2?.trim() || null, city: v.city, state: v.state, zip: v.zip, lat: v.lat, lng: v.lng });
           // A waitlisted kitchen that moved into a served ZIP is now pending
           // review (0075): tell the admin team, best-effort (§50).
           if (wasWaitlisted) {

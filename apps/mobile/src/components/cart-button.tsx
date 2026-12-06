@@ -6,7 +6,7 @@ import { TopBarButton } from "./top-bar-button";
 /** Persistent cart shortcut for screens pushed outside the tab bar (vendor
  * storefront, item detail) where the bottom tabs -- and therefore the Cart
  * tab -- aren't reachable otherwise. */
-export function CartButton() {
+export function CartButton({ tint }: { tint?: string } = {}) {
   const router = useRouter();
   const countQuery = useCartBadgeCount();
   const count = countQuery.data ?? 0;
@@ -14,6 +14,7 @@ export function CartButton() {
   return (
     <TopBarButton
       label="Cart"
+      tint={tint}
       accessibilityLabel={count > 0 ? `Cart, ${count} items` : "Cart"}
       onPress={() => router.push("/(app)/(tabs)/cart")}
     >
