@@ -6,3 +6,7 @@
 // for an order's pickup address, and pool_pickup_coords() for drivers.
 export const PUBLIC_VENDOR_COLUMNS =
   "id, owner_profile_id, region_id, storefront_name, tagline, vendor_types, header_image_url, theme_palette, layout_style, hours, social_links, status" as const;
+
+// Browse also reads the kitchen's city and state, readable again since 0085
+// (§61 group D). Kept to Browse so the other screens don't depend on 0085.
+export const BROWSE_VENDOR_COLUMNS = `${PUBLIC_VENDOR_COLUMNS}, city, state` as const;

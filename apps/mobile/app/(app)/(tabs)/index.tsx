@@ -1,13 +1,23 @@
 import { VENDOR_TYPE_LABELS, type VendorType } from "@cotto/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CottageFoodDisclaimerModal, useCottageFoodDisclaimer } from "../../../src/components/cottage-food-disclaimer-modal";
 import { CottoLogo } from "../../../src/components/cotto-logo";
 import { supabase } from "../../../src/lib/supabase";
-import { PUBLIC_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
+import { BROWSE_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
 import { useDistanceLocation } from "../../../src/features/browse/use-distance-location";
+import {
+  NO_LOCATION_FILTER,
+  buildLocationOptions,
+  describeLocation,
+  matchesLocation,
+  placeLabel,
+  type LocationFilter,
+  type RegionInfo,
+} from "../../../src/features/browse/location-filter";
+import { LocationFilterSheet } from "../../../src/features/browse/location-filter-sheet";
 
 const DISTANCE_OPTIONS = [5, 10, 25] as const;
 type DistanceMiles = (typeof DISTANCE_OPTIONS)[number];
@@ -27,6 +37,29 @@ export default function Browse() {
   const [radius, setRadius] = useState<DistanceMiles | null>(null);
   // Location turned off (or refused): no filter, show everyone (§50).
   const activeRadius = distance.availability === "available" && distance.coords ? radius : null;
+  const [location, setLocation] = useState<LocationFilter>(NO_LOCATION_FILTER);
+  const [locationOpen, setLocationOpen] = useState(false);
+
+  // Location choices come from every active kitchen, not just the current
+  // search, so a choice never disappears while typing (§61 group D).
+  const locationsQuery = useQuery({
+    queryKey: ["browse_locations"],
+    queryFn: async () => {
+      const [vendorsRes, regionsRes] = await Promise.all([
+        supabase.from("vendors").select("id, region_id, city, state").eq("status", "active"),
+        supabase.from("regions").select("id, name, state"),
+      ]);
+      if (vendorsRes.error) throw vendorsRes.error;
+      if (regionsRes.error) throw regionsRes.error;
+      return { vendors: vendorsRes.data ?? [], regions: (regionsRes.data ?? []) as RegionInfo[] };
+    },
+  });
+  const regions = locationsQuery.data?.regions ?? [];
+  const locationOptions = useMemo(
+    () => buildLocationOptions(locationsQuery.data?.vendors ?? [], locationsQuery.data?.regions ?? [], location),
+    [locationsQuery.data, location]
+  );
+  const locationOn = location.state !== null || location.regionId !== null || location.city !== null;
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedQuery(queryText.trim()), 300);
@@ -57,7 +90,7 @@ export default function Browse() {
   async function loadVendors() {
     {
       // Block kept from the original queryFn (search + item matches).
-      let vendorRows = supabase.from("vendors").select(PUBLIC_VENDOR_COLUMNS).eq("status", "active");
+      let vendorRows = supabase.from("vendors").select(BROWSE_VENDOR_COLUMNS).eq("status", "active");
       if (vendorType) vendorRows = vendorRows.contains("vendor_types", [vendorType]);
       if (debouncedQuery) vendorRows = vendorRows.textSearch("search_tsv", debouncedQuery, { type: "websearch" });
 
@@ -81,7 +114,7 @@ export default function Browse() {
       const extraIds = [...new Set((itemMatches ?? []).map((m) => m.vendor_id))].filter((id) => !directIds.has(id));
       if (extraIds.length === 0) return directMatches ?? [];
 
-      let extraRows = supabase.from("vendors").select(PUBLIC_VENDOR_COLUMNS).eq("status", "active").in("id", extraIds);
+      let extraRows = supabase.from("vendors").select(BROWSE_VENDOR_COLUMNS).eq("status", "active").in("id", extraIds);
       if (vendorType) extraRows = extraRows.contains("vendor_types", [vendorType]);
       const { data: extraVendors, error: extraError } = await extraRows;
       if (extraError) throw extraError;
@@ -89,6 +122,8 @@ export default function Browse() {
       return [...(directMatches ?? []), ...(extraVendors ?? [])];
     }
   }
+
+  const shownVendors = (vendorsQuery.data ?? []).filter((v) => matchesLocation(v, location));
 
   async function pickRadius(miles: DistanceMiles | null) {
     if (miles === null || miles === radius) return setRadius(null);
@@ -127,6 +162,25 @@ export default function Browse() {
           ))}
         </ScrollView>
 
+        {/* Location: state, region and city (§61 group D). */}
+        <View className="flex-row items-center gap-2">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Location filter: ${describeLocation(location, locationOptions, regions)}`}
+            onPress={() => setLocationOpen(true)}
+            className={`flex-row items-center gap-1 rounded-full border px-3 py-1.5 ${locationOn ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
+          >
+            <Text className={locationOn ? "text-cotto-accent" : "text-white/70"}>
+              {describeLocation(location, locationOptions, regions)} ▾
+            </Text>
+          </Pressable>
+          {locationOn && (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setLocation(NO_LOCATION_FILTER)}>
+              <Text className="text-sm text-white/60">Clear</Text>
+            </Pressable>
+          )}
+        </View>
+
         {/* Distance filter: only for customers with location on (§50). */}
         {distance.availability === "available" && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: "center" }}>
@@ -151,11 +205,15 @@ export default function Browse() {
 
         {vendorsQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" />
-        ) : vendorsQuery.data?.length === 0 ? (
-          <Text className="mt-8 text-center text-white/60">No vendors match yet. Try a different search.</Text>
+        ) : shownVendors.length === 0 ? (
+          <Text className="mt-8 text-center text-white/60">
+            {locationOn && (vendorsQuery.data?.length ?? 0) > 0
+              ? "No kitchens match in this location yet. Try another location."
+              : "No vendors match yet. Try a different search."}
+          </Text>
         ) : (
           <View className="gap-3">
-            {vendorsQuery.data?.map((vendor) => (
+            {shownVendors.map((vendor) => (
               <Pressable
                 key={vendor.id}
                 className="overflow-hidden rounded-lg bg-white/5"
@@ -172,6 +230,11 @@ export default function Browse() {
                 )}
                 <View className="gap-1 p-3">
                   <Text className="text-lg font-semibold text-white">{vendor.storefront_name}</Text>
+                  {placeLabel(vendor.city, vendor.state) && (
+                    <View className="self-start rounded-full bg-white/10 px-2 py-0.5">
+                      <Text className="text-xs text-white/70">{placeLabel(vendor.city, vendor.state)}</Text>
+                    </View>
+                  )}
                   {vendor.tagline && <Text className="text-sm text-white/60">{vendor.tagline}</Text>}
                 </View>
               </Pressable>
@@ -181,6 +244,14 @@ export default function Browse() {
       </ScrollView>
 
       <CottageFoodDisclaimerModal visible={cottageFoodDisclaimer.visible} onDismiss={cottageFoodDisclaimer.dismiss} />
+      <LocationFilterSheet
+        visible={locationOpen}
+        filter={location}
+        options={locationOptions}
+        regions={regions}
+        onChange={setLocation}
+        onClose={() => setLocationOpen(false)}
+      />
     </View>
   );
 }
