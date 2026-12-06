@@ -7,14 +7,14 @@ import { cn } from "@/lib/utils";
 import { DISCORD_INVITE_AUDIT_ACTION } from "@/lib/discord";
 import { DiscordInvite } from "./discord-invite";
 import { FilterBar, FilterField, filterInputClass, listHref } from "@/components/list-filters";
-import { matchesSearch, normalizeQuery, param } from "@/lib/list-search";
+import { cityOptions, matchesCity, matchesSearch, normalizeQuery, param, placeLabel, toPlace } from "@/lib/list-search";
 
 const STATUS_TABS = ["pending_review", "waitlisted", "draft", "unpublished", "active", "suspended", "all"] as const;
 
 export default async function VendorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; region?: string; state?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; region?: string; state?: string; city?: string }>;
 }) {
   const admin = await requireAdmin();
   if (!admin) redirect("/login");
@@ -29,6 +29,7 @@ export default async function VendorsPage({
   const q = normalizeQuery(params.q);
   const regionFilter = param(params.region);
   const stateFilter = param(params.state).toUpperCase();
+  const cityFilter = param(params.city);
 
   const [{ data: allVendors }, { data: regionRows }, { data: stateRows }] = await Promise.all([
     admin.service
@@ -50,14 +51,20 @@ export default async function VendorsPage({
     (v) =>
       (!regionFilter || (regionFilter === "none" ? !v.region_id : v.region_id === regionFilter)) &&
       (!stateFilter || vendorState(v) === stateFilter) &&
+      matchesCity(cityFilter, toPlace(v.city, v.state)) &&
       matchesSearch(q, { text: [v.storefront_name, v.email, v.zip, v.city], phones: [v.phone] })
   );
   const tabCount = (tab: (typeof STATUS_TABS)[number]) =>
     tab === "all" ? filtered.length : filtered.filter((v) => v.status === tab).length;
   const vendors = activeTab === "all" ? filtered : filtered.filter((v) => v.status === activeTab);
-  const filtering = !!(q || regionFilter || stateFilter);
+  const filtering = !!(q || regionFilter || stateFilter || cityFilter);
   // States with at least one kitchen, for the State filter.
   const vendorStates = Array.from(new Set((allVendors ?? []).map(vendorState).filter(Boolean))).sort();
+  // Kitchen cities for the City filter, only the chosen state's when one is set.
+  const vendorCities = cityOptions(
+    (allVendors ?? []).map((v) => toPlace(v.city, v.state)),
+    stateFilter
+  );
 
   // Latest Discord invite per vendor (rows come newest-first, so the first one
   // seen for each vendor wins).
@@ -92,7 +99,7 @@ export default async function VendorsPage({
             type="search"
             name="q"
             defaultValue={param(params.q)}
-            placeholder="Name, email, phone or ZIP"
+            placeholder="Name, email, phone, city or ZIP"
             className={`${filterInputClass} w-64`}
           />
         </FilterField>
@@ -117,13 +124,27 @@ export default async function VendorsPage({
             ))}
           </select>
         </FilterField>
+        <FilterField label="City">
+          <select name="city" defaultValue={cityFilter} className={filterInputClass}>
+            <option value="">All cities</option>
+            {/* Keep a chosen city listed even when the State filter hides it. */}
+            {cityFilter && !vendorCities.some((c) => c.toLowerCase() === cityFilter.toLowerCase()) && (
+              <option value={cityFilter}>{cityFilter}</option>
+            )}
+            {vendorCities.map((label) => (
+              <option key={label} value={label}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
       </FilterBar>
 
       <nav className="mb-6 flex flex-wrap gap-2 border-b border-border pb-3">
         {STATUS_TABS.map((tab) => (
           <Link
             key={tab}
-            href={listHref("/dashboard/vendors", { status: tab, q: param(params.q), region: regionFilter, state: stateFilter })}
+            href={listHref("/dashboard/vendors", { status: tab, q: param(params.q), region: regionFilter, state: stateFilter, city: cityFilter })}
             className={cn(
               "rounded-md px-3 py-1.5 text-sm",
               activeTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
@@ -165,8 +186,7 @@ export default async function VendorsPage({
                   <p className="font-medium">{vendor.storefront_name}</p>
                   <p className="text-sm text-muted-foreground">{vendor.vendor_types?.join(", ") || "No type set"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {vendor.zip ? `ZIP ${vendor.zip}` : "No address yet"}
-                    {vendor.state ? `, ${vendor.state.trim().toUpperCase()}` : ""} · {vendor.regions?.name ?? "No region"}
+                    {vendorPlaceText(vendor)} · {vendor.regions?.name ?? "No region"}
                   </p>
                   {vendor.status === "waitlisted" && (
                     <p className="text-xs text-yellow-600 dark:text-yellow-400">Waitlisted: {waitlistReason(vendor, states)}</p>
@@ -200,4 +220,12 @@ export default async function VendorsPage({
       </div>
     </main>
   );
+}
+
+/** "Evanston, IL 60201" on a kitchen's row; "ZIP 60201" or "No address yet" when parts are missing. */
+function vendorPlaceText(v: { city: string | null; state: string | null; zip: string | null }): string {
+  const place = toPlace(v.city, v.state);
+  const zip = v.zip?.trim();
+  if (place) return zip ? `${placeLabel(place)} ${zip}` : placeLabel(place);
+  return zip ? `ZIP ${zip}` : "No address yet";
 }

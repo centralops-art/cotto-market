@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { matchesOrderCount, matchesSearch, normalizeQuery, parseDateParam } from "./list-search";
+import {
+  cityOptions,
+  matchesCity,
+  matchesOrderCount,
+  matchesSearch,
+  normalizeQuery,
+  parseDateParam,
+  placeLabel,
+  toPlace,
+} from "./list-search";
 
 describe("matchesSearch", () => {
   const vendor = { text: ["Deebus Mero's Kitchen", "deebus@example.com", "60201"], phones: ["+18475551234"] };
@@ -47,5 +56,48 @@ describe("matchesOrderCount", () => {
     expect(matchesOrderCount("5", 4)).toBe(false);
     expect(matchesOrderCount("5", 5)).toBe(true);
     expect(matchesOrderCount("junk", 3)).toBe(true);
+  });
+});
+
+describe("places", () => {
+  it("tidies city and state", () => {
+    expect(toPlace("  Evanston  ", " il ")).toEqual({
+      city: "Evanston",
+      state: "IL",
+    });
+    expect(toPlace("Oak   Park", null)).toEqual({
+      city: "Oak Park",
+      state: "",
+    });
+    expect(toPlace(" ", null)).toBeNull();
+  });
+  it("labels", () => {
+    expect(placeLabel({ city: "Evanston", state: "IL" })).toBe("Evanston, IL");
+    expect(placeLabel({ city: "", state: "IL" })).toBe("IL");
+  });
+  it("matches the city filter case-insensitively, state included", () => {
+    expect(matchesCity("", null)).toBe(true);
+    expect(matchesCity("evanston, il", toPlace("Evanston", "IL"))).toBe(true);
+    expect(matchesCity("Springfield, IL", toPlace("Springfield", "MO"))).toBe(
+      false,
+    );
+    expect(matchesCity("Evanston, IL", null)).toBe(false);
+    expect(matchesCity("IL", toPlace("", "IL"))).toBe(false);
+  });
+  it("lists one choice per city and state, limited to a chosen state", () => {
+    const places = [
+      toPlace("evanston", "IL"),
+      toPlace("Evanston", "IL"),
+      toPlace("Springfield", "MO"),
+      toPlace("Chicago", "IL"),
+      toPlace("", "IL"),
+      null,
+    ];
+    expect(cityOptions(places)).toEqual([
+      "Chicago, IL",
+      "evanston, IL",
+      "Springfield, MO",
+    ]);
+    expect(cityOptions(places, "MO")).toEqual(["Springfield, MO"]);
   });
 });

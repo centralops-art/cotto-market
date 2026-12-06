@@ -63,3 +63,56 @@ export function matchesOrderCount(filter: string, count: number): boolean {
 
 /** Order statuses that count as a real order (money moved), same as KPIs. */
 export const PLACED_ORDER_STATUSES = ["paid", "refunded", "partially_refunded"] as const;
+
+// City and state on the Vendors and Customers lists. A place is shown and
+// filtered as "Evanston, IL": the city as typed (extra spaces removed) and the
+// state code upper-cased. Cities match case-insensitively, so "evanston" and
+// "Evanston" are one filter choice.
+
+export interface Place {
+  city: string;
+  state: string;
+}
+
+/** A tidy place from stored city/state values, or null when both are blank. */
+export function toPlace(
+  city: string | null | undefined,
+  state: string | null | undefined,
+): Place | null {
+  const c = (city ?? "").trim().replace(/\s+/g, " ");
+  const s = (state ?? "").trim().toUpperCase();
+  return c || s ? { city: c, state: s } : null;
+}
+
+/** "Evanston, IL", "Evanston" or "IL". */
+export function placeLabel(place: Place): string {
+  return [place.city, place.state].filter(Boolean).join(", ");
+}
+
+/** True when `place` is the city filter's choice (a placeLabel value). */
+export function matchesCity(filter: string, place: Place | null): boolean {
+  if (!filter) return true;
+  return (
+    !!place?.city &&
+    placeLabel(place).toLowerCase() === filter.trim().toLowerCase()
+  );
+}
+
+/**
+ * City filter choices: one per city and state, sorted by state then city,
+ * limited to `state` when a state is chosen. When two spellings differ only by
+ * case, the first one seen is shown.
+ */
+export function cityOptions(places: (Place | null)[], state = ""): string[] {
+  const byKey = new Map<string, Place>();
+  for (const p of places) {
+    if (!p?.city || (state && p.state !== state)) continue;
+    const key = placeLabel(p).toLowerCase();
+    if (!byKey.has(key)) byKey.set(key, p);
+  }
+  return Array.from(byKey.values())
+    .sort(
+      (a, b) => a.state.localeCompare(b.state) || a.city.localeCompare(b.city),
+    )
+    .map(placeLabel);
+}
