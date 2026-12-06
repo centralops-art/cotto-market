@@ -1,8 +1,8 @@
 # Cotto Marketplace — Handoff
 
 Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
-2026-12-06: five PRs open; 0084-0086 applied and both functions deployed),
-then §59.**
+2026-12-06: all merged, applied and deployed; waiting on a marketing-site
+redeploy and a test build), then §59.**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
@@ -31,9 +31,10 @@ then §59.**
    and **stay test builds** (§59): no store review or promotion until the
    live-payments build. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
-4b. **Now (2026-12-06):** founder's fix list, §61: PRs #131-#135 open,
-   0084-0086 applied and `update-suborder-status` + `phone-verify` deployed
-   (2026-12-06); next: merge in order, regenerate types, one test build.
+4b. **Now (2026-12-06):** founder's fix list, §61: #131-#135 merged, types
+   regenerated (#137), 0084-0086 applied, functions deployed. Left: redeploy
+   the marketing site (`apps/web`), then one test build and the phone
+   checklist.
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -6254,7 +6255,7 @@ lost). Parallel sessions should each use their own worktree.
 
 ---
 
-## 61. Founder's fix list 2026-12-06 (groups A-E; PRs open; 0084-0086 applied, functions deployed)
+## 61. Founder's fix list 2026-12-06 (groups A-E; all merged, applied and deployed)
 
 Eight items from the founder, grouped into five PRs. Founder answers
 (2026-12-06) are in each group. Built in a separate worktree
@@ -6270,7 +6271,16 @@ refused; `phone_verifications`, `team_member_phones` and
 "Not signed in" for the anon key, `update-suborder-status` still validates
 its body. Twilio secrets (`TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN`,
 `_FROM_NUMBER`) are set. The old app ignores the new columns, so this is
-safe before the merges. **Steps 2-4 below are now merge-only.**
+safe before the merges.
+
+**Merged 2026-12-06 (founder: "merge in order"):** #131, #132, #133,
+#134, #135, squash-merged in that order. #133 conflicted once B was
+squashed (`kitchen-address.tsx`); resolved by keeping the line2 version,
+CI passed. Then #137 regenerated `database.ts` from hosted (only order and
+foreign-key details changed). `main` after the merges: typecheck, lint, tests
+(shared 150 / mobile 57 / kitchen 16 / admin 12) all pass. **Still to do:**
+step 7 (marketing-site redeploy) and step 6 (test build + phone checklist).
+The kitchen website and admin deploy from `main` on their own.
 
 **Order of operations (all need the founder's OK):**
 1. Merge **#131 (A)**, then **#132 (B)**. Neither needs a migration.
