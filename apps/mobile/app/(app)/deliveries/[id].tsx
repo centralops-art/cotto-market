@@ -11,6 +11,7 @@ import { useApprovedTeamDrivers } from "../../../src/lib/use-team-drivers";
 import { useAuth } from "../../../src/lib/auth-context";
 import { TopBarButton } from "../../../src/components/top-bar-button";
 import { openDirections } from "../../../src/lib/open-maps";
+import { formatPickupAddress } from "../../../src/lib/pickup-address";
 
 const NEXT_ACTION: Record<string, { newStatus: string; label: string } | undefined> = {
   claimed: { newStatus: "en_route_to_pickup", label: "Heading to pickup" },
@@ -159,6 +160,9 @@ export default function DeliveryClaimDetail() {
     ? { lat: suborder.pickup?.lat, lng: suborder.pickup?.lng, label: vendor?.storefront_name ?? "pickup" }
     : { lat: suborder.delivery_lat, lng: suborder.delivery_lng, label: "the customer" };
 
+  // The kitchen's street and unit line for the driver (§61 group C).
+  const pickupText = formatPickupAddress(suborder.pickup);
+
   function openInMaps() {
     openDirections(destination.lat, destination.lng);
   }
@@ -186,6 +190,7 @@ export default function DeliveryClaimDetail() {
       <Text className="text-white/60">
         ETA: {suborder.mapbox_eta_minutes != null ? `${suborder.mapbox_eta_minutes} min` : "Calculating..."}
       </Text>
+      {headingToPickup && pickupText && <Text className="text-white/80">Pickup: {pickupText}</Text>}
 
       {claimQuery.data && (
         <View className="gap-2 rounded-lg bg-white/5 p-4">

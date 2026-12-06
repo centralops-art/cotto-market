@@ -76,6 +76,7 @@ export default function StorefrontEditor() {
         <AddressSection
           defaultValues={{
             addressLine1: vendor.address_line1 ?? "",
+            addressLine2: vendor.address_line2 ?? "",
             city: vendor.city ?? "",
             state: vendor.state ?? "",
             zip: vendor.zip ?? "",
@@ -87,6 +88,7 @@ export default function StorefrontEditor() {
             const wasWaitlisted = vendor.status === "waitlisted";
             await patchVendor({
               address_line1: values.addressLine1,
+              address_line2: values.addressLine2?.trim() || null,
               city: values.city,
               state: values.state,
               zip: values.zip,

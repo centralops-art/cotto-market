@@ -1557,6 +1557,7 @@ export type Database = {
       vendors: {
         Row: {
           address_line1: string | null
+          address_line2: string | null
           cfpm_cert_expires_on: string | null
           cfpm_cert_url: string | null
           cfpm_expiry_warned_at: string | null
@@ -1605,6 +1606,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address_line1?: string | null
+          address_line2?: string | null
           cfpm_cert_expires_on?: string | null
           cfpm_cert_url?: string | null
           cfpm_expiry_warned_at?: string | null
@@ -1652,6 +1654,7 @@ export type Database = {
         }
         Update: {
           address_line1?: string | null
+          address_line2?: string | null
           cfpm_cert_expires_on?: string | null
           cfpm_cert_url?: string | null
           cfpm_expiry_warned_at?: string | null
@@ -1880,6 +1883,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           address_line1: string | null
+          address_line2: string | null
           cfpm_cert_expires_on: string | null
           cfpm_cert_url: string | null
           cfpm_expiry_warned_at: string | null
@@ -2138,6 +2142,7 @@ export type Database = {
         Args: { so_id: string }
         Returns: {
           address_line1: string
+          address_line2: string
           city: string
           lat: number
           lng: number
@@ -2149,6 +2154,7 @@ export type Database = {
         Args: { p_vendor_id: string }
         Returns: {
           address_line1: string
+          address_line2: string
           city: string
           lat: number
           lng: number

@@ -71,7 +71,7 @@ export default function StorefrontPreview() {
         {/* What customers see: the address only if the cook shows it (§58 group 7). */}
         {vendor.address_line1 && effectiveShowAddress(vendor.show_address, vendor.vendor_types) && (
           <KitchenAddress
-            address={{ address_line1: vendor.address_line1, city: vendor.city, state: vendor.state, zip: vendor.zip, lat: vendor.lat, lng: vendor.lng }}
+            address={{ address_line1: vendor.address_line1, address_line2: vendor.address_line2, city: vendor.city, state: vendor.state, zip: vendor.zip, lat: vendor.lat, lng: vendor.lng }}
             accent={accent}
           />
         )}

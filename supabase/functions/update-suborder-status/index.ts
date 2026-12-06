@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
     // Best-effort notifications -- never fail the status update itself.
     const [{ data: order }, { data: vendor }] = await Promise.all([
       service.from("orders").select("customer_profile_id").eq("id", before.order_id).single(),
-      service.from("vendors").select("storefront_name, address_line1, city, state, zip").eq("id", before.vendor_id).single(),
+      service.from("vendors").select("storefront_name, address_line1, address_line2, city, state, zip").eq("id", before.vendor_id).single(),
     ]);
 
     if (order && vendor) {
@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
       // A2P campaign approved, so the pickup address is never added to it.
       const pickupAddress =
         before.fulfillment === "pickup" && vendor.address_line1
-          ? [vendor.address_line1, vendor.city, [vendor.state, vendor.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")
+          ? [vendor.address_line1, vendor.address_line2, vendor.city, [vendor.state, vendor.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")
           : null;
       const emailText =
         pickupAddress && (newStatus === "confirmed" || newStatus === "preparing" || newStatus === "ready")

@@ -115,6 +115,7 @@ export default function VendorOnboarding() {
           <ServiceAddressStep
             defaultValues={{
               addressLine1: vendor.address_line1 ?? "",
+              addressLine2: vendor.address_line2 ?? "",
               city: vendor.city ?? "",
               state: vendor.state ?? "",
               zip: vendor.zip ?? "",
@@ -125,6 +126,7 @@ export default function VendorOnboarding() {
             onNext={async (values: GeocodedAddress) => {
               await patchVendor({
                 address_line1: values.addressLine1,
+                address_line2: values.addressLine2?.trim() || null,
                 city: values.city,
                 state: values.state,
                 zip: values.zip,

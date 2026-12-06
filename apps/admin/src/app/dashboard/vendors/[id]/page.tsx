@@ -106,7 +106,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
         <dd>{vendor.email || "--"}</dd>
         <dt className="text-muted-foreground">Address</dt>
         <dd>
-          {vendor.address_line1 ? `${vendor.address_line1}, ${vendor.city}, ${vendor.state} ${vendor.zip}` : "--"}
+          {vendor.address_line1 ? `${vendor.address_line1}${vendor.address_line2 ? `, ${vendor.address_line2}` : ""}, ${vendor.city}, ${vendor.state} ${vendor.zip}` : "--"}
         </dd>
         <dt className="text-muted-foreground">Cottage food agreement</dt>
         <dd>{vendor.cottage_food_acknowledged_at ? new Date(vendor.cottage_food_acknowledged_at).toLocaleString() : "Not yet"}</dd>
