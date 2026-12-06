@@ -1,7 +1,8 @@
 # Cotto Marketplace — Handoff
 
 Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
-2026-12-06: five PRs open, migrations 0084-0086 not applied yet), then §59.**
+2026-12-06: five PRs open; 0084-0086 applied and both functions deployed),
+then §59.**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
@@ -31,8 +32,8 @@ Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
    live-payments build. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 4b. **Now (2026-12-06):** founder's fix list, §61: PRs #131-#135 open,
-   0084-0086 and the `phone-verify` function waiting for the founder's OK,
-   then one test build.
+   0084-0086 applied and `update-suborder-status` + `phone-verify` deployed
+   (2026-12-06); next: merge in order, regenerate types, one test build.
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -6253,11 +6254,23 @@ lost). Parallel sessions should each use their own worktree.
 
 ---
 
-## 61. Founder's fix list 2026-12-06 (groups A-E; PRs open, nothing applied or merged)
+## 61. Founder's fix list 2026-12-06 (groups A-E; PRs open; 0084-0086 applied, functions deployed)
 
 Eight items from the founder, grouped into five PRs. Founder answers
 (2026-12-06) are in each group. Built in a separate worktree
 (`../cotto-ux`), branches `feat/ux-group-a` ... `-e`.
+
+**Status 2026-12-06 (founder: "apply and deploy"):** 0084, 0085 and 0086
+applied to hosted with `db push` (only those three were pending). Checked
+with the anon key: `city`/`state` readable; `address_line2` and `zip`
+refused; `phone_verifications`, `team_member_phones` and
+`suborder_pickup_location` refused; `vendor_public_address` returns
+`address_line2`. Deployed `update-suborder-status` (from #133) and
+`phone-verify` (from #135): both 401 without auth, `phone-verify` says
+"Not signed in" for the anon key, `update-suborder-status` still validates
+its body. Twilio secrets (`TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN`,
+`_FROM_NUMBER`) are set. The old app ignores the new columns, so this is
+safe before the merges. **Steps 2-4 below are now merge-only.**
 
 **Order of operations (all need the founder's OK):**
 1. Merge **#131 (A)**, then **#132 (B)**. Neither needs a migration.
