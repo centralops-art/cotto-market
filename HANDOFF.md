@@ -6111,6 +6111,17 @@ once react-native-maps or androidx.work ships the rules. Dev builds never
 shrink code, so only a release build shows this: **test any new native
 module in a release build before calling it done.** iOS is unaffected.
 
+**iOS 18 check (founder, partial, 2026-12-05):** kitchen addresses and the
+cart map work. **Bug:** the Browse logo was drawn at the PNG's own 720x592
+size, far past the screen edge, ignoring the Image's
+`width: 150, aspectRatio` style. Fix: `src/components/cotto-logo.tsx` puts
+the logo in a View with explicit width and height (capped to the screen),
+sized by className like every other Image in the app, and clips it. Used
+on Browse and the splash. Needs the next build on both platforms.
+
+**Next builds** iOS 19 / Android vc 18 replace iOS 18 / vc 17; then the
+store release.
+
 **Then the store release** is these same builds (no rebuild): submit iOS
 18 for App Store review and promote Android vc 17 from internal testing,
 once the founder says the check passed.
