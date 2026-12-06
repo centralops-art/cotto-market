@@ -76,6 +76,7 @@ engineer. Neal Weingarden is a technical overseer with admin access.
 /apps/mobile   Expo Router (SDK 57) customer + vendor app, NativeWind, React Query
 /apps/admin    Next.js 14 App Router, Central Ops admin console, Vercel-deployed
 /apps/web      static marketing site (cottomarket.com), Vercel project cotto-web, not a pnpm package; see §52
+/apps/kitchen  Next.js 14 kitchen dashboard for vendors at cottomarket.com/kitchen (browser-only, anon key + vendor sign-in); see §60
 /packages/shared  zod schemas, Supabase generated types, money/fee/pickup-slot math (used by mobile + admin; NOT imported by edge functions, see §6)
 /supabase      migrations, edge functions, config.toml, seed.sql
 ```
@@ -6136,3 +6137,81 @@ only). Don't submit iOS 19 for App Store review or promote vc 18 to
 production. The public release ships with the future live-payments build
 (the Stripe key is in the app, so live needs a new build anyway), and only
 when the founder asks for live.
+
+---
+
+## 60. Admin home regrouped; kitchen dashboard website (2026-12-05; web only, no app build)
+
+Founder's request: tidy the admin home and give vendors a hidden website
+page to edit their storefront and see analytics. **Nothing here touches the
+mobile app or the store builds.**
+
+**Admin home (PR #116, merged 2026-12-05).** `apps/admin/src/app/dashboard/page.tsx`:
+the Cotto logo (`apps/admin/public/cotto-logo.png`, same file as the app),
+then cards in five groups: Overview (KPIs), People (Vendors, Customers),
+Orders & quality (Orders, Flagged reviews), Coverage & fees (Region
+settings, States, Retail delivery fees), Platform (Platform settings).
+Vendors and Flagged reviews show a count when something waits. Live with
+the merge (admin auto-deploys from `main`); not yet seen signed in.
+
+**Kitchen dashboard: `apps/kitchen`, served at cottomarket.com/kitchen.**
+All merged 2026-12-05: **#118** (app, sign-in, analytics, migration 0083),
+**#120** (storefront editor), **#121** (menu editor). **Not live yet**: it
+needs its own Vercel project (steps below). Details in
+`apps/kitchen/README.md`.
+- *How it works:* Next.js 14 like admin, `basePath: "/kitchen"`, every page
+  a client page. Supabase in the browser with the **anon key** and the
+  vendor's own sign-in (email + password, `signInWithPassword` from
+  `@cotto/shared`), so RLS and column grants apply exactly as in the app.
+  **No service-role key or server secret in this app, ever.** Not linked
+  from the site; `noindex` (meta + `X-Robots-Tag`). The hidden URL isn't
+  the protection; sign-in + RLS are. Password resets still happen in the
+  app.
+- *Pages:* Overview (status, the app's Published switch for active /
+  unpublished kitchens only, payments-setup reminder); Storefront (every
+  Edit Storefront section, same writes; family drivers stay in the app);
+  Menu (the app's Menu controls, same writes and soft delete); Analytics.
+- *Menu differences from the app:* a dish's category can be changed;
+  dishes left without a category (the app's storefront doesn't show them)
+  are listed under "Not in a category"; deletes ask first; prices parse
+  exactly to cents; reordering renumbers so equal `sort_order`s still move.
+- *Analytics:* `my_kitchen_stats(p_days, p_bucket)` (**0083, APPLIED to
+  hosted 2026-12-05**, founder's OK). SECURITY DEFINER, `authenticated`
+  only, the caller's own kitchen (`owner_profile_id = auth.uid()`), null
+  otherwise; counts and totals only, no customer details. Counted orders:
+  order paid or partially refunded and this kitchen's part not cancelled or
+  refunded. Periods in the region's time zone. Checked on hosted: in
+  `migration list`; anon gets 401 "permission denied". PGlite: 33 checks.
+  `gen types` declares `p_days` non-nullable, so the page casts its `null`
+  (all time).
+- *Address check:* `geocodeStreetAddress` / `pickStreetMatch` now also in
+  `@cotto/shared` (`geocode.ts`, same rules and 15 tests as §58 group 4,
+  token passed in). **The app keeps its own copy
+  (`apps/mobile/src/lib/geocode.ts`)**, left alone because this work was web
+  only. Next app PR: switch the app to the shared one and delete its copy;
+  until then, change both together.
+- *Uploads:* vendor-media, same folders as the app (`header/`, `team/`,
+  `menu-items/`); JPEG/PNG/WebP up to 10 MB checked before upload (0029's
+  bucket limits).
+- *Tested:* typecheck, lint, tests (kitchen 16, shared 131), `next build`;
+  every page in a browser with sample data (desktop and phone); live Mapbox
+  match and refusal. **Not yet used signed in as a real vendor**: the
+  first real saves happen after deploy.
+
+**To make /kitchen live (founder):**
+1. Vercel: new project (e.g. `cotto-kitchen`), Root Directory
+   `apps/kitchen`, framework Next.js. Env: `NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` (hosted values; `apps/kitchen/.env.local`
+   on the dev PC points at local Supabase, don't copy it) and
+   `NEXT_PUBLIC_MAPBOX_TOKEN` (a public token, best a new one URL-restricted
+   to cottomarket.com; without it addresses can't be saved). The build fails
+   on purpose if the Supabase values are missing.
+2. `apps/web/vercel.json`: rewrite `/kitchen` and `/kitchen/:path*` to that
+   project (exact JSON in the README), then `npx vercel deploy --prod` from
+   `apps/web` (§52).
+3. Sign in as a test vendor and save one thing in each section; check
+   Analytics shows numbers.
+
+**Working note:** two sessions shared one checkout here, and a branch switch
+by one moved the other's staged files onto the wrong branch (fixed, nothing
+lost). Parallel sessions should each use their own worktree.
