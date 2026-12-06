@@ -25,9 +25,10 @@ and what's waiting for the next build), then §54 (latest decisions).**
    next (§54 B step 7).
 3. **EAS build done 2026-12-04** (§56): iOS build 17 / Android vc 16.
    **Gate test passed 2026-12-05** (§57).
-4. **Now:** the founder's UX fixes (§58) are all merged and live, PR #103
-   too. Test build iOS 18 / Android vc 17 is in TestFlight and Play internal
-   testing (§59): the founder checks both phones, then the store release. Delivery Partner Agreement W-9 wording waits for the founder's
+4. **Done 2026-12-05:** the founder's UX fixes (§58) and PR #103 are merged
+   and live; test builds iOS 19 / Android vc 18 passed the founder's check
+   and **stay test builds** (§59): no store review or promotion until the
+   live-payments build. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
@@ -6128,6 +6129,10 @@ Play internal track. Founder to check: Android opens past the splash, the
 logo is at most 60% of the screen width on Browse and the splash, then the
 rest of the checklist above. Then the store release.
 
-**Then the store release** is these same builds (no rebuild): submit iOS
-19 for App Store review and promote Android vc 18 from internal testing,
-once the founder says the check passed.
+**Founder check 2026-12-05: passed** (Android opens past the splash, the
+logo is the right size; earlier on iOS 18: addresses and the cart map).
+**Decision: iOS 19 / vc 18 stay test builds** (TestFlight and Play internal
+only). Don't submit iOS 19 for App Store review or promote vc 18 to
+production. The public release ships with the future live-payments build
+(the Stripe key is in the app, so live needs a new build anyway), and only
+when the founder asks for live.
