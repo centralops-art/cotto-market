@@ -6195,8 +6195,8 @@ All merged 2026-12-05: **#118** (app, sign-in, analytics, migration 0083),
   bucket limits).
 - *Tested:* typecheck, lint, tests (kitchen 16, shared 131), `next build`;
   every page in a browser with sample data (desktop and phone); live Mapbox
-  match and refusal. **Not yet used signed in as a real vendor**: the
-  first real saves happen after deploy.
+  match and refusal. Founder tested signed in as a vendor after go-live:
+  every section saved (see below).
 
 **Live (2026-12-05).** How it is set up:
 - *Kitchen project:* Vercel project `cotto-kitchen` (created as
@@ -6216,10 +6216,8 @@ All merged 2026-12-05: **#118** (app, sign-in, analytics, migration 0083),
   pages, logo, scripts, CSS and image optimizer return 200;
   `X-Robots-Tag: noindex, nofollow` and `X-Frame-Options: DENY` come
   through; the rest of the site is unchanged.
-- **Still to do (founder):** sign in as a test vendor and save one thing in
-  each section (Overview, Storefront, Menu, Analytics); check the change
-  shows in the app and Analytics shows numbers. Nothing has been saved by a
-  real vendor yet.
+- *Vendor test passed (founder, 2026-12-05):* signed in as a test vendor;
+  saves in every section worked.
 
 **Working note:** two sessions shared one checkout here, and a branch switch
 by one moved the other's staged files onto the wrong branch (fixed, nothing
