@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Alert, Linking, Text, View, Pressable, ActivityIndicator, ScrollView, Switch } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
+import { CottoLogo } from "../../../src/components/cotto-logo";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { useAuth } from "../../../src/lib/auth-context";
 import { useStateInfo, waitlistReason } from "../../../src/lib/use-state-info";
@@ -144,7 +145,9 @@ export default function Account() {
 
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48, gap: 16 }}>
-      <Text className="text-3xl font-bold text-cotto-accent">Cotto</Text>
+      {/* Logo in place of the old "Cotto" heading, about as wide as that
+          text was and kept on the left (founder, 2026-12-06). */}
+      <CottoLogo width={88} align="left" accessibilityRole="header" />
       <Text className="text-white">Welcome, {profile?.full_name ?? "there"}.</Text>
 
       {vendorQuery.isLoading ? (

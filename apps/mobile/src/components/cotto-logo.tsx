@@ -12,17 +12,19 @@ export function CottoLogo({
   width,
   accessibilityLabel = "Cotto",
   accessibilityRole = "image",
+  align = "center",
 }: {
   width: number;
   accessibilityLabel?: string;
   accessibilityRole?: "image" | "header";
+  align?: "center" | "left";
 }) {
   const { width: screenWidth } = useWindowDimensions();
-  const w = Math.round(Math.max(80, Math.min(width, screenWidth * MAX_SCREEN_FRACTION)));
+  const w = Math.round(Math.max(80,Math.min(width, screenWidth * MAX_SCREEN_FRACTION)));
   const h = Math.round(w / COTTO_LOGO_ASPECT_RATIO);
   return (
     <View
-      style={{ width: w, height: h, alignSelf: "center", overflow: "hidden" }}
+      style={{ width: w, height: h, alignSelf: align === "left" ? "flex-start" : "center", overflow: "hidden" }}
       accessible
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}

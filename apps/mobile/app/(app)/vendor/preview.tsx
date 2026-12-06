@@ -2,6 +2,7 @@ import { effectiveShowAddress, ALLERGEN_LABELS, themePaletteSchema, THEME_PRESET
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../../../src/lib/supabase";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { SocialLinksRow } from "../../../src/components/social-links-row";
@@ -10,6 +11,7 @@ import { TopBarButton } from "../../../src/components/top-bar-button";
 
 export default function StorefrontPreview() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { data: vendor, isLoading: vendorLoading } = useVendor();
   const vendorId = vendor?.id;
 
@@ -56,7 +58,7 @@ export default function StorefrontPreview() {
   const isDetailed = vendor.layout_style === "detail_list" || vendor.layout_style === "detail_grid";
 
   return (
-    <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
       <View className="px-6 pt-14">
         <TopBarButton label="← Back to editor (preview only)" accessibilityLabel="Back to editor (preview only)" className="self-start" onPress={() => router.back()} />
       </View>
