@@ -1872,6 +1872,10 @@ export type Database = {
         Returns: boolean
       }
       is_valid_time_zone: { Args: { p_tz: string }; Returns: boolean }
+      my_kitchen_stats: {
+        Args: { p_bucket?: string; p_days?: number | null }
+        Returns: Json
+      }
       my_vendor: {
         Args: Record<PropertyKey, never>
         Returns: {
