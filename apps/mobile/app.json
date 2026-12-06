@@ -39,6 +39,7 @@
       ],
       "./plugins/withDisableSentryAutoUpload.js",
       "./plugins/withStripeAndroidRelease.js",
+      "./plugins/withWorkManagerKeepRules.js",
       "expo-status-bar"
     ],
     "ios": {
