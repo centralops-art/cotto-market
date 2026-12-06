@@ -858,25 +858,6 @@ export type Database = {
           },
         ]
       }
-      processed_stripe_events: {
-        Row: {
-          event_id: string
-          event_type: string
-          processed_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          event_id: string
-          event_type: string
-          processed_at?: string
-        }
-        Update: {
-          event_id?: string
-          event_type?: string
-          processed_at?: string
-        }
-        Relationships: []
-      }
       phone_verifications: {
         Row: {
           attempts: number
@@ -890,6 +871,7 @@ export type Database = {
           team_member_id: string | null
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           code_hash: string
@@ -914,29 +896,39 @@ export type Database = {
           team_member_id?: string | null
           verified_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "phone_verifications_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "phone_verifications_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_team_members"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      team_member_phones: {
+      processed_stripe_events: {
         Row: {
-          phone: string
-          team_member_id: string
-          updated_at: string
-          vendor_id: string
-          verified_at: string
+          event_id: string
+          event_type: string
+          processed_at: string
         }
+        ComputedFields: never
         Insert: {
-          phone: string
-          team_member_id: string
-          updated_at?: string
-          vendor_id: string
-          verified_at: string
+          event_id: string
+          event_type: string
+          processed_at?: string
         }
         Update: {
-          phone?: string
-          team_member_id?: string
-          updated_at?: string
-          vendor_id?: string
-          verified_at?: string
+          event_id?: string
+          event_type?: string
+          processed_at?: string
         }
         Relationships: []
       }
@@ -1281,6 +1273,46 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      team_member_phones: {
+        Row: {
+          phone: string
+          team_member_id: string
+          updated_at: string
+          vendor_id: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          phone: string
+          team_member_id: string
+          updated_at?: string
+          vendor_id: string
+          verified_at: string
+        }
+        Update: {
+          phone?: string
+          team_member_id?: string
+          updated_at?: string
+          vendor_id?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_member_phones_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "vendor_team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_member_phones_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       vendor_delivery_profiles: {
         Row: {
