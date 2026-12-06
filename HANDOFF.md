@@ -6241,7 +6241,8 @@ and filter by them. Web only.
   all older than the newest 1000 shows no city; move to an RPC if that
   starts to matter.
 - *Checked:* typecheck, lint, admin tests; the query ran against hosted
-  (valid); admin production deploy succeeded. Not yet viewed signed in.
+  (valid); admin production deploy succeeded. Founder checked both lists
+  signed in (2026-12-06): city and state show fine.
 
 **Working note:** two sessions shared one checkout here, and a branch switch
 by one moved the other's staged files onto the wrong branch (fixed, nothing
