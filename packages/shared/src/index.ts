@@ -11,6 +11,7 @@ export * from "./pickup-slots";
 export * from "./bundles";
 export * from "./retail-delivery-fee";
 export * from "./legal";
+export * from "./phone";
 export * from "./discord";
 export * from "./delivery-address";
 export * from "./geocode";

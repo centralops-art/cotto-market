@@ -877,6 +877,69 @@ export type Database = {
         }
         Relationships: []
       }
+      phone_verifications: {
+        Row: {
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          phone: string
+          profile_id: string
+          purpose: string
+          team_member_id: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          phone: string
+          profile_id: string
+          purpose: string
+          team_member_id?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          phone?: string
+          profile_id?: string
+          purpose?: string
+          team_member_id?: string | null
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      team_member_phones: {
+        Row: {
+          phone: string
+          team_member_id: string
+          updated_at: string
+          vendor_id: string
+          verified_at: string
+        }
+        Insert: {
+          phone: string
+          team_member_id: string
+          updated_at?: string
+          vendor_id: string
+          verified_at: string
+        }
+        Update: {
+          phone?: string
+          team_member_id?: string
+          updated_at?: string
+          vendor_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           allergen_preferences: string[]
@@ -885,6 +948,8 @@ export type Database = {
           full_name: string | null
           id: string
           phone: string | null
+          phone_verification_exempt: boolean
+          phone_verified_at: string | null
           role: Database["public"]["Enums"]["user_role"]
           sms_opt_in: boolean
           status: Database["public"]["Enums"]["profile_status"]
@@ -901,6 +966,8 @@ export type Database = {
           full_name?: string | null
           id: string
           phone?: string | null
+          phone_verification_exempt?: boolean
+          phone_verified_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           sms_opt_in?: boolean
           status?: Database["public"]["Enums"]["profile_status"]
@@ -916,6 +983,8 @@ export type Database = {
           full_name?: string | null
           id?: string
           phone?: string | null
+          phone_verification_exempt?: boolean
+          phone_verified_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           sms_opt_in?: boolean
           status?: Database["public"]["Enums"]["profile_status"]
