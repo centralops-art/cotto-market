@@ -6219,6 +6219,30 @@ All merged 2026-12-05: **#118** (app, sign-in, analytics, migration 0083),
 - *Vendor test passed (founder, 2026-12-05):* signed in as a test vendor;
   saves in every section worked.
 
+**Admin lists: city and state (PR #128, merged and live 2026-12-06).**
+Founder's request: show each person's city and state on the admin lists
+and filter by them. Web only.
+- *Vendors* (`dashboard/vendors/page.tsx`): each card shows the kitchen's
+  city, state and ZIP ("Evanston, IL 60201 · region"). New **City** filter
+  next to State; with a state chosen it lists only that state's cities.
+  Search also matches the city.
+- *Customers* (`dashboard/customers/page.tsx`): **customers have no saved
+  home address**, so the city and state come from the customer's **latest
+  placed delivery order** (`vendor_suborders.delivery_address`, fulfillment
+  delivery, order paid / refunded / partially refunded). Pickup-only and
+  no-order customers show "No delivery address yet"; a note above the list
+  says so. New **State** and **City** filters; search matches the city.
+  A city for everyone would need an address on the profile (app change).
+- *Helpers* in `apps/admin/src/lib/list-search.ts` (`toPlace`, `placeLabel`,
+  `matchesCity`, `cityOptions`, with tests): cities match case-insensitively
+  with spaces tidied; filter values are "City, ST" in the URL.
+- *Limit:* the suborders query is capped by PostgREST's 1000-row limit,
+  newest first, like the other list queries. A customer whose deliveries are
+  all older than the newest 1000 shows no city; move to an RPC if that
+  starts to matter.
+- *Checked:* typecheck, lint, admin tests; the query ran against hosted
+  (valid); admin production deploy succeeded. Not yet viewed signed in.
+
 **Working note:** two sessions shared one checkout here, and a branch switch
 by one moved the other's staged files onto the wrong branch (fixed, nothing
 lost). Parallel sessions should each use their own worktree.
