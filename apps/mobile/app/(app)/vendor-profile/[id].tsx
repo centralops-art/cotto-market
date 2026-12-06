@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Share, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../../../src/lib/supabase";
 import { PUBLIC_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
 import { useAuth } from "../../../src/lib/auth-context";
@@ -34,6 +35,7 @@ const DAY_LABELS: Record<string, string> = {
 export default function VendorProfile() {
   const { id, q } = useLocalSearchParams<{ id: string; q?: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const excludedAllergens = profile?.allergen_preferences ?? [];
@@ -158,7 +160,7 @@ export default function VendorProfile() {
   const itemsToRender = isFiltered ? searchMatchedItems : visibleItems;
 
   return (
-    <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
         <TopBarButton label="← Back" accessibilityLabel="Back" tint={colors.text} onPress={() => router.back()} />
         <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
