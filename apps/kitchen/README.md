@@ -56,5 +56,4 @@ Edit Storefront and Menu).
        ]
 
    then deploy `apps/web` (`npx vercel deploy --prod`, see its README).
-3. Apply migration 0083 to hosted before vendors open Analytics (until then
-   the page shows "We couldn't load your numbers").
+3. Migration 0083 is applied to hosted (2026-12-05).
