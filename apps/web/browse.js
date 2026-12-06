@@ -67,6 +67,11 @@
     var p = v.theme_palette && v.theme_palette.primary;
     return typeof p === 'string' && /^#[0-9a-fA-F]{6}$/.test(p) ? p : null;
   }
+  // Light kitchen backgrounds (light themes, HANDOFF.md §61 group B) get dark text.
+  function isLightColor(hex) {
+    var c = [1, 3, 5].map(function (i) { var s = parseInt(hex.slice(i, i + 2), 16) / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.18;
+  }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function allergenText(list) { return 'Contains: ' + list.map(function (a) { return ALLERGEN_LABELS[a] || a; }).join(', '); }
 
@@ -251,7 +256,8 @@
       var url = safeUrl(v.header_image_url);
       if (url) return el('img', { class: 'cb-img', src: url, alt: '', loading: 'lazy' });
       var ph = el('div', { class: 'cb-ph', 'aria-hidden': 'true', text: initial(v.storefront_name) });
-      var color = brandColor(v); if (color) ph.style.background = color;
+      var color = brandColor(v);
+      if (color) { ph.style.background = color; if (isLightColor(color)) ph.style.color = '#1C1917'; }
       return ph;
     }
     function typeChips(v) {

@@ -1,14 +1,15 @@
 import {
   ALLERGEN_LABELS,
   defaultWeekHours,
-  THEME_PRESETS,
-  themePaletteSchema,
+  parseThemePalette,
+  storefrontColors,
   WEEKDAYS,
   weekHoursSchema,
   type Allergen,
 } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
@@ -130,9 +131,10 @@ export default function VendorProfile() {
   }
 
   const vendor = vendorQuery.data;
-  const palette = themePaletteSchema.safeParse(vendor.theme_palette);
-  const accent = palette.success ? palette.data.accent : THEME_PRESETS[0].accent;
-  const primary = palette.success ? palette.data.primary : THEME_PRESETS[0].primary;
+  // Text follows the background so a light theme stays readable (§61 group B).
+  const colors = storefrontColors(parseThemePalette(vendor.theme_palette));
+  const accent = colors.accent;
+  const primary = colors.background;
   const isGrid = vendor.layout_style === "image_grid" || vendor.layout_style === "detail_grid";
   const isDetailed = vendor.layout_style === "detail_list" || vendor.layout_style === "detail_grid";
   const parsedHours = weekHoursSchema.safeParse(vendor.hours);
@@ -158,33 +160,41 @@ export default function VendorProfile() {
   return (
     <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: 48 }}>
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
-        <TopBarButton label="← Back" accessibilityLabel="Back" onPress={() => router.back()} />
+        <TopBarButton label="← Back" accessibilityLabel="Back" tint={colors.text} onPress={() => router.back()} />
         <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
-          <CartButton />
-          <TopBarButton label="Share" onPress={shareVendor} />
+          <CartButton tint={colors.text} />
+          <TopBarButton label="Share" tint={colors.text} onPress={shareVendor} />
           <TopBarButton
             label={favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
             color={favoriteQuery.data ? accent : undefined}
+            tint={colors.text}
             disabled={!profile || toggleFavorite.isPending}
             onPress={() => toggleFavorite.mutate()}
           />
         </View>
       </View>
 
+      {/* Status bar icons readable on the kitchen's background (§61 group B). */}
+      <StatusBar style={colors.isLight ? "dark" : "light"} />
       {vendor.header_image_url && (
         <Image source={{ uri: vendor.header_image_url }} className="mt-4 h-40 w-full" resizeMode="cover" />
       )}
 
       <View className="gap-1 px-6 pt-4">
-        <Text className="text-3xl font-bold text-white">{vendor.storefront_name}</Text>
-        {vendor.tagline && <Text className="text-white/70">{vendor.tagline}</Text>}
-        {addressQuery.data && <KitchenAddress address={addressQuery.data} accent={accent} />}
-        <SocialLinksRow value={vendor.social_links} accent={accent} />
+        <Text className="text-3xl font-bold" style={{ color: colors.text }}>
+          {vendor.storefront_name}
+        </Text>
+        {vendor.tagline && <Text style={{ color: colors.textMuted }}>{vendor.tagline}</Text>}
+        {addressQuery.data && <KitchenAddress address={addressQuery.data} accent={accent} textColor={colors.textMuted} />}
+        <SocialLinksRow value={vendor.social_links} accent={accent} borderColor={colors.border} />
       </View>
 
       {isFiltered && (
-        <View className="mx-6 mt-4 flex-row items-center justify-between gap-3 rounded-md bg-white/10 px-3 py-2">
-          <Text className="flex-1 text-sm text-white/70">Showing results for "{searchTerm}"</Text>
+        <View
+          className="mx-6 mt-4 flex-row items-center justify-between gap-3 rounded-md px-3 py-2"
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Text className="flex-1 text-sm" style={{ color: colors.surfaceTextMuted }}>Showing results for "{searchTerm}"</Text>
           <Pressable onPress={() => setShowFullMenu(true)}>
             <Text className="text-sm" style={{ color: accent }}>
               Show full menu
@@ -194,11 +204,13 @@ export default function VendorProfile() {
       )}
 
       <View className="mt-6 gap-1 px-6">
-        <Text className="mb-1 text-lg font-semibold text-white">Hours</Text>
+        <Text className="mb-1 text-lg font-semibold" style={{ color: colors.text }}>
+          Hours
+        </Text>
         {WEEKDAYS.map((day) => (
           <View key={day} className="flex-row justify-between">
-            <Text className="text-white/70">{DAY_LABELS[day]}</Text>
-            <Text className="text-white/70">
+            <Text style={{ color: colors.textMuted }}>{DAY_LABELS[day]}</Text>
+            <Text style={{ color: colors.textMuted }}>
               {weekHours[day].closed ? "Closed" : `${weekHours[day].open} - ${weekHours[day].close}`}
             </Text>
           </View>
@@ -207,14 +219,26 @@ export default function VendorProfile() {
 
       {teamQuery.data && teamQuery.data.length > 0 && (
         <View className="mt-6 gap-3 px-6">
-          <Text className="text-lg font-semibold text-white">Meet the team</Text>
+          <Text className="text-lg font-semibold" style={{ color: colors.text }}>
+            Meet the team
+          </Text>
           {teamQuery.data.map((member) => (
             <View key={member.id} className="flex-row gap-3">
               {member.photo_url && <Image source={{ uri: member.photo_url }} className="h-12 w-12 rounded-full" />}
               <View className="flex-1">
-                <Text className="font-semibold text-white">{member.display_name}</Text>
-                {member.role_title && <Text className="text-sm text-white/60">{member.role_title}</Text>}
-                {member.bio && <Text className="mt-1 text-sm text-white/70">{member.bio}</Text>}
+                <Text className="font-semibold" style={{ color: colors.text }}>
+                  {member.display_name}
+                </Text>
+                {member.role_title && (
+                  <Text className="text-sm" style={{ color: colors.textSubtle }}>
+                    {member.role_title}
+                  </Text>
+                )}
+                {member.bio && (
+                  <Text className="mt-1 text-sm" style={{ color: colors.textMuted }}>
+                    {member.bio}
+                  </Text>
+                )}
               </View>
             </View>
           ))}
@@ -227,13 +251,16 @@ export default function VendorProfile() {
           if (items.length === 0) return null;
           return (
             <View key={category.id} className={isGrid ? "w-full" : ""}>
-              <Text className="mb-2 text-lg font-semibold text-white">{category.name}</Text>
+              <Text className="mb-2 text-lg font-semibold" style={{ color: colors.text }}>
+                {category.name}
+              </Text>
               <View className={isGrid ? "flex-row flex-wrap gap-3" : "gap-3"}>
                 {items.map((item) => (
                   <Pressable
                     key={item.id}
                     onPress={() => router.push(`/(app)/item/${item.id}`)}
-                    className={isGrid ? "w-[47%] rounded-lg bg-white/10 p-3" : "flex-row gap-3 rounded-lg bg-white/10 p-3"}
+                    className={isGrid ? "w-[47%] rounded-lg p-3" : "flex-row gap-3 rounded-lg p-3"}
+                    style={{ backgroundColor: colors.surface }}
                   >
                     {item.image_urls[0] && (
                       <Image
@@ -244,17 +271,23 @@ export default function VendorProfile() {
                     )}
                     <View className="flex-1">
                       <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-                        <Text className="shrink font-semibold text-white">{item.name}</Text>
+                        <Text className="shrink font-semibold" style={{ color: colors.surfaceText }}>
+                          {item.name}
+                        </Text>
                         {item.is_sold_out && (
-                          <View className="rounded-full bg-red-500/30 px-2 py-0.5">
-                            <Text className="text-xs text-red-200">Sold out</Text>
+                          <View className="rounded-full bg-red-700 px-2 py-0.5">
+                            <Text className="text-xs text-white">Sold out</Text>
                           </View>
                         )}
                       </View>
                       <Text style={{ color: accent }}>${(item.price_cents / 100).toFixed(2)}</Text>
-                      {isDetailed && item.description && <Text className="mt-1 text-sm text-white/70">{item.description}</Text>}
+                      {isDetailed && item.description && (
+                        <Text className="mt-1 text-sm" style={{ color: colors.surfaceTextMuted }}>
+                          {item.description}
+                        </Text>
+                      )}
                       {isDetailed && item.allergens.length > 0 && (
-                        <Text className="mt-1 text-xs text-white/50">
+                        <Text className="mt-1 text-xs" style={{ color: colors.surfaceTextSubtle }}>
                           Contains: {(item.allergens as Allergen[]).map((a) => ALLERGEN_LABELS[a]).join(", ")}
                         </Text>
                       )}
@@ -268,17 +301,17 @@ export default function VendorProfile() {
 
         {itemsToRender.length === 0 &&
           (visibleItems.length === 0 && (itemsQuery.data ?? []).length > 0 ? (
-            <Text className="text-white/60">
+            <Text style={{ color: colors.textMuted }}>
               Nothing here matches your allergen preferences. Check your filters in Account to see this vendor's full
               menu.
             </Text>
           ) : (
-            <Text className="text-white/60">This vendor hasn't added any dishes yet. Check back soon.</Text>
+            <Text style={{ color: colors.textMuted }}>This vendor hasn't added any dishes yet. Check back soon.</Text>
           ))}
       </View>
 
       <View className="mt-6 px-6">
-        <ReviewList vendorId={vendor.id} />
+        <ReviewList vendorId={vendor.id} colors={colors} />
       </View>
     </ScrollView>
   );

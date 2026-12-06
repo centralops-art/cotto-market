@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Image, Pressable, Text, View } from "react-native";
+import { withAlpha, type StorefrontColors } from "@cotto/shared";
 import { supabase } from "../lib/supabase";
 import { StarRating } from "./star-rating";
 
@@ -8,7 +9,7 @@ import { StarRating } from "./star-rating";
  * (report_review RPC, migration 0047). Reviewer names come from
  * review_customer_first_name (migration 0049) since profiles RLS otherwise
  * blocks reading another customer's name. */
-export function ReviewList({ vendorId }: { vendorId: string }) {
+export function ReviewList({ vendorId, colors }: { vendorId: string; colors?: StorefrontColors }) {
   const queryClient = useQueryClient();
 
   const summaryQuery = useQuery({
@@ -66,11 +67,18 @@ export function ReviewList({ vendorId }: { vendorId: string }) {
   return (
     <View className="gap-3">
       <View className="flex-row flex-wrap items-center gap-x-2">
-        <Text className="text-lg font-semibold text-white">Reviews</Text>
+        <Text className="text-lg font-semibold text-white" style={colors && { color: colors.text }}>
+          Reviews
+        </Text>
         {summaryQuery.data && summaryQuery.data.count > 0 && (
           <>
-            <StarRating value={Math.round(summaryQuery.data.average)} size="sm" />
-            <Text className="text-sm text-white/60">
+            <StarRating
+              value={Math.round(summaryQuery.data.average)}
+              size="sm"
+              filledColor={colors?.accent}
+              emptyColor={colors?.border}
+            />
+            <Text className="text-sm text-white/60" style={colors && { color: colors.textMuted }}>
               {summaryQuery.data.average.toFixed(1)} ({summaryQuery.data.count})
             </Text>
           </>
@@ -78,20 +86,35 @@ export function ReviewList({ vendorId }: { vendorId: string }) {
       </View>
 
       {reviews.length === 0 ? (
-        <Text className="text-white/60">No reviews yet.</Text>
+        <Text className="text-white/60" style={colors && { color: colors.textMuted }}>
+          No reviews yet.
+        </Text>
       ) : (
         reviews.map((review) => (
-          <View key={review.id} className="gap-2 rounded-lg bg-white/5 p-3">
+          <View key={review.id} className="gap-2 rounded-lg bg-white/5 p-3" style={colors && { backgroundColor: colors.surface }}>
             <View className="flex-row items-center justify-between gap-3">
               <View className="flex-1 flex-row flex-wrap items-center gap-x-2">
-                <StarRating value={review.rating_overall} size="sm" />
-                <Text className="text-sm text-white/60">{review.reviewerFirstName ?? "A customer"}</Text>
+                <StarRating
+                  value={review.rating_overall}
+                  size="sm"
+                  filledColor={colors?.accent}
+                  emptyColor={colors && withAlpha(colors.surfaceText, 0.25)}
+                />
+                <Text className="text-sm text-white/60" style={colors && { color: colors.surfaceTextMuted }}>
+                  {review.reviewerFirstName ?? "A customer"}
+                </Text>
               </View>
               <Pressable onPress={() => confirmReport(review.id)}>
-                <Text className="text-xs text-white/40">Report</Text>
+                <Text className="text-xs text-white/40" style={colors && { color: colors.surfaceTextSubtle }}>
+                  Report
+                </Text>
               </Pressable>
             </View>
-            {review.body && <Text className="text-white/80">{review.body}</Text>}
+            {review.body && (
+              <Text className="text-white/80" style={colors && { color: colors.surfaceText }}>
+                {review.body}
+              </Text>
+            )}
             {review.image_url && <Image source={{ uri: review.image_url }} className="h-32 w-full rounded-md" resizeMode="cover" />}
           </View>
         ))
