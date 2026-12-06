@@ -1,8 +1,8 @@
 # Cotto Marketplace — Handoff
 
 Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
-2026-12-06: all merged, applied and deployed; waiting on a marketing-site
-redeploy and a test build), then §59.**
+2026-12-06: all merged, applied and deployed, marketing site redeployed;
+waiting on a test build), then §59.**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
@@ -32,9 +32,8 @@ redeploy and a test build), then §59.**
    live-payments build. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
 4b. **Now (2026-12-06):** founder's fix list, §61: #131-#135 merged, types
-   regenerated (#137), 0084-0086 applied, functions deployed. Left: redeploy
-   the marketing site (`apps/web`), then one test build and the phone
-   checklist.
+   regenerated (#137), 0084-0086 applied, functions deployed, marketing
+   site redeployed. Left: one test build and the phone checklist.
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -6279,7 +6278,9 @@ squashed (`kitchen-address.tsx`); resolved by keeping the line2 version,
 CI passed. Then #137 regenerated `database.ts` from hosted (only order and
 foreign-key details changed). `main` after the merges: typecheck, lint, tests
 (shared 150 / mobile 57 / kitchen 16 / admin 12) all pass. **Still to do:**
-step 7 (marketing-site redeploy) and step 6 (test build + phone checklist).
+step 6 (test build + phone checklist). Step 7 done 2026-12-06: `vercel
+deploy --prod` from `apps/web` at `main`; live `browse.js` has
+`isLightColor`, `/vendors` shows all 11 kitchens, `/kitchen` 200.
 The kitchen website and admin deploy from `main` on their own.
 
 **Order of operations (all need the founder's OK):**
