@@ -1,7 +1,8 @@
 # Cotto Marketplace — Handoff
 
-Last updated: 2026-12-05. **Start here, then read §57 (gate test results
-and what's waiting for the next build), then §54 (latest decisions).**
+Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
+2026-12-06: all merged, applied and deployed; waiting on a marketing-site
+redeploy and a test build), then §59.**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
@@ -30,6 +31,10 @@ and what's waiting for the next build), then §54 (latest decisions).**
    and **stay test builds** (§59): no store review or promotion until the
    live-payments build. Delivery Partner Agreement W-9 wording waits for the founder's
    tax advisor (§58).
+4b. **Now (2026-12-06):** founder's fix list, §61: #131-#135 merged, types
+   regenerated (#137), 0084-0086 applied, functions deployed. Left: redeploy
+   the marketing site (`apps/web`), then one test build and the phone
+   checklist.
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -6247,3 +6252,158 @@ and filter by them. Web only.
 **Working note:** two sessions shared one checkout here, and a branch switch
 by one moved the other's staged files onto the wrong branch (fixed, nothing
 lost). Parallel sessions should each use their own worktree.
+
+---
+
+## 61. Founder's fix list 2026-12-06 (groups A-E; all merged, applied and deployed)
+
+Eight items from the founder, grouped into five PRs. Founder answers
+(2026-12-06) are in each group. Built in a separate worktree
+(`../cotto-ux`), branches `feat/ux-group-a` ... `-e`.
+
+**Status 2026-12-06 (founder: "apply and deploy"):** 0084, 0085 and 0086
+applied to hosted with `db push` (only those three were pending). Checked
+with the anon key: `city`/`state` readable; `address_line2` and `zip`
+refused; `phone_verifications`, `team_member_phones` and
+`suborder_pickup_location` refused; `vendor_public_address` returns
+`address_line2`. Deployed `update-suborder-status` (from #133) and
+`phone-verify` (from #135): both 401 without auth, `phone-verify` says
+"Not signed in" for the anon key, `update-suborder-status` still validates
+its body. Twilio secrets (`TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN`,
+`_FROM_NUMBER`) are set. The old app ignores the new columns, so this is
+safe before the merges.
+
+**Merged 2026-12-06 (founder: "merge in order"):** #131, #132, #133,
+#134, #135, squash-merged in that order. #133 conflicted once B was
+squashed (`kitchen-address.tsx`); resolved by keeping the line2 version,
+CI passed. Then #137 regenerated `database.ts` from hosted (only order and
+foreign-key details changed). `main` after the merges: typecheck, lint, tests
+(shared 150 / mobile 57 / kitchen 16 / admin 12) all pass. **Still to do:**
+step 7 (marketing-site redeploy) and step 6 (test build + phone checklist).
+The kitchen website and admin deploy from `main` on their own.
+
+**Order of operations (all need the founder's OK):**
+1. Merge **#131 (A)**, then **#132 (B)**. Neither needs a migration.
+2. Apply **0084**, then merge **#133 (C)**. C includes B; merge it after
+   B. The kitchen website auto-deploys from `main` and writes
+   `address_line2`, so the column must exist first. Then deploy
+   `update-suborder-status`.
+3. Apply **0085**, merge **#134 (D)**.
+4. Apply **0086**, deploy **`phone-verify`** (new), merge **#135 (E)**.
+5. Regenerate `packages/shared/src/types/database.ts` (C and E hand-edited it).
+6. Dev client / test build, then the phone checklist below. Only the app
+   parts wait for a build. No new native module.
+7. **#132 also changes `apps/web/browse.js`**: redeploy the marketing site
+   (`npx vercel deploy --prod` from `apps/web`, §52) after merging.
+
+All five merge cleanly in this order (checked together: typecheck, lint,
+tests shared 150 / mobile 57 / kitchen 16 / admin 12, Android bundle
+exports). CI passed on each PR.
+
+**Group A (#131, app only).**
+- *Account screen:* the logo replaces the "Cotto" heading, 88 pt wide,
+  left-aligned. `CottoLogo` got `align="left"`.
+- *Splash:* the logo stays up at least 1.5 s on every cold start, signed in
+  or not (founder: yes, signed-in users too). It also replaces the spinner
+  while the session loads (`SplashLogo`, `SPLASH_MIN_MS`).
+- *Storefront and preview:* bottom padding is safe-area inset + 96, so the
+  last review isn't against the screen edge.
+
+**Group B (#132, app + kitchen website + web; no migration).** Founder
+picked all four options.
+- *Controls:* 12 presets (the 3 originals + 9), and Background / Cards /
+  Accent pickers, each a 16-swatch grid plus hex.
+- *Feedback:* a live sample, and a warning when the accent is under 3:1 on
+  the background or cards.
+- *Text color:* follows each background; it isn't a choice.
+- *Storage:* `theme_palette` gains an optional `surface`. Old palettes
+  derive one from the background.
+- *Shared code:* `@cotto/shared` `storefront-colors.ts` (WCAG contrast,
+  `storefrontColors`, `paletteWarnings`). Every preset is tested for 3:1
+  accent and 4.5:1 text contrast.
+- *Where it shows:* the storefront and preview use the derived colors for
+  all text, cards, top buttons, stars, reviews and the status bar. The
+  kitchen website editor has the same controls. The website browse
+  placeholder gets dark text on light colors.
+- *Old builds:* they show white text, so a light background looks wrong
+  there until the next build.
+
+**Group C (#133 + 0084).** Kitchens get an "Apt, suite or unit" line.
+- *Data:* `vendors.address_line2` (≤ 60), private like `address_line1`
+  (not in the select grant). `suborder_pickup_location` and
+  `vendor_public_address` were dropped and recreated with the extra column;
+  rules and grants are unchanged.
+- *Forms:* the field is in Edit Storefront, signup and the kitchen website.
+  It's outside the map lookup, so editing it keeps the confirmed pin.
+- *Where it shows:* storefront, preview, driver delivery screen (new
+  "Pickup:" line) and bundle stops, the customer's pickup address, the
+  pickup email (not the SMS) and admin.
+- *Tested:* PGlite, 12 checks.
+
+**Group D (#134 + 0085).** Founder chose "City, state for all".
+- *Data:* 0085 grants `city` and `state` on vendors back to
+  anon/authenticated, undoing that part of 0071. ZIP, street and contact
+  details stay private.
+- *Browse:* a Location button opens a State → Region → City sheet built from
+  all active kitchens (with counts). It combines with the type, search and
+  distance filters. Each card shows a "City, ST" tag.
+- *Code:* only Browse selects city/state (`BROWSE_VENDOR_COLUMNS`). Logic in
+  `features/browse/location-filter.ts` (8 tests).
+
+**Group E (#135 + 0086 + `phone-verify`).** Founder's answers:
+- *Sender:* codes come from **Cotto's own Twilio number**. The founder chose
+  this over Twilio Verify after being told Verify stays outside the A2P
+  campaign.
+- *Who verifies:* new signups and changed numbers must verify. Existing
+  customers aren't interrupted. Vendors are covered because they sign up as
+  customers.
+- *Family drivers* need a verified phone on record, and team members must be
+  editable.
+
+What was built:
+- *Profiles:* `phone_verified_at` and `phone_verification_exempt`. The
+  backfill makes every existing profile with a phone exempt. A guard
+  trigger stops clients setting either field, and a client-changed phone
+  becomes unverified.
+- *Code storage:* `phone_verifications` holds SHA-256 hashes; service role
+  only.
+- *Team member phones:* `team_member_phones` (owner/admin read, server
+  write). Kept off `vendor_team_drivers` because owner writes there reset
+  review status.
+- *Tested:* PGlite, 20 checks.
+- *`phone-verify` function:*
+  - `start`: E.164 US numbers only. Limits: 30 s between codes, 5 an hour
+    per account and per number, 10 a day per account. Message: "Cotto
+    Marketplace: your verification code is 123456. It expires in 10
+    minutes. Reply STOP to opt out."
+  - `check`: 5 tries, 10-minute expiry, single use. On success it saves the
+    number (+ `sms_opt_in`) to the profile or to `team_member_phones`.
+  - Only parse-checked: Deno isn't installed.
+- *App:*
+  - The complete-profile screen sends and checks the code. The campaign
+    disclosure is unchanged, now in `SmsDisclosure`.
+  - Routing uses `needsPhoneVerification`, which blocks no one if the
+    columns are missing.
+  - Account → Phone → Change. Family driver setup starts with a Phone step.
+  - Edit Storefront → Team gets Edit (name, role, bio) and shows each family
+    driver's phone status.
+- *Website and admin:* the kitchen website can edit team members and shows
+  phone status; adding a phone stays in the app, because the driver must be
+  present for the code. Admin shows each family driver's phone.
+- *Not enforced on the server:* a family driver can still be picked without
+  a phone, because old builds have no Phone step.
+
+**Phone checklist (after the build):**
+1. *Splash:* 1.5 s of logo, then sign-in or Browse.
+2. *Account:* logo on the left, the phone row with Change.
+3. *Storefront colors:* try a light preset (Vanilla Cream) and a dark one;
+   check text, cards, stars, reviews, the status bar icons and the bottom
+   padding under reviews.
+4. *Unit line:* Edit Storefront saves a unit; it shows on the storefront and
+   to the driver.
+5. *Browse:* "City, ST" on every card; Location → state → region → city.
+6. *New signup:* the code arrives, a wrong code says tries left, the right
+   code opens the app.
+7. *Changing number:* Account → Change → code → the new number shows ✓.
+8. *Family driver:* new setup asks for the phone first; Team → Edit renames
+   a member; the phone shows in admin.
