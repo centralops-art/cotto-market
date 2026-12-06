@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 
 export interface KitchenAddressValue {
   address_line1: string;
+  address_line2?: string | null;
   city: string | null;
   state: string | null;
   zip: string | null;
@@ -41,7 +42,9 @@ export function KitchenAddress({
   return (
     <View className="flex-row items-center justify-between gap-3">
       <View className="flex-1">
-        <Text style={{ color: textColor }}>{address.address_line1}</Text>
+        <Text style={{ color: textColor }}>
+          {address.address_line2 ? `${address.address_line1}, ${address.address_line2}` : address.address_line1}
+        </Text>
         {cityLine ? <Text style={{ color: textColor }}>{cityLine}</Text> : null}
       </View>
       <Pressable

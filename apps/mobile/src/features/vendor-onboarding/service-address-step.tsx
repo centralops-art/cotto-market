@@ -100,6 +100,26 @@ export function ServiceAddressStep({ defaultValues, defaultCoords, defaultShowAd
         )}
       />
       {errors.addressLine1 && <Text className="text-red-400">{errors.addressLine1.message}</Text>}
+      <Controller
+        control={control}
+        name="addressLine2"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <TextInput
+            className="rounded-lg bg-white/10 px-4 py-3 text-white"
+            placeholder="Apt, suite or unit (optional)"
+            placeholderTextColor="#9CA3AF"
+            accessibilityLabel="Apartment, suite or unit, optional"
+            maxLength={60}
+            onBlur={onBlur}
+            onChangeText={(t) => {
+              // Not part of the map lookup, so the confirmed pin stays (§61 group C).
+              onChange(t);
+            }}
+            value={value ?? ""}
+          />
+        )}
+      />
+      {errors.addressLine2 && <Text className="text-red-400">{errors.addressLine2.message}</Text>}
 
       <View className="flex-row gap-2">
         <Controller
