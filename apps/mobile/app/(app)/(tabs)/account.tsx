@@ -1,9 +1,9 @@
 import { ALLERGENS, ALLERGEN_LABELS, VENDOR_DISCORD_INVITE_URL, type Allergen } from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Alert, Image, Linking, Text, View, Pressable, ActivityIndicator, ScrollView, Switch } from "react-native";
+import { Alert, Linking, Text, View, Pressable, ActivityIndicator, ScrollView, Switch } from "react-native";
 import { supabase } from "../../../src/lib/supabase";
-import { COTTO_LOGO, COTTO_LOGO_ASPECT_RATIO } from "../../../src/lib/logo";
+import { CottoLogo } from "../../../src/components/cotto-logo";
 import { invokeFunction } from "../../../src/lib/invoke-function";
 import { useAuth } from "../../../src/lib/auth-context";
 import { useStateInfo, waitlistReason } from "../../../src/lib/use-state-info";
@@ -147,13 +147,7 @@ export default function Account() {
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48, gap: 16 }}>
       {/* Logo in place of the old "Cotto" heading, about as wide as that
           text was and kept on the left (founder, 2026-12-06). */}
-      <Image
-        source={COTTO_LOGO}
-        accessibilityRole="image"
-        accessibilityLabel="Cotto"
-        resizeMode="contain"
-        style={{ width: 88, aspectRatio: COTTO_LOGO_ASPECT_RATIO }}
-      />
+      <CottoLogo width={88} align="left" accessibilityRole="header" />
       <Text className="text-white">Welcome, {profile?.full_name ?? "there"}.</Text>
 
       {vendorQuery.isLoading ? (
