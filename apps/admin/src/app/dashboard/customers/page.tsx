@@ -6,12 +6,18 @@ import { FilterBar, FilterField, filterInputClass, listHref } from "@/components
 import {
   ORDER_COUNT_FILTERS,
   PLACED_ORDER_STATUSES,
+  cityOptions,
+  matchesCity,
   matchesOrderCount,
   matchesSearch,
   normalizeQuery,
   param,
   parseDateParam,
+  placeLabel,
+  toPlace,
+  type Place,
 } from "@/lib/list-search";
+import type { StoredDeliveryAddress } from "@cotto/shared";
 
 const STATUS_FILTERS = ["", "active", "suspended", "deleted"] as const;
 
@@ -23,7 +29,7 @@ const dateInOpsZone = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZo
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string; orders?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string; orders?: string; state?: string; city?: string }>;
 }) {
   const admin = await requireAdmin();
   if (!admin) redirect("/login");
@@ -36,8 +42,11 @@ export default async function CustomersPage({
   const from = parseDateParam(params.from);
   const to = parseDateParam(params.to);
   const ordersFilter = ORDER_COUNT_FILTERS.find((o) => o.value === param(params.orders))?.value ?? "";
+  const stateFilter = param(params.state).trim().toUpperCase();
+  const cityFilter = param(params.city);
 
-  const [{ data: profiles }, { data: usersPage }, { data: orders }] = await Promise.all([
+  const [{ data: profiles }, { data: usersPage }, { data: orders }, { data: deliveries }, { data: stateRows }] =
+    await Promise.all([
     admin.service
       .from("profiles")
       .select("id, full_name, username, phone, role, status, created_at")
@@ -48,22 +57,50 @@ export default async function CustomersPage({
     admin.service.auth.admin.listUsers({ perPage: 1000 }),
     // Placed orders only (money moved), the same statuses the KPIs count.
     admin.service.from("orders").select("customer_profile_id").in("status", [...PLACED_ORDER_STATUSES]),
+    // Customers have no saved home address: their city and state come from
+    // the delivery address of their latest placed delivery order. Newest
+    // first, so the first row seen per customer wins.
+    admin.service
+      .from("vendor_suborders")
+      .select("delivery_address, created_at, orders!inner(customer_profile_id, status)")
+      .eq("fulfillment", "delivery")
+      .not("delivery_address", "is", null)
+      .in("orders.status", [...PLACED_ORDER_STATUSES])
+      .order("created_at", { ascending: false }),
+    admin.service.from("states").select("code, name"),
   ]);
   const emailById = new Map((usersPage?.users ?? []).map((u) => [u.id, u.email]));
   const orderCount = new Map<string, number>();
   for (const o of orders ?? []) orderCount.set(o.customer_profile_id, (orderCount.get(o.customer_profile_id) ?? 0) + 1);
+  const placeById = new Map<string, Place>();
+  for (const d of deliveries ?? []) {
+    const customerId = d.orders?.customer_profile_id;
+    if (!customerId || placeById.has(customerId)) continue;
+    const addr = (d.delivery_address ?? {}) as StoredDeliveryAddress;
+    const place = toPlace(addr.city, addr.state);
+    if (place) placeById.set(customerId, place);
+  }
+  const stateName = new Map((stateRows ?? []).map((s) => [s.code, s.name]));
+  const customerStates = Array.from(new Set(Array.from(placeById.values(), (p) => p.state).filter(Boolean))).sort();
+  const customerCities = cityOptions(Array.from(placeById.values()), stateFilter);
 
   const filtered = (profiles ?? []).filter((p) => {
     const joined = dateInOpsZone(p.created_at);
+    const place = placeById.get(p.id) ?? null;
     return (
       (!statusFilter || p.status === statusFilter) &&
       (!from || joined >= from) &&
       (!to || joined <= to) &&
       matchesOrderCount(ordersFilter, orderCount.get(p.id) ?? 0) &&
-      matchesSearch(q, { text: [p.full_name, p.username, emailById.get(p.id)], phones: [p.phone] })
+      (!stateFilter || place?.state === stateFilter) &&
+      matchesCity(cityFilter, place) &&
+      matchesSearch(q, {
+        text: [p.full_name, p.username, emailById.get(p.id), place && placeLabel(place)],
+        phones: [p.phone],
+      })
     );
   });
-  const filtering = !!(q || statusFilter || from || to || ordersFilter);
+  const filtering = !!(q || statusFilter || from || to || ordersFilter || stateFilter || cityFilter);
 
   return (
     <main className="mx-auto max-w-4xl p-8">
@@ -78,7 +115,7 @@ export default async function CustomersPage({
             type="search"
             name="q"
             defaultValue={param(params.q)}
-            placeholder="Name, email or phone"
+            placeholder="Name, email, phone or city"
             className={`${filterInputClass} w-56`}
           />
         </FilterField>
@@ -105,7 +142,36 @@ export default async function CustomersPage({
             ))}
           </select>
         </FilterField>
+        <FilterField label="State">
+          <select name="state" defaultValue={stateFilter} className={filterInputClass}>
+            <option value="">All states</option>
+            {stateFilter && !customerStates.includes(stateFilter) && <option value={stateFilter}>{stateFilter}</option>}
+            {customerStates.map((code) => (
+              <option key={code} value={code}>
+                {stateName.get(code) ?? code}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="City">
+          <select name="city" defaultValue={cityFilter} className={filterInputClass}>
+            <option value="">All cities</option>
+            {/* Keep a chosen city listed even when the State filter hides it. */}
+            {cityFilter && !customerCities.some((c) => c.toLowerCase() === cityFilter.toLowerCase()) && (
+              <option value={cityFilter}>{cityFilter}</option>
+            )}
+            {customerCities.map((label) => (
+              <option key={label} value={label}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
       </FilterBar>
+      <p className="mb-3 text-xs text-muted-foreground">
+        City and state come from each customer&apos;s latest delivery order. Customers who only picked up, or
+        haven&apos;t ordered, have none.
+      </p>
 
       <p className="mb-3 text-sm text-muted-foreground">
         {filtering ? `${filtered.length} of ${profiles?.length ?? 0} accounts` : `${profiles?.length ?? 0} accounts`}
@@ -115,6 +181,7 @@ export default async function CustomersPage({
         {filtered.length ? (
           filtered.map((profile) => {
             const count = orderCount.get(profile.id) ?? 0;
+            const place = placeById.get(profile.id);
             return (
               <Link
                 key={profile.id}
@@ -125,7 +192,7 @@ export default async function CustomersPage({
                   <p className="font-medium">{profile.full_name || "(no name set)"}</p>
                   <p className="text-sm text-muted-foreground">{emailById.get(profile.id) ?? "--"}</p>
                   <p className="text-xs text-muted-foreground">
-                    Joined {dateInOpsZone(profile.created_at)} · {count} {count === 1 ? "order" : "orders"}
+                    {place ? placeLabel(place) : "No delivery address yet"} · Joined {dateInOpsZone(profile.created_at)} · {count} {count === 1 ? "order" : "orders"}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
