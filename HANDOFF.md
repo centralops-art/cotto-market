@@ -6156,8 +6156,8 @@ the merge (admin auto-deploys from `main`); not yet seen signed in.
 
 **Kitchen dashboard: `apps/kitchen`, served at cottomarket.com/kitchen.**
 All merged 2026-12-05: **#118** (app, sign-in, analytics, migration 0083),
-**#120** (storefront editor), **#121** (menu editor). **Not live yet**: it
-needs its own Vercel project (steps below). Details in
+**#120** (storefront editor), **#121** (menu editor). **Live at https://cottomarket.com/kitchen since
+2026-12-05** (go-live below). Details in
 `apps/kitchen/README.md`.
 - *How it works:* Next.js 14 like admin, `basePath: "/kitchen"`, every page
   a client page. Supabase in the browser with the **anon key** and the
@@ -6198,19 +6198,28 @@ needs its own Vercel project (steps below). Details in
   match and refusal. **Not yet used signed in as a real vendor**: the
   first real saves happen after deploy.
 
-**To make /kitchen live (founder):**
-1. Vercel: new project (e.g. `cotto-kitchen`), Root Directory
-   `apps/kitchen`, framework Next.js. Env: `NEXT_PUBLIC_SUPABASE_URL`,
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY` (hosted values; `apps/kitchen/.env.local`
-   on the dev PC points at local Supabase, don't copy it) and
-   `NEXT_PUBLIC_MAPBOX_TOKEN` (a public token, best a new one URL-restricted
-   to cottomarket.com; without it addresses can't be saved). The build fails
-   on purpose if the Supabase values are missing.
-2. `apps/web/vercel.json`: rewrite `/kitchen` and `/kitchen/:path*` to that
-   project (exact JSON in the README), then `npx vercel deploy --prod` from
-   `apps/web` (§52).
-3. Sign in as a test vendor and save one thing in each section; check
-   Analytics shows numbers.
+**Live (2026-12-05).** How it is set up:
+- *Kitchen project:* Vercel project `cotto-kitchen` (created as
+  `cotto-market-kvqn`, renamed; its address is still
+  **https://cotto-market-kvqn.vercel.app**). Root Directory `apps/kitchen`,
+  auto-deploys from `main`. Env: `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY` (hosted; checked: the key's role is `anon`,
+  same as the website's) and `NEXT_PUBLIC_MAPBOX_TOKEN`. The build fails on
+  purpose if the Supabase values are missing.
+- *Marketing site:* **PR #125** added rewrites in `apps/web/vercel.json`:
+  `/kitchen` and `/kitchen/:path*` go to
+  `https://cotto-market-kvqn.vercel.app/kitchen...`. Deployed to production
+  with `npx vercel deploy --prod` from `apps/web` (§52). **If the kitchen
+  project's address ever changes, update those two lines and redeploy the
+  marketing site.**
+- *Checked live:* cottomarket.com/kitchen shows the sign-in; the dashboard
+  pages, logo, scripts, CSS and image optimizer return 200;
+  `X-Robots-Tag: noindex, nofollow` and `X-Frame-Options: DENY` come
+  through; the rest of the site is unchanged.
+- **Still to do (founder):** sign in as a test vendor and save one thing in
+  each section (Overview, Storefront, Menu, Analytics); check the change
+  shows in the app and Analytics shows numbers. Nothing has been saved by a
+  real vendor yet.
 
 **Working note:** two sessions shared one checkout here, and a branch switch
 by one moved the other's staged files onto the wrong branch (fixed, nothing
