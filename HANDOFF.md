@@ -1,8 +1,8 @@
 # Cotto Marketplace — Handoff
 
 Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
-2026-12-06: all merged, applied and deployed, marketing site redeployed;
-waiting on a test build), then §59.**
+2026-12-06: all merged and deployed; test builds iOS 20 / Android vc 19
+waiting on the founder's phone checklist), then §59.**
 
 **Where things stand:**
 - Phases 6-12 merged and gate-tested. Stripe **Direct charges** (§39/§41),
@@ -33,7 +33,8 @@ waiting on a test build), then §59.**
    tax advisor (§58).
 4b. **Now (2026-12-06):** founder's fix list, §61: #131-#135 merged, types
    regenerated (#137), 0084-0086 applied, functions deployed, marketing
-   site redeployed. Left: one test build and the phone checklist.
+   site redeployed, test builds iOS 20 / vc 19 done. Left: the founder's
+   phone checklist in §61.
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -6281,6 +6282,18 @@ foreign-key details changed). `main` after the merges: typecheck, lint, tests
 step 6 (test build + phone checklist). Step 7 done 2026-12-06: `vercel
 deploy --prod` from `apps/web` at `main`; live `browse.js` has
 `isLightColor`, `/vendors` shows all 11 kitchens, `/kitchen` 200.
+
+**Test builds iOS 20 / Android vc 19 done (2026-12-06)** from a clean
+worktree of `main` at c249ebe (`expo install --check` and expo-doctor
+20/20 clean, iOS and Android JS bundles exported locally first; EAS env
+vars present): `eas build --profile production --platform all
+--non-interactive --auto-submit --no-wait`. Both FINISHED. iOS 20 is
+processed (VALID) in TestFlight; vc 19 was auto-submitted to the Play
+internal track (submission not checked from here: no Play API reads near
+a submission). No new native module in this round. **Same rule as §59:
+test builds only** (TestFlight / Play internal); no store review or
+promotion, Stripe stays in test mode until the founder asks. Next: the
+phone checklist below on both phones.
 The kitchen website and admin deploy from `main` on their own.
 
 **Order of operations (all need the founder's OK):**
