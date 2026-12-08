@@ -6558,3 +6558,9 @@ redirects to `/kitchen` (200). App parts wait for the build.
 - **Order (founder's OK):** apply 0087 to hosted **before** merging (the
   kitchen website auto-deploys and saves `food_tags`), then merge, then
   regenerate `database.ts` (hand-edited here).
+- **Done 2026-12-07 (founder: "Apply and merge"):** 0087 applied with `db
+  push` (only pending migration). Checked over REST with the anon key:
+  `food_tags` readable (empty on existing kitchens), search by name still
+  works, the app's Browse select returns 200, `address_line1` still refused,
+  `food_tag_problem` answers. PR #147 merged; `database.ts` regenerated
+  (matched the hand edits, plus the five helper functions).
