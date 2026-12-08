@@ -161,6 +161,18 @@ export default function Account() {
         </View>
       ) : null}
 
+      {/* Saved delivery addresses (§63 group 4); not for guest sign-ins. */}
+      {session && !session.user.is_anonymous && (
+        <Pressable
+          accessibilityRole="button"
+          className="flex-row items-center justify-between rounded-lg border border-white/20 bg-white/5 px-4 py-3"
+          onPress={() => router.push("/(app)/saved-addresses")}
+        >
+          <Text className="text-white">Saved addresses</Text>
+          <Text className="text-white/60">›</Text>
+        </Pressable>
+      )}
+
       {vendorQuery.isLoading ? (
         <ActivityIndicator color="#D96A3E" />
       ) : !profile ? (

@@ -9,6 +9,7 @@ import { invokeFunction } from "../../../src/lib/invoke-function";
 import { clearCart, useCartItems, useInvalidateCart, useOpenCart } from "../../../src/lib/use-cart";
 import { type AddressUI, emptyAddress, toDeliveryAddress } from "../../../src/features/cart/address";
 import { AddressFields } from "../../../src/features/cart/address-fields";
+import { markSavedAddressUsed } from "../../../src/lib/saved-addresses";
 import { DeliveryZoneNotes } from "../../../src/features/cart/delivery-zone-notes";
 import { CartMap } from "../../../src/features/cart/cart-map";
 import { DeliveryTimePicker, type DeliveryTimeUI } from "../../../src/features/cart/delivery-time-picker";
@@ -181,8 +182,10 @@ export default function Cart() {
         if (!f.slot) throw new Error(`Pick a pickup time for ${vendorName}`);
         fulfillment = { type: "pickup", pickupAt: f.slot.toISOString() };
       } else {
-        const address = toDeliveryAddress(useBundleAddress ? bundleAddress : f.address);
+        const source = useBundleAddress ? bundleAddress : f.address;
+        const address = toDeliveryAddress(source);
         if (!address) throw new Error(`Confirm the delivery address for ${vendorName}`);
+        markSavedAddressUsed(source.savedAddressId);
         const scheduled = f.bundled || f.time.when === "scheduled";
         if (scheduled && !f.time.window) throw new Error(`Pick a delivery time for ${vendorName}`);
         fulfillment = {
@@ -226,6 +229,7 @@ export default function Cart() {
       if (!cartQuery.data) throw new Error("No cart");
       const address = toDeliveryAddress(bundleAddress);
       if (!address) throw new Error("Confirm the delivery address first.");
+      markSavedAddressUsed(bundleAddress.savedAddressId);
       return invokeFunction<{ mode: "bundle"; clientSecret: string; bundleId: string; orderIds: string[]; breakdown: unknown }>(
         "checkout-create-bundle",
         { cartId: cartQuery.data.id, vendorIds, windowAt: windowAt.toISOString(), deliveryAddress: address, checkoutVersion: 3 }
