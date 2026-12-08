@@ -36,7 +36,8 @@ waiting on the founder's phone checklist), then §59.**
    site redeployed, test builds iOS 20 / vc 19 done. Left: the founder's
    phone checklist in §61.
 4c. **Done 2026-12-07:** marketing site footer/header vendor links (#141)
-   and beta tester guide refresh (#142), both deployed (§62).
+   and beta tester guide refresh (#142), both deployed; the site now
+   auto-deploys on merge to `main` (§62).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -5357,12 +5358,8 @@ folder to the same Vercel project, `cotto-web`, and is gitignored.
   base64 page bundles: no Stripe keys, no service-role key, only the anon key,
   and only Cotto business emails and phones. Never put anything in `apps/web`
   that isn't meant to be public.
-- **Deploy is still manual:** `npx vercel deploy --prod` from `apps/web`
-  (details in `apps/web/README.md`). Connecting `cotto-web` to GitHub is a
-  dashboard step: Root Directory `apps/web`, Framework Preset Other, no build
-  command, and an Ignored Build Step so pushes to other folders don't redeploy
-  it. Until then, a merged change to `apps/web` is **not live** until someone
-  deploys it.
+- **Deploys automatically since 2026-12-07** (§62): a merge to `main` that
+  changes `apps/web` goes live; details in `apps/web/README.md`.
 - **The old `cotto-web` folder:** keep it until one deploy from `apps/web` is
   confirmed, then archive it so nobody edits the wrong copy.
 - **Status 2026-12-04 (founder):** deployed from `apps/web`; #90 and #91 are
@@ -6452,5 +6449,16 @@ title on `/`, `/how-it-works` and `/vendor-apply`; the guide's new wording.
 
 **Workflow note:** Claude Design can commit to a local branch but can't push.
 Its changes are pushed, PR'd, merged and deployed from Claude Code. The
-Vercel project `cotto-web` is still not connected to GitHub (§52), so a
-merge alone doesn't put a change live.
+Vercel project `cotto-web` is now connected to GitHub (below).
+
+**Auto-deploy connected (2026-12-07).** `cotto-web` is connected to
+`centralops-art/cotto-market` (production branch `main`), set with
+`vercel api` PATCH /v9/projects/cotto-web and `vercel git connect`:
+- Root Directory `apps/web`; framework none; install and build commands
+  empty; output `.`.
+- Ignored Build Step `git diff HEAD^ HEAD --quiet -- .` (relative to
+  `apps/web`), so merges that don't touch the site don't redeploy it.
+- PRs that change `apps/web` get a preview deployment.
+- **`npx vercel deploy` from `apps/web` no longer works** (the CLI looks
+  for `apps/web/apps/web`). Redeploy without a commit from the Vercel
+  dashboard. Don't deploy the site by hand any more; merge instead.
