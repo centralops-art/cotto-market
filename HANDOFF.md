@@ -1,6 +1,6 @@
 # Cotto Marketplace — Handoff
 
-Last updated: 2026-12-06. **Start here, then read §61 (founder's fix list
+Last updated: 2026-12-07. **Start here, then read §61 (founder's fix list
 2026-12-06: all merged and deployed; test builds iOS 20 / Android vc 19
 waiting on the founder's phone checklist), then §59.**
 
@@ -35,6 +35,8 @@ waiting on the founder's phone checklist), then §59.**
    regenerated (#137), 0084-0086 applied, functions deployed, marketing
    site redeployed, test builds iOS 20 / vc 19 done. Left: the founder's
    phone checklist in §61.
+4c. **Done 2026-12-07:** marketing site footer/header vendor links (#141)
+   and beta tester guide refresh (#142), both deployed (§62).
 5. **Stripe live cutover** (§23, plus the Direct-charges items in §41 step 4):
    **only when the founder explicitly asks.** Don't propose it.
 
@@ -6421,3 +6423,34 @@ What was built:
 7. *Changing number:* Account → Change → code → the new number shows ✓.
 8. *Family driver:* new setup asks for the phone first; Team → Edit renames
    a member; the phone shows in admin.
+
+## 62. Marketing site: vendor links, beta guide refresh (2026-12-07; web only, no app build)
+
+Two `apps/web` changes, both merged and deployed to www.cottomarket.com.
+
+**#141: vendor links (made in Claude Design, pushed from Claude Code).**
+- *Footer* ("Get started", all 23 pages): new "How to become a vendor" →
+  `https://www.cottomarket.com/cotto-vendor-onboarding`; "Sell on Cotto" →
+  "Apply to become a Cotto Vendor" (still `/vendor-apply`).
+- *Header button* (signed-in customers only, 13 pages): now "Become a
+  vendor". The founder chose the short label because the full wording
+  (`white-space: nowrap`) drops to its own row in narrow windows. Signed-in
+  vendors still see "Now we're cooking".
+- *vendor-apply page:* `<title>` and `<h1>` now "Apply to become a Cotto
+  Vendor". No "Sell on Cotto" text is left in `apps/web`.
+
+**#142: beta tester guide** (`beta-tester-guide.html`, noindex, unlinked):
+points testers at the newest TestFlight / Play internal build instead of
+naming build numbers, and drops the "Next build" tags (iOS 20 / vc 19
+carry everything on the page).
+
+**Deploys (2026-12-07):** `npx vercel deploy --prod` after each merge, from
+a clean detached worktree of `origin/main` with `apps/web/.vercel/project.json`
+copied in, so uncommitted edits in the main checkout can't go live. Checked
+live afterwards with `curl`: the new footer, header label and vendor-apply
+title on `/`, `/how-it-works` and `/vendor-apply`; the guide's new wording.
+
+**Workflow note:** Claude Design can commit to a local branch but can't push.
+Its changes are pushed, PR'd, merged and deployed from Claude Code. The
+Vercel project `cotto-web` is still not connected to GitHub (§52), so a
+merge alone doesn't put a change live.
