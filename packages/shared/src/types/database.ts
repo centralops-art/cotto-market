@@ -1958,6 +1958,11 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      food_tag_candidates: { Args: { p_tag: string }; Returns: string[] }
+      food_tag_is_blocked: { Args: { p_tag: string }; Returns: boolean }
+      food_tag_normalize: { Args: { p_tag: string }; Returns: string }
+      food_tag_problem: { Args: { p_tag: string }; Returns: string }
+      food_tags_search_text: { Args: { p_tags: string[] }; Returns: string }
       is_active_driver_for_suborder: {
         Args: { so_id: string }
         Returns: boolean
