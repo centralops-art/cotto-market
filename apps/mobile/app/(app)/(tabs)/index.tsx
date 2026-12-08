@@ -235,7 +235,7 @@ export default function Browse() {
                       <Text className="text-xs text-white/70">{placeLabel(vendor.city, vendor.state)}</Text>
                     </View>
                   )}
-                  {vendor.tagline && <Text className="text-sm text-white/60">{vendor.tagline}</Text>}
+                  {vendor.tagline && <Text className="text-sm italic text-white/60">{vendor.tagline}</Text>}
                 </View>
               </Pressable>
             ))}

@@ -6462,3 +6462,57 @@ Vercel project `cotto-web` is now connected to GitHub (below).
 - **`npx vercel deploy` from `apps/web` no longer works** (the CLI looks
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
+
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; group 1 in PR)
+
+Founder's list, answers given 2026-12-07. One store build at the end
+(test build only, same rule as §59). Groups, each its own PR:
+1. **Quick wins** (this PR): Kitchen Dashboard link in the vendor approval
+   email; italic vendor taglines; driver share note at delivery checkout.
+2. **Food tags**: default cuisine list + custom tags (max **10** per kitchen,
+   length limit, offensive-word check in app and server); Edit Storefront,
+   signup and kitchen website; chips on Browse cards.
+3. **Browse rework**: search bar stays visible; type, food type, location and
+   distance move into an "Edit Filters" sheet with an active-filter chip row.
+   Custom tags in use appear in the food-type filter. Cards: founder picked
+   **option A, cream cards** (`#F5E6C8` card, `#2B1D14` name, `#5C3317`
+   italic tagline, red `#8B1A1A` food-tag chips, `#E8D2A8` city chip).
+4. **Saved addresses**: max **3** per customer with private labels, one
+   default; suggestions in the cart address fields, most recently used first.
+5. **Item customizations**: option groups (free or upcharge, required or
+   optional, min/max) with a starter template library; server-side pricing
+   (0022's price trigger and checkout change). **Old builds are blocked** from
+   ordering an item that has a required option.
+6. **Notifications**: `expo-notifications` (native module, new build; test a
+   release build, §59), push tokens, per-event preferences (order updates,
+   messages, waitlist, delivery jobs: push / text-or-email / off), sound
+   choice (Claude sources royalty-free sounds for the founder to pick).
+   Receipt and refund emails always go out; push on top. Delivery-job push
+   to on-duty drivers whose kitchen is in the region, every time a job
+   enters the queue (including after a release), once per job per cycle.
+   Founder sets up Firebase (FCM) with step-by-step instructions. Choosing
+   push instead of text adds no SMS types (A2P scope unchanged).
+7. **Rotation and tab bar**: unlock orientation (`app.json` is portrait
+   only today), fix landscape layouts. Tab bar on the Apple foldable
+   ("iPhone Duo") and tablets: hidden Kitchen/Deliveries tabs still hold an
+   empty flex slot (the router wraps our `null` button in a `flex: 1` View),
+   and at 768 pt and wider the router switches to tablet-style buttons
+   (`shouldUseHorizontalLabels`). Fix both; check other foldables too.
+
+**Group 1 details:**
+- *Approval email* (`apps/admin/.../vendors/[id]/approve/route.ts`, live
+  when merged): adds the Kitchen Dashboard link and "log in with the same
+  email and password you use in the Cotto app". The link is
+  `https://www.cottomarket.com/kitchen` **without** a trailing slash:
+  `/kitchen/` returned 404 through the site's rewrite. `apps/web/vercel.json`
+  now redirects `/kitchen/` to `/kitchen` (live when merged, site
+  auto-deploys).
+- *Italic taglines*: Browse, Favorites, storefront, preview (app, next
+  build); website browse and vendors pages (`.cb-vendor-tagline`; dish
+  descriptions share `.cb-tagline` and stay upright).
+- *Driver share note*: `src/lib/driver-share.ts` reads each kitchen's
+  region's current `delivery_payout_split_pct` (the driver's share) and
+  shows "N% of the delivery fee currently goes to your driver..." under
+  the delivery fee (single delivery and bundles). Says "currently" because
+  the split is locked at claim time (§3). Shows nothing if the regions
+  disagree or the value is missing. 5 unit tests.

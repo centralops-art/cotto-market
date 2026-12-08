@@ -3,6 +3,9 @@ import { requireAdmin } from "@/lib/require-admin";
 import { sendEmail } from "@/lib/resend";
 import { DISCORD_INVITE_AUDIT_ACTION, VENDOR_DISCORD_INVITE_URL } from "@/lib/discord";
 
+/** The vendor-facing kitchen dashboard website (HANDOFF.md §60). */
+const KITCHEN_DASHBOARD_URL = "https://www.cottomarket.com/kitchen";
+
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
@@ -43,6 +46,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       subject: "Your Cotto vendor application was approved",
       text:
         `Good news, ${vendor.storefront_name}! Your cook application was approved. Open the Cotto app to build your storefront.\n\n` +
+        `You can also manage your storefront, menu and analytics from a computer on the Kitchen Dashboard. Log in with the same email and password you use in the Cotto app:\n` +
+        `${KITCHEN_DASHBOARD_URL}\n\n` +
         `Join the Cotto vendor community on Discord to ask questions, get updates from the Cotto team, and swap tips with other cooks:\n` +
         `${VENDOR_DISCORD_INVITE_URL}`,
     });

@@ -186,7 +186,7 @@ export default function VendorProfile() {
         <Text className="text-3xl font-bold" style={{ color: colors.text }}>
           {vendor.storefront_name}
         </Text>
-        {vendor.tagline && <Text style={{ color: colors.textMuted }}>{vendor.tagline}</Text>}
+        {vendor.tagline && <Text style={{ color: colors.textMuted, fontStyle: "italic" }}>{vendor.tagline}</Text>}
         {addressQuery.data && <KitchenAddress address={addressQuery.data} accent={accent} textColor={colors.textMuted} />}
         <SocialLinksRow value={vendor.social_links} accent={accent} borderColor={colors.border} />
       </View>

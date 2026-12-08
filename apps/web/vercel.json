@@ -1,5 +1,8 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/kitchen/", "destination": "/kitchen", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/kitchen", "destination": "https://cotto-market-kvqn.vercel.app/kitchen" },
     { "source": "/kitchen/:path*", "destination": "https://cotto-market-kvqn.vercel.app/kitchen/:path*" }

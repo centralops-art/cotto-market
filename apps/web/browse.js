@@ -276,7 +276,7 @@
         headerImage(v),
         el('div', { class: 'cb-body' },
           el('h3', { class: 'cb-title', text: v.storefront_name }),
-          v.tagline ? el('p', { class: 'cb-tagline', text: v.tagline }) : null,
+          v.tagline ? el('p', { class: 'cb-tagline cb-vendor-tagline', text: v.tagline }) : null,
           typeChips(v),
           el('span', { class: 'cb-meta', text: meta })
         )
@@ -366,7 +366,7 @@
 
       var body = el('div', { class: 'cb-dbody' },
         el('h2', { class: 'cb-title', id: titleId, text: v.storefront_name }),
-        v.tagline ? el('p', { class: 'cb-tagline', text: v.tagline }) : null,
+        v.tagline ? el('p', { class: 'cb-tagline cb-vendor-tagline', text: v.tagline }) : null,
         typeChips(v)
       );
       var socials = el('div', { class: 'cb-socials' });
