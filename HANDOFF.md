@@ -6585,3 +6585,34 @@ redirects to `/kitchen` (200). App parts wait for the build.
 - *Checked:* typecheck, lint, mobile tests 67, `expo export --platform
   android` bundles. **Not seen on a phone yet** (no web preview: native
   modules); next build.
+
+**Group 3: PR #149 MERGED 2026-12-07** (and #148, types after 0087).
+
+**Group 4 (saved addresses): migration 0088, PR open, NOT applied yet.**
+- *Data:* `customer_addresses` (label ≤ 30, street, unit ≤ 60, city,
+  state `^[A-Z]{2}$`, ZIP 5 digits, lat/lng required, instructions ≤ 500,
+  `is_default`, `last_used_at`). RLS: owner only, and not for anonymous
+  (guest) sign-ins; no admin or vendor read, since the label is private.
+  Triggers: max **3** per customer (advisory lock against races); the
+  first is the default; setting a default clears the others (one-default
+  unique index); deleting the default promotes the most recently used;
+  `profile_id` can't change. Account deletion is a soft delete (§25), so a
+  `profiles` trigger deletes the addresses when status becomes `deleted`.
+- *App:* Account > **Saved addresses** (`app/(app)/saved-addresses.tsx`):
+  list with Default badge, Make default, Edit (name, unit, instructions),
+  Delete (asks first), Add (name + the cart's address form + street check
+  + optional "Make this my default"). The street can't be edited in place
+  (delete and re-add) so every saved address passed the §58 street check.
+- *Cart:* `AddressFields` shows saved addresses above the form, most
+  recently used first (`orderSavedAddresses`); an empty form starts with
+  the default; picking one needs no new lookup (stored coordinates).
+  After confirming a new address: "Save this address for next time" with
+  a name. Checkout (single and bundle) sets `last_used_at` for the saved
+  address used (`markSavedAddressUsed`, best-effort). `AddressUI` gained
+  `savedAddressId`, cleared when street/city/state/ZIP is edited.
+- *Tested:* PGlite 21 checks (limit, defaults, promotion, owner-only
+  read/write, guest and anon refused, checks on state/ZIP/label, cleanup on
+  account deletion); mobile tests 70 (3 new); typecheck, lint, Android
+  bundle export. Not seen on a phone yet.
+- **Order (founder's OK):** apply 0088, merge, regenerate `database.ts`
+  (hand-edited here). Older builds never touch the table.

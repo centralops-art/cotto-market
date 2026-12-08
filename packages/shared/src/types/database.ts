@@ -173,6 +173,69 @@ export type Database = {
           },
         ]
       }
+      customer_addresses: {
+        Row: {
+          city: string
+          created_at: string
+          id: string
+          instructions: string | null
+          is_default: boolean
+          label: string
+          last_used_at: string | null
+          lat: number
+          line1: string
+          line2: string | null
+          lng: number
+          profile_id: string
+          state: string
+          updated_at: string
+          zip: string
+        }
+        ComputedFields: never
+        Insert: {
+          city: string
+          created_at?: string
+          id?: string
+          instructions?: string | null
+          is_default?: boolean
+          label: string
+          last_used_at?: string | null
+          lat: number
+          line1: string
+          line2?: string | null
+          lng: number
+          profile_id?: string
+          state: string
+          updated_at?: string
+          zip: string
+        }
+        Update: {
+          city?: string
+          created_at?: string
+          id?: string
+          instructions?: string | null
+          is_default?: boolean
+          label?: string
+          last_used_at?: string | null
+          lat?: number
+          line1?: string
+          line2?: string | null
+          lng?: number
+          profile_id?: string
+          state?: string
+          updated_at?: string
+          zip?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_addresses_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       delivery_bundle_claims: {
         Row: {
           claimed_at: string
