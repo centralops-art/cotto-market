@@ -2,6 +2,7 @@
 
 import { effectiveShowAddress } from "@cotto/shared";
 import { AddressSection } from "@/features/storefront/address-section";
+import { FoodTagsSection } from "@/features/storefront/food-tags-section";
 import { HeaderBasicsSection } from "@/features/storefront/header-basics-section";
 import { HoursSection } from "@/features/storefront/hours-section";
 import { SocialLinksSection } from "@/features/storefront/social-links-section";
@@ -14,6 +15,7 @@ import { useKitchen } from "@/lib/use-kitchen";
 const JUMP = [
   ["header", "Header"],
   ["types", "Vendor type"],
+  ["food-tags", "Food tags"],
   ["social", "Social media"],
   ["hours", "Hours"],
   ["preorder-hours", "Preorder hours"],
@@ -64,6 +66,8 @@ export default function StorefrontPage() {
             .catch(() => {});
         }}
       />
+
+      <FoodTagsSection value={kitchen.food_tags ?? []} onSave={async (tags) => patchKitchen({ food_tags: tags })} />
 
       <SocialLinksSection value={kitchen.social_links} onSave={async (links) => patchKitchen({ social_links: links })} />
 

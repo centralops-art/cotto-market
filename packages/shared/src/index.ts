@@ -15,4 +15,6 @@ export * from "./phone";
 export * from "./discord";
 export * from "./delivery-address";
 export * from "./geocode";
+export * from "./food-tags";
+export * from "./sha256";
 export type { Database, Json } from "./types/database";

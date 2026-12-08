@@ -9,6 +9,7 @@ import { useVendor } from "../../../src/lib/use-vendor";
 import { SocialLinksRow } from "../../../src/components/social-links-row";
 import { KitchenAddress } from "../../../src/components/kitchen-address";
 import { TopBarButton } from "../../../src/components/top-bar-button";
+import { FoodTagChips } from "../../../src/components/food-tag-chips";
 
 export default function StorefrontPreview() {
   const router = useRouter();
@@ -81,6 +82,7 @@ export default function StorefrontPreview() {
           {vendor.storefront_name}
         </Text>
         {vendor.tagline && <Text style={{ color: colors.textMuted, fontStyle: "italic" }}>{vendor.tagline}</Text>}
+        <FoodTagChips tags={vendor.food_tags} backgroundColor={colors.surface} textColor={colors.surfaceTextMuted} />
         {/* What customers see: the address only if the cook shows it (§58 group 7). */}
         {vendor.address_line1 && effectiveShowAddress(vendor.show_address, vendor.vendor_types) && (
           <KitchenAddress

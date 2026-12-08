@@ -15,6 +15,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Share, Text, View } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../../../src/lib/supabase";
 import { PUBLIC_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
+import { FoodTagChips } from "../../../src/components/food-tag-chips";
 import { useAuth } from "../../../src/lib/auth-context";
 import { CartButton } from "../../../src/components/cart-button";
 import { ReviewList } from "../../../src/components/review-list";
@@ -187,6 +188,7 @@ export default function VendorProfile() {
           {vendor.storefront_name}
         </Text>
         {vendor.tagline && <Text style={{ color: colors.textMuted, fontStyle: "italic" }}>{vendor.tagline}</Text>}
+        <FoodTagChips tags={vendor.food_tags} backgroundColor={colors.surface} textColor={colors.surfaceTextMuted} />
         {addressQuery.data && <KitchenAddress address={addressQuery.data} accent={accent} textColor={colors.textMuted} />}
         <SocialLinksRow value={vendor.social_links} accent={accent} borderColor={colors.border} />
       </View>

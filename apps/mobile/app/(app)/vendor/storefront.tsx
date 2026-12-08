@@ -6,6 +6,7 @@ import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scro
 import { supabase } from "../../../src/lib/supabase";
 import { useVendor } from "../../../src/lib/use-vendor";
 import { AddressSection } from "../../../src/features/storefront-editor/address-section";
+import { FoodTagsSection } from "../../../src/features/storefront-editor/food-tags-section";
 import { HeaderBasicsSection } from "../../../src/features/storefront-editor/header-basics-section";
 import { HoursSection } from "../../../src/features/storefront-editor/hours-section";
 import { SocialLinksSection } from "../../../src/features/storefront-editor/social-links-section";
@@ -60,6 +61,8 @@ export default function StorefrontEditor() {
               .catch(() => {});
           }}
         />
+
+        <FoodTagsSection value={vendor.food_tags ?? []} onSave={async (tags) => patchVendor({ food_tags: tags })} />
 
         <SocialLinksSection
           value={vendor.social_links}
