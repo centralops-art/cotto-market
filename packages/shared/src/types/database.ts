@@ -1668,6 +1668,7 @@ export type Database = {
           deleted_at: string | null
           description: string | null
           email: string | null
+          food_tags: string[]
           free_trial_ends_at: string | null
           header_image_url: string | null
           hours: NonNullable<Json>
@@ -1717,6 +1718,7 @@ export type Database = {
           deleted_at?: string | null
           description?: string | null
           email?: string | null
+          food_tags?: string[]
           free_trial_ends_at?: string | null
           header_image_url?: string | null
           hours?: NonNullable<Json>
@@ -1765,6 +1767,7 @@ export type Database = {
           deleted_at?: string | null
           description?: string | null
           email?: string | null
+          food_tags?: string[]
           free_trial_ends_at?: string | null
           header_image_url?: string | null
           hours?: NonNullable<Json>
@@ -1994,6 +1997,7 @@ export type Database = {
           deleted_at: string | null
           description: string | null
           email: string | null
+          food_tags: string[]
           free_trial_ends_at: string | null
           header_image_url: string | null
           hours: NonNullable<Json>

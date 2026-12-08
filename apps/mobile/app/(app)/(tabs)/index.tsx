@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CottageFoodDisclaimerModal, useCottageFoodDisclaimer } from "../../../src/components/cottage-food-disclaimer-modal";
 import { CottoLogo } from "../../../src/components/cotto-logo";
+import { FoodTagChips } from "../../../src/components/food-tag-chips";
 import { supabase } from "../../../src/lib/supabase";
 import { BROWSE_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
 import { useDistanceLocation } from "../../../src/features/browse/use-distance-location";
@@ -236,6 +237,7 @@ export default function Browse() {
                     </View>
                   )}
                   {vendor.tagline && <Text className="text-sm italic text-white/60">{vendor.tagline}</Text>}
+                  <FoodTagChips tags={vendor.food_tags} max={5} backgroundColor="rgba(217,106,62,0.2)" textColor="#F0A27F" />
                 </View>
               </Pressable>
             ))}

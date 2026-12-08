@@ -6516,3 +6516,45 @@ Founder's list, answers given 2026-12-07. One store build at the end
   the delivery fee (single delivery and bundles). Says "currently" because
   the split is locked at claim time (§3). Shows nothing if the regions
   disagree or the value is missing. 5 unit tests.
+
+**Group 1: PR #146 MERGED 2026-12-07.** Checked live: `/kitchen/` now
+redirects to `/kitchen` (200). App parts wait for the build.
+
+**Group 2 (food tags): migration 0087, PR open, NOT applied to hosted yet.**
+- *Data:* `vendors.food_tags text[] not null default '{}'`, readable by
+  anon/authenticated. Owners write it with their existing UPDATE.
+  Trigger `vendors_clean_food_tags` normalizes (trim, collapse spaces,
+  straight apostrophes, NFC), drops case-insensitive duplicates, and refuses
+  more than 10 tags, tags outside 2-20 characters, ASCII punctuation other
+  than `& ' . -`, tags with no letter, and blocked words. `search_tsv` was
+  rebuilt to include the tags (weight B), so Browse search finds "korean";
+  its select grant was re-added (dropping the column dropped it).
+- *Blocked words:* stored only as SHA-256 hashes (the repo is public), in
+  both the migration (`food_tag_is_blocked`) and
+  `packages/shared/src/food-tags.ts`; a test checks the two lists match.
+  Matched per word, after digit swaps (0→o, 1→i, 3→e, 4→a, 5→s, 7→t),
+  with repeated letters collapsed, without a final "s", and with the whole
+  tag's spaces removed. Whole-word only, so "Cocktails", "Hell's Kitchen",
+  "Sauerkraut", "Nigerian" are fine. The plain-text source list isn't in
+  the repo; to change it, hash the new words with `sha256Hex` and update
+  both lists in a new migration.
+- *Shared:* `food-tags.ts` (defaults in 8 groups, ~130 tags; rules;
+  `cleanFoodTags`, `foodTagProblem`, `canonicalFoodTag` which uses a
+  default's spelling and capitalizes an all-lowercase tag) and
+  `sha256.ts` (sync SHA-256; the kitchen site targets ES5, so no `/u`
+  regex literals or Set spreads in shared code).
+- *Editors:* "Food tags" section in the app's Edit Storefront (groups fold
+  open one at a time) and the kitchen website (all groups shown, "Food
+  tags" in the jump list). Not in vendor signup: tags can be added once
+  approved, before publishing.
+- *Shown:* Browse cards (up to 5, then "+N"; restyled with cream cards in
+  group 3), the storefront and the cook's preview (`FoodTagChips`).
+  `PUBLIC_VENDOR_COLUMNS` now includes `food_tags`.
+- *Tested:* shared 164 tests (food tags 14, incl. sha256 vs node:crypto);
+  PGlite on a stub vendors table: 31 checks (limits, normalizing, blocked
+  forms, food words allowed, update path, search by tag, index, grants,
+  SQL/TS candidate parity on 123 tags). Kitchen website section clicked
+  through on a local page: blocked word refused, custom tag added, saved.
+- **Order (founder's OK):** apply 0087 to hosted **before** merging (the
+  kitchen website auto-deploys and saves `food_tags`), then merge, then
+  regenerate `database.ts` (hand-edited here).
