@@ -1,4 +1,8 @@
 const MAX_SIZE = 10;
+/** Tablets, unfolded foldables and phones on their side (§63 group 7): the
+ * tabs are wide, so the labels may grow a little. */
+const WIDE_SCREEN = 600;
+const MAX_SIZE_WIDE = 13;
 const MIN_SIZE = 7.5;
 
 // "Deliveries", the longest label, is about 5.5x its font size wide in bold;
@@ -10,5 +14,6 @@ const SIZE_PER_TAB_WIDTH = 0.175;
  * so a cook who also delivers gets seven tabs of about 46pt each. */
 export function tabLabelSize(screenWidth: number, visibleTabs: number): number {
   const size = (screenWidth / Math.max(visibleTabs, 1)) * SIZE_PER_TAB_WIDTH;
-  return Math.round(Math.min(MAX_SIZE, Math.max(MIN_SIZE, size)) * 10) / 10;
+  const max = screenWidth >= WIDE_SCREEN ? MAX_SIZE_WIDE : MAX_SIZE;
+  return Math.round(Math.min(max, Math.max(MIN_SIZE, size)) * 10) / 10;
 }

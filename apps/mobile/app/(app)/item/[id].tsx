@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../../../src/lib/supabase";
 import { useAuth } from "../../../src/lib/auth-context";
 import { addToCart, useInvalidateCart, useOpenCart } from "../../../src/lib/use-cart";
@@ -23,7 +24,13 @@ export default function ItemDetail() {
   const router = useRouter();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const sideInsets = useSafeAreaInsets();
+  // One photo per page: the screen minus the side padding a phone on its
+  // side gets (§63 group 7); shorter on a sideways phone so the name and
+  // price still show.
+  const photoWidth = screenWidth - sideInsets.left - sideInsets.right;
+  const photoHeight = Math.min(256, Math.round(screenHeight * 0.45));
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   // Choices (§63 group 5); null until the customer changes one = the dish's defaults.
@@ -165,7 +172,7 @@ export default function ItemDetail() {
       {item.image_urls.length > 0 && (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} className="mt-4">
           {item.image_urls.map((url) => (
-            <Image key={url} source={{ uri: url }} className="h-64" style={{ width: screenWidth }} resizeMode="cover" />
+            <Image key={url} source={{ uri: url }} style={{ width: photoWidth, height: photoHeight }} resizeMode="cover" />
           ))}
         </ScrollView>
       )}

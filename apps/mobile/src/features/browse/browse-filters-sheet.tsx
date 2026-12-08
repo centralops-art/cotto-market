@@ -2,6 +2,7 @@ import { VENDOR_TYPE_LABELS, type VendorType } from "@cotto/shared";
 import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ALL_ORIENTATIONS } from "../../lib/side-insets";
 import type { FoodTypeOption } from "./food-type-filter";
 import {
   setLocationLevel,
@@ -69,9 +70,18 @@ export function BrowseFiltersSheet(props: Props) {
   const hiddenFood = matchingFood.length - shownFood.length;
 
   return (
-    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
+    <Modal
+      visible={props.visible}
+      transparent
+      animationType="slide"
+      supportedOrientations={[...ALL_ORIENTATIONS]}
+      onRequestClose={props.onClose}
+    >
       <Pressable className="flex-1 bg-black/60" accessibilityLabel="Close filters" onPress={props.onClose} />
-      <View className="max-h-[85%] rounded-t-2xl bg-cotto-dark" style={{ paddingBottom: insets.bottom + 12 }}>
+      <View
+        className="max-h-[85%] rounded-t-2xl bg-cotto-dark"
+        style={{ paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }}
+      >
         <View className="flex-row items-center justify-between border-b border-white/10 px-6 py-4">
           <Text className="text-lg font-bold text-white">Filters</Text>
           <Pressable accessibilityRole="button" hitSlop={8} onPress={props.onClearAll}>

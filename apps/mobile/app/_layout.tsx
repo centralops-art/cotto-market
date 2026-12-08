@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from "../src/lib/auth-context";
 import { AppErrorBoundary } from "../src/components/error-boundary";
 import { SPLASH_MIN_MS, SplashLogo } from "../src/components/splash-logo";
 import { Sentry } from "../src/lib/sentry";
+import { useSideInsets } from "../src/lib/side-insets";
 
 import { STRIPE_MERCHANT_IDENTIFIER, STRIPE_PUBLISHABLE_KEY } from "../src/lib/stripe-config";
 
@@ -20,6 +21,7 @@ function RootNavigation() {
   const { session, profile, loading, isPasswordRecovery } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const sideInsets = useSideInsets();
   // Keep the logo up for SPLASH_MIN_MS on every cold start, then route.
   const [splashDone, setSplashDone] = useState(false);
   useEffect(() => {
@@ -57,7 +59,16 @@ function RootNavigation() {
   // the Stack opens on app/index.tsx, the same logo, until splashDone.
   if (loading) return <SplashLogo />;
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  // (app) pads its own screens (its tab bar must stay edge to edge); sign-in
+  // and the opening logo get the side padding here (§63 group 7).
+  return (
+    <Stack
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        contentStyle: route.name === "(app)" ? undefined : sideInsets,
+      })}
+    />
+  );
 }
 
 function RootLayout() {

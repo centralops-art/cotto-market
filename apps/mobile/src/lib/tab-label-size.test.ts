@@ -11,6 +11,12 @@ describe("tabLabelSize", () => {
     expect(tabLabelSize(320, 7)).toBe(8);
   });
 
+  it("grows a little on wide screens (tablet, unfolded, landscape)", () => {
+    expect(tabLabelSize(844, 5)).toBe(13);
+    expect(tabLabelSize(673, 7)).toBe(13);
+    expect(tabLabelSize(599, 5)).toBe(10);
+  });
+
   it("never goes below the minimum", () => {
     expect(tabLabelSize(240, 7)).toBe(7.5);
   });
