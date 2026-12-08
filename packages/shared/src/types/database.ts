@@ -589,6 +589,28 @@ export type Database = {
           },
         ]
       }
+      delivery_job_alerts: {
+        Row: {
+          created_at: string
+          delivery_cycle: number
+          job_id: string
+          job_kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_cycle: number
+          job_id: string
+          job_kind: string
+        }
+        Update: {
+          created_at?: string
+          delivery_cycle?: number
+          job_id?: string
+          job_kind?: string
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           created_at: string
@@ -814,6 +836,7 @@ export type Database = {
           updated_at: string
           waitlist: string
         }
+        ComputedFields: never
         Insert: {
           delivery_jobs?: string
           messages?: string
@@ -832,7 +855,15 @@ export type Database = {
           updated_at?: string
           waitlist?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notification_settings_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       order_items: {
         Row: {
@@ -1095,6 +1126,7 @@ export type Database = {
           profile_id: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1111,7 +1143,15 @@ export type Database = {
           profile_id?: string
           token?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       regions: {
         Row: {
@@ -2009,6 +2049,14 @@ export type Database = {
         Args: { p_region_id: string; p_zip_codes: string[] }
         Returns: undefined
       }
+      alert_delivery_job_bundle: {
+        Args: { p_bundle_id: string }
+        Returns: undefined
+      }
+      alert_delivery_job_suborder: {
+        Args: { p_suborder_id: string }
+        Returns: undefined
+      }
       approved_team_driver_name: {
         Args: { p_team_member_id: string; p_vendor_id: string }
         Returns: string
@@ -2241,6 +2289,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      register_push_token: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
+      }
       release_delivery_bundle_claim: {
         Args: { p_bundle_id: string; reason: string }
         Returns: {
@@ -2267,10 +2319,6 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
-      }
-      register_push_token: {
-        Args: { p_platform: string; p_token: string }
-        Returns: undefined
       }
       release_delivery_claim: {
         Args: { reason: string; so_id: string }
@@ -2315,6 +2363,7 @@ export type Database = {
           problem: string
         }[]
       }
+      request_push: { Args: { body: Json }; Returns: undefined }
       resolve_menu_customization: {
         Args: { allow_note: boolean; groups: Json; input: Json }
         Returns: Json
