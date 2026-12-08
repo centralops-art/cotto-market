@@ -1,6 +1,7 @@
 // Per-kitchen checkout pieces shared by bundle quote and bundle checkout
 // (HANDOFF.md §40 step 4). The same checks checkout-create-payment-intent does
-// for a single kitchen: prices come from menu_items only, the kitchen must be
+// for a single kitchen: prices are re-derived by the database from menu_items
+// and the dish's options (repriceCart), the kitchen must be
 // active and able to take Direct charges, and Stripe is re-read for
 // charges_enabled.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
@@ -12,6 +13,8 @@ export interface KitchenItem {
   quantity: number;
   unit_price_cents: number;
   name: string;
+  /** The picks as the database resolved them (0089); copied to order_items. */
+  customization: Record<string, unknown>;
 }
 
 export interface Kitchen {
@@ -32,21 +35,51 @@ export class CheckoutError extends Error {
   }
 }
 
-/** Cart items for one kitchen, read through the caller's own client (RLS: own cart). */
-export function kitchenItemsFromCart(rawCartItems: unknown[], vendorId: string): KitchenItem[] {
-  const kitchenItems = rawCartItems.filter(
-    (item) => ((item as { menu_items: { vendor_id: string } | null }).menu_items)?.vendor_id === vendorId
-  ) as { menu_item_id: string; quantity: number; menu_items: Record<string, unknown> | null }[];
+/** Cart line columns checkout reads, after repriceCart. */
+export const CART_LINE_SELECT =
+  "id, menu_item_id, quantity, unit_price_cents, customization, menu_items(name, vendor_id, is_available, is_sold_out, deleted_at)";
+
+interface CartLine {
+  id: string;
+  menu_item_id: string;
+  quantity: number;
+  unit_price_cents: number;
+  customization: Record<string, unknown> | null;
+  menu_items: { name: string; vendor_id: string; is_available: boolean; is_sold_out: boolean; deleted_at: string | null } | null;
+}
+
+/**
+ * Re-prices the cart against the live menu (0089 reprice_cart), through the
+ * caller's own client (RLS: own cart). Afterwards each line's unit_price_cents
+ * is the dish price plus its option upcharges, set by the database's 0022/0089
+ * trigger -- a client can't set it. Returns the lines whose choices no longer
+ * work, with the reason.
+ */
+export async function repriceCart(supabase: SupabaseClient, cartId: string): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc("reprice_cart", { p_cart_id: cartId });
+  if (error) throw error;
+  return new Map(((data ?? []) as { cart_item_id: string; problem: string }[]).map((r) => [r.cart_item_id, r.problem]));
+}
+
+/** Cart items for one kitchen, read through the caller's own client (RLS: own
+ * cart) after repriceCart. */
+export function kitchenItemsFromCart(rawCartItems: unknown[], vendorId: string, problems: Map<string, string>): KitchenItem[] {
+  const kitchenItems = (rawCartItems as CartLine[]).filter((item) => item.menu_items?.vendor_id === vendorId);
   for (const item of kitchenItems) {
-    const mi = item.menu_items as { is_available: boolean; is_sold_out: boolean; deleted_at: string | null } | null;
+    const mi = item.menu_items;
     if (!mi || mi.deleted_at || !mi.is_available || mi.is_sold_out) {
       throw new CheckoutError("One of the items in your cart is no longer available. Please remove it and try again.", 409);
     }
+    const problem = problems.get(item.id);
+    if (problem) throw new CheckoutError(`${mi.name}: ${problem}`, 409, "choices_changed");
   }
-  return kitchenItems.map((item) => {
-    const mi = item.menu_items as unknown as { name: string; price_cents: number };
-    return { menu_item_id: item.menu_item_id, quantity: item.quantity, unit_price_cents: mi.price_cents, name: mi.name };
-  });
+  return kitchenItems.map((item) => ({
+    menu_item_id: item.menu_item_id,
+    quantity: item.quantity,
+    unit_price_cents: item.unit_price_cents,
+    name: item.menu_items!.name,
+    customization: item.customization ?? {},
+  }));
 }
 
 export async function prepareKitchen(

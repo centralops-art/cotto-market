@@ -1,4 +1,4 @@
-import type { Allergen, Database } from "@cotto/shared";
+import type { Allergen, Database, Json } from "@cotto/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -113,6 +113,8 @@ export default function MenuBuilder() {
       price_cents: Math.round(Number(values.priceDollars) * 100),
       allergens: values.allergens,
       image_urls: values.imageUrls,
+      option_groups: values.optionGroups as unknown as Json,
+      allow_special_instructions: values.allowSpecialInstructions,
       sort_order: itemsInCategory.length,
     });
     if (error) throw error;
@@ -130,6 +132,8 @@ export default function MenuBuilder() {
         price_cents: Math.round(Number(values.priceDollars) * 100),
         allergens: values.allergens as Allergen[],
         image_urls: values.imageUrls,
+        option_groups: values.optionGroups as unknown as Json,
+        allow_special_instructions: values.allowSpecialInstructions,
       })
       .eq("id", item.id);
     if (error) throw error;

@@ -6463,7 +6463,7 @@ Vercel project `cotto-web` is now connected to GitHub (below).
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
 
-## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; group 1 in PR)
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-4 done, group 5 in PR)
 
 Founder's list, answers given 2026-12-07. One store build at the end
 (test build only, same rule as §59). Groups, each its own PR:
@@ -6622,6 +6622,79 @@ redirects to `/kitchen` (200). App parts wait for the build.
   200. PR #150 merged. Regenerated `database.ts` was identical to the
   hand edit, so no types PR.
 
-**Next: group 5 (item customizations).** Biggest group: option groups on
-menu items, server-side pricing (0022's price trigger and the checkout
-functions), old builds blocked from items with a required option.
+**Group 5 (item customizations): migration 0089 + 7 functions, PR open,
+NOT applied or deployed yet.** Founder's answers 2026-12-07: condiment
+amounts None/Lite/Regular/Extra as a per-group setting, and Extra may cost
+more; no quantities per choice ("Double patty" is its own choice); a
+140-character special-instructions note per dish that the kitchen can turn
+off; editing in the app and on the kitchen website, folded away so it
+doesn't take over the screen; choices shown on the cart, kitchen order,
+tracking, receipt email and admin, **not on driver screens** (drivers see
+item names only); templates as below, steak and burger doneness merged
+into "Protein doneness".
+- *Data (0089):* `menu_items.option_groups` (jsonb list, default `[]`)
+  and `allow_special_instructions` (default true). A group: `id`, `name`
+  (≤ 40), `amounts` (Lite/Regular/Extra per picked choice), `min` (1+ =
+  required), `max` (null = any), `options` (≤ 20: `id`, `name` ≤ 40,
+  `price_cents` 0-10000, `extra_price_cents` for amounts groups,
+  `is_default`). Up to 12 groups. `menu_option_groups_problem()` checks
+  every write (trigger); `optionGroupsProblem` in
+  `packages/shared/src/menu-options.ts` is the same check for the editors.
+- *Pricing:* `cart_items.customization` holds the picks
+  (`{v: 1, groups: {groupId: [{option_id, level?}]}, note?}`). The 0022
+  trigger now calls `resolve_menu_customization()`: checks the picks
+  against the live dish, stores names and upcharges (`lines`,
+  `upcharge_cents`) and sets `unit_price_cents` = dish price + upcharges,
+  so a client still can't set a price. A default the customer removes in an
+  amounts group is kept as "No ketchup" for the kitchen. Checkout calls
+  `reprice_cart(cart)` first (re-runs the trigger per line; lines whose
+  choices no longer work come back with the reason, 409
+  `choices_changed`), then charges the cart lines' prices and copies
+  `customization` to `order_items`. `resolveCustomization` (TS) mirrors
+  the SQL for the live price on the dish screen.
+- *Old builds (answer 11):* they send `customization {}`. Dishes without a
+  required group work as before (defaults apply). A dish with a required
+  group refuses the add (and the checkout) with "This dish has choices to
+  make. Please update the Cotto app to order it." No checkoutVersion bump
+  needed: the database does the blocking.
+- *Templates* (`OPTION_TEMPLATES`, upcharges start free): Sauces &
+  toppings: Condiments, Condiment amount, Dressings, Cheese. Cooking:
+  Protein doneness, Eggs, Spice level. Sides & add-ons: Bread / bun, Sides,
+  Add protein, Drink options. Changes: Size, Remove ingredients, Dietary
+  swaps.
+- *App:* menu builder `ItemForm` has a folded "Choices & extras" section
+  (`menu-builder/options-editor.tsx`): each group folds, template picker
+  by category, required switch, most-picks stepper, amounts switch,
+  per-choice upcharge (and Extra cost), ★ default, reorder, and the note
+  switch. Dish screen: `item-options/option-picker.tsx` (required groups
+  open, optional folded showing picks; radio/checkbox or None/Lite/
+  Regular/Extra; note box with counter); "Add to cart · $total"; disabled
+  with the reason until required picks are made. `addToCart` merges only
+  identical picks + note (`customizationKey`). `CustomizationLines`
+  under each dish on cart, kitchen order (larger) and tracking. Cart
+  quantity changes now show the database's message if they fail.
+- *Kitchen website:* `features/menu/options-section.tsx` in the dish form,
+  same rules, folded the same way.
+- *Admin:* order detail lists choices under each item.
+- *Emails:* the order confirmation (customer) and new-order email
+  (kitchen) now list each dish with its choices
+  (`_shared/order-item-text.ts`).
+- *Drivers:* unchanged on purpose: driver screens and dispatch texts read
+  only name and quantity.
+- *Tested:* shared cases file `menu-options-cases.json` run through both
+  the TS and the SQL (PGlite, 66 checks incl. cart trigger, reprice, RLS,
+  anon refused); shared tests 206; all typecheck, lint, tests; Android
+  bundle export; kitchen website editor checked in the browser preview.
+  Edge functions parse-checked only (no Deno here). Not seen on a phone or
+  paid end to end yet.
+- **Order (founder's OK) matters:** 1) apply 0089 (`db push`); 2) deploy
+  right after: `checkout-create-payment-intent`, `checkout-create-bundle`,
+  `checkout-quote-bundle`, `checkout-complete`,
+  `cron-direct-checkout-cleanup`, and `stripe-webhook` +
+  `stripe-connect-webhook` **with `--no-verify-jwt`** (old functions
+  would charge the dish price without upcharges and drop the choices);
+  3) merge (the kitchen website's editor goes live on merge); 4) regenerate
+  `database.ts` (hand-edited here). Until a kitchen adds choices nothing
+  changes for anyone.
+
+**Next: group 6 (notifications).**

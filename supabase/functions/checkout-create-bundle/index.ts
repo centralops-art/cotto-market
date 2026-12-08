@@ -27,11 +27,13 @@ import {
 } from "../_shared/bundle-pricing.ts";
 import {
   calculateFoodTax,
+  CART_LINE_SELECT,
   CheckoutError,
   type DeliveryAddress,
   getOrCreatePlatformCustomer,
   kitchenItemsFromCart,
   prepareKitchen,
+  repriceCart,
   validAddress,
 } from "../_shared/checkout-kitchen.ts";
 import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
@@ -94,11 +96,13 @@ Deno.serve(async (req) => {
     const stale = await clearStaleCheckouts(service, stripe, cartId);
     if (stale) return json({ error: stale.error }, stale.status);
 
-    // Prices come from menu_items only (never cart_items), via the caller's
-    // own client so RLS limits it to their cart.
+    // Line prices are set by the database (dish + option upcharges, 0089) and
+    // re-derived from the live menu by repriceCart, via the caller's own
+    // client so RLS limits it to their cart.
+    const problems = await repriceCart(supabase, cartId);
     const { data: rawCartItems, error: itemsError } = await supabase
       .from("cart_items")
-      .select("id, menu_item_id, quantity, menu_items(name, price_cents, vendor_id, is_available, is_sold_out, deleted_at)")
+      .select(CART_LINE_SELECT)
       .eq("cart_id", cartId);
     if (itemsError) throw itemsError;
 
@@ -125,7 +129,7 @@ Deno.serve(async (req) => {
 
     const kitchens = await Promise.all(
       ids.map((id) =>
-        prepareKitchen(service, stripe, id, kitchenItemsFromCart(rawCartItems ?? [], id), Number(settings.default_platform_fee_pct), region.id)
+        prepareKitchen(service, stripe, id, kitchenItemsFromCart(rawCartItems ?? [], id, problems), Number(settings.default_platform_fee_pct), region.id)
       )
     );
 
@@ -268,6 +272,7 @@ Deno.serve(async (req) => {
           name_snapshot: item.name,
           unit_price_cents: item.unit_price_cents,
           quantity: item.quantity,
+          customization: item.customization,
         }))
       );
       if (orderItemsError) throw orderItemsError;

@@ -1,3 +1,4 @@
+import { customizationKey, type CustomizationInput, type Json } from "@cotto/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { supabase } from "./supabase";
@@ -88,21 +89,27 @@ export function useCartItemCount(cartId: string | undefined) {
   });
 }
 
-/** Adds a menu item to the cart, incrementing quantity if it's already there. */
+/**
+ * Adds a dish to the cart. The same dish with the same choices and note adds
+ * to that line's quantity; different choices get their own line (§63 group 5).
+ * The database checks the choices and sets the price (0089); its message
+ * comes back as the thrown error.
+ */
 export async function addToCart(
   cartId: string,
   vendorId: string,
   menuItemId: string,
-  unitPriceCents: number,
-  quantity: number
+  quantity: number,
+  customization: CustomizationInput
 ) {
-  const { data: existing, error: findError } = await supabase
+  const { data: lines, error: findError } = await supabase
     .from("cart_items")
-    .select("id, quantity")
+    .select("id, quantity, customization")
     .eq("cart_id", cartId)
-    .eq("menu_item_id", menuItemId)
-    .maybeSingle();
+    .eq("menu_item_id", menuItemId);
   if (findError) throw findError;
+  const key = customizationKey(customization);
+  const existing = (lines ?? []).find((l) => customizationKey(l.customization) === key);
 
   if (existing) {
     const { error } = await supabase
@@ -115,8 +122,10 @@ export async function addToCart(
       cart_id: cartId,
       vendor_id: vendorId,
       menu_item_id: menuItemId,
-      unit_price_cents: unitPriceCents,
+      // Set by the database from the menu and the choices.
+      unit_price_cents: 0,
       quantity,
+      customization: customization as unknown as NonNullable<Json>,
     });
     if (error) throw error;
   }

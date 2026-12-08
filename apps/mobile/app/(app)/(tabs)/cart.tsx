@@ -2,7 +2,7 @@ import { formatCents, generateDeliveryWindows, generatePickupSlots, weekHoursSch
 import { useMutation } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useKeyboardAwareScroll } from "../../../src/lib/use-keyboard-aware-scroll";
 import { supabase } from "../../../src/lib/supabase";
 import { invokeFunction } from "../../../src/lib/invoke-function";
@@ -15,6 +15,7 @@ import { CartMap } from "../../../src/features/cart/cart-map";
 import { DeliveryTimePicker, type DeliveryTimeUI } from "../../../src/features/cart/delivery-time-picker";
 import { addDaysYMD, DAY_LABELS, formatClock, formatDayClock, todayYMD, zoneNote } from "../../../src/features/cart/time";
 import { useBundleQuote, type QuotedBundle } from "../../../src/features/cart/use-bundle-quote";
+import { CustomizationLines } from "../../../src/components/customization-lines";
 
 interface FulfillmentUI {
   type: "pickup" | "delivery";
@@ -149,7 +150,12 @@ export default function Cart() {
 
   async function updateQuantity(itemId: string, quantity: number) {
     if (quantity <= 0) await supabase.from("cart_items").delete().eq("id", itemId);
-    else await supabase.from("cart_items").update({ quantity }).eq("id", itemId);
+    else {
+      // The database re-checks the dish's choices on every change (0089): if
+      // the kitchen changed them since, say so instead of failing silently.
+      const { error } = await supabase.from("cart_items").update({ quantity }).eq("id", itemId);
+      if (error) Alert.alert("Couldn't change the quantity", error.message);
+    }
     invalidateCart();
   }
 
@@ -265,6 +271,7 @@ export default function Cart() {
               squeezed the name to a few letters per line on iPhone
               (HANDOFF.md §48 A, §58 group 3). */}
           <Text className="text-white">{menuItem.name}</Text>
+          <CustomizationLines customization={item.customization} />
           <View className="flex-row items-center justify-end gap-3">
             <Pressable
               onPress={() => updateQuantity(item.id, item.quantity - 1)}

@@ -10,6 +10,7 @@ import { MessageThread } from "../../../src/components/message-thread";
 import { formatReadyBy } from "../../../src/lib/ready-by";
 import { formatDateTime } from "../../../src/features/cart/time";
 import { TopBarButton } from "../../../src/components/top-bar-button";
+import { CustomizationLines } from "../../../src/components/customization-lines";
 
 const NEXT_ACTION: Record<string, { newStatus: string; label: string } | undefined> = {
   received: { newStatus: "confirmed", label: "Confirm order" },
@@ -79,7 +80,13 @@ export default function KitchenSuborderDetail() {
   }
 
   const suborder = suborderQuery.data;
-  const items = (suborder.order_items ?? []) as unknown as { id: string; name_snapshot: string; quantity: number; unit_price_cents: number }[];
+  const items = (suborder.order_items ?? []) as unknown as {
+    id: string;
+    name_snapshot: string;
+    quantity: number;
+    unit_price_cents: number;
+    customization: unknown;
+  }[];
   const nextAction = NEXT_ACTION[suborder.status];
   const canMarkReadyComplete = suborder.status === "ready" && suborder.fulfillment === "pickup";
   const canCancel = ["received", "confirmed", "preparing"].includes(suborder.status);
@@ -127,11 +134,14 @@ export default function KitchenSuborderDetail() {
       <View className="gap-2 rounded-lg bg-white/5 p-4">
         <Text className="font-semibold text-white">Items</Text>
         {items.map((item) => (
-          <View key={item.id} className="flex-row justify-between gap-3">
-            <Text className="flex-1 text-white/80">
-              {item.quantity}x {item.name_snapshot}
-            </Text>
-            <Text className="text-white/60">${((item.unit_price_cents * item.quantity) / 100).toFixed(2)}</Text>
+          <View key={item.id} className="gap-1">
+            <View className="flex-row justify-between gap-3">
+              <Text className="flex-1 text-white/80">
+                {item.quantity}x {item.name_snapshot}
+              </Text>
+              <Text className="text-white/60">${((item.unit_price_cents * item.quantity) / 100).toFixed(2)}</Text>
+            </View>
+            <CustomizationLines customization={item.customization} prominent />
           </View>
         ))}
       </View>

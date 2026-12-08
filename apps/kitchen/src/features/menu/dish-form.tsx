@@ -1,11 +1,21 @@
 "use client";
 
-import { ALLERGEN_LABELS, ALLERGENS, menuItemSchema, type Allergen, type Database } from "@cotto/shared";
+import {
+  ALLERGEN_LABELS,
+  ALLERGENS,
+  menuItemSchema,
+  optionGroupsProblem,
+  readOptionGroups,
+  type Allergen,
+  type Database,
+  type MenuOptionGroup,
+} from "@cotto/shared";
 import { useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Chip, errorMessage, Field, inputClass } from "@/components/form";
 import { centsToPriceInput, parsePriceToCents } from "@/lib/price";
 import { uploadVendorImage } from "@/lib/upload";
+import { OptionsSection } from "./options-section";
 
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
 type MenuCategory = Database["public"]["Tables"]["menu_categories"]["Row"];
@@ -20,6 +30,8 @@ export interface DishValues {
   allergens: Allergen[];
   imageUrls: string[];
   categoryId: string | null;
+  optionGroups: MenuOptionGroup[];
+  allowSpecialInstructions: boolean;
 }
 
 interface Props {
@@ -45,6 +57,8 @@ export function DishForm({ vendorId, categories, categoryId: initialCategory, ex
   );
   const [imageUrls, setImageUrls] = useState<string[]>(existing?.image_urls ?? []);
   const [categoryId, setCategoryId] = useState<string | null>(initialCategory);
+  const [optionGroups, setOptionGroups] = useState<MenuOptionGroup[]>(() => readOptionGroups(existing?.option_groups));
+  const [allowNote, setAllowNote] = useState(existing?.allow_special_instructions ?? true);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +104,17 @@ export function DishForm({ vendorId, categories, categoryId: initialCategory, ex
       setError(parsed.error.issues[0]?.message ?? "Check the dish details.");
       return;
     }
+    // Trim names first, so stray spaces never block a save.
+    const cleanGroups = optionGroups.map((g) => ({
+      ...g,
+      name: g.name.trim(),
+      options: g.options.map((o) => ({ ...o, name: o.name.trim() })),
+    }));
+    const optionsProblem = optionGroupsProblem(cleanGroups);
+    if (optionsProblem) {
+      setError(optionsProblem);
+      return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -100,6 +125,8 @@ export function DishForm({ vendorId, categories, categoryId: initialCategory, ex
         allergens: parsed.data.allergens,
         imageUrls,
         categoryId,
+        optionGroups: cleanGroups,
+        allowSpecialInstructions: allowNote,
       });
     } catch (err) {
       setError(errorMessage(err));
@@ -191,6 +218,8 @@ export function DishForm({ vendorId, categories, categoryId: initialCategory, ex
           </select>
         </Field>
       )}
+
+      <OptionsSection groups={optionGroups} onChange={setOptionGroups} allowNote={allowNote} onAllowNoteChange={setAllowNote} />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

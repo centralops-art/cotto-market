@@ -1,6 +1,6 @@
 "use client";
 
-import type { Database } from "@cotto/shared";
+import type { Database, Json } from "@cotto/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -125,6 +125,8 @@ export default function MenuPage() {
               price_cents: v.priceCents,
               allergens: v.allergens,
               image_urls: v.imageUrls,
+              option_groups: v.optionGroups as unknown as Json,
+              allow_special_instructions: v.allowSpecialInstructions,
               sort_order: inCategory,
             })
           );
@@ -151,6 +153,8 @@ export default function MenuPage() {
                 price_cents: v.priceCents,
                 allergens: v.allergens,
                 image_urls: v.imageUrls,
+                option_groups: v.optionGroups as unknown as Json,
+                allow_special_instructions: v.allowSpecialInstructions,
                 menu_category_id: v.categoryId,
               })
               .eq("id", item.id)

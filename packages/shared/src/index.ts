@@ -17,4 +17,5 @@ export * from "./delivery-address";
 export * from "./geocode";
 export * from "./food-tags";
 export * from "./sha256";
+export * from "./menu-options";
 export type { Database, Json } from "./types/database";

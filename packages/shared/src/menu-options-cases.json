@@ -1,0 +1,774 @@
+{
+  "_about": "Cases for resolveCustomization (menu-options.ts) and resolve_menu_customization (0089). Both must give the same result. 'error' is the exact message; otherwise 'upcharge' and 'summary'.",
+  "groups": {
+    "burger": [
+      {
+        "id": "size",
+        "name": "Size",
+        "amounts": false,
+        "min": 1,
+        "max": 1,
+        "options": [
+          {
+            "id": "sm",
+            "name": "Small",
+            "price_cents": 0
+          },
+          {
+            "id": "reg",
+            "name": "Regular",
+            "price_cents": 0,
+            "is_default": true
+          },
+          {
+            "id": "lg",
+            "name": "Large",
+            "price_cents": 250
+          }
+        ]
+      },
+      {
+        "id": "cond",
+        "name": "Condiments",
+        "amounts": true,
+        "min": 0,
+        "max": null,
+        "options": [
+          {
+            "id": "ketchup",
+            "name": "Ketchup",
+            "price_cents": 0,
+            "is_default": true
+          },
+          {
+            "id": "mustard",
+            "name": "Mustard",
+            "price_cents": 0,
+            "extra_price_cents": 0
+          },
+          {
+            "id": "aioli",
+            "name": "Garlic aioli",
+            "price_cents": 75,
+            "extra_price_cents": 50
+          }
+        ]
+      },
+      {
+        "id": "addons",
+        "name": "Add-ons",
+        "amounts": false,
+        "min": 0,
+        "max": 2,
+        "options": [
+          {
+            "id": "bacon",
+            "name": "Bacon",
+            "price_cents": 200
+          },
+          {
+            "id": "patty",
+            "name": "Double patty",
+            "price_cents": 350
+          },
+          {
+            "id": "egg",
+            "name": "Fried egg",
+            "price_cents": 150
+          }
+        ]
+      }
+    ],
+    "optional_only": [
+      {
+        "id": "side",
+        "name": "Side",
+        "amounts": false,
+        "min": 0,
+        "max": 1,
+        "options": [
+          {
+            "id": "fries",
+            "name": "Fries",
+            "price_cents": 0,
+            "is_default": true
+          },
+          {
+            "id": "salad",
+            "name": "Salad",
+            "price_cents": 100
+          }
+        ]
+      }
+    ],
+    "none": []
+  },
+  "cases": [
+    {
+      "name": "old build, no options",
+      "groups": "none",
+      "note": true,
+      "input": {},
+      "upcharge": 0,
+      "summary": []
+    },
+    {
+      "name": "old build, optional groups take defaults",
+      "groups": "optional_only",
+      "note": true,
+      "input": {},
+      "upcharge": 0,
+      "summary": [
+        "Side: Fries"
+      ]
+    },
+    {
+      "name": "old build blocked by a required group",
+      "groups": "burger",
+      "note": true,
+      "input": {},
+      "error": "This dish has choices to make. Please update the Cotto app to order it."
+    },
+    {
+      "name": "old build note ignored",
+      "groups": "none",
+      "note": false,
+      "input": {
+        "note": "hi"
+      },
+      "upcharge": 0,
+      "summary": []
+    },
+    {
+      "name": "full pick with extra and removed default",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "lg"
+            }
+          ],
+          "cond": [
+            {
+              "option_id": "ketchup",
+              "level": "none"
+            },
+            {
+              "option_id": "aioli",
+              "level": "extra"
+            },
+            {
+              "option_id": "mustard",
+              "level": "lite"
+            }
+          ],
+          "addons": [
+            {
+              "option_id": "patty"
+            },
+            {
+              "option_id": "bacon"
+            }
+          ]
+        },
+        "note": "  cut in half  "
+      },
+      "upcharge": 925,
+      "summary": [
+        "Size: Large",
+        "Condiments: No Ketchup, Mustard (Lite), Garlic aioli (Extra)",
+        "Add-ons: Bacon, Double patty",
+        "Note: cut in half"
+      ]
+    },
+    {
+      "name": "defaults kept, level left out means regular",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "reg"
+            }
+          ],
+          "cond": [
+            {
+              "option_id": "ketchup"
+            }
+          ],
+          "addons": []
+        }
+      },
+      "upcharge": 0,
+      "summary": [
+        "Size: Regular",
+        "Condiments: Ketchup"
+      ]
+    },
+    {
+      "name": "omitted default in amounts group shows as removed",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm"
+            }
+          ],
+          "cond": [],
+          "addons": []
+        }
+      },
+      "upcharge": 0,
+      "summary": [
+        "Size: Small",
+        "Condiments: No Ketchup"
+      ]
+    },
+    {
+      "name": "optional group added later takes defaults",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "reg"
+            }
+          ]
+        }
+      },
+      "upcharge": 0,
+      "summary": [
+        "Size: Regular",
+        "Condiments: Ketchup"
+      ]
+    },
+    {
+      "name": "required group missing",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "cond": []
+        }
+      },
+      "error": "The choices for this dish have changed. Remove it from your cart and add it again."
+    },
+    {
+      "name": "required group empty",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": []
+        }
+      },
+      "error": "Choose an option for \"Size\"."
+    },
+    {
+      "name": "too many in pick-one",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm"
+            },
+            {
+              "option_id": "lg"
+            }
+          ]
+        }
+      },
+      "error": "Choose only one for \"Size\"."
+    },
+    {
+      "name": "too many add-ons",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm"
+            }
+          ],
+          "addons": [
+            {
+              "option_id": "bacon"
+            },
+            {
+              "option_id": "patty"
+            },
+            {
+              "option_id": "egg"
+            }
+          ]
+        }
+      },
+      "error": "Choose up to 2 for \"Add-ons\"."
+    },
+    {
+      "name": "unknown option",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "xl"
+            }
+          ]
+        }
+      },
+      "error": "The choices for this dish have changed. Remove it from your cart and add it again."
+    },
+    {
+      "name": "unknown group",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm"
+            }
+          ],
+          "gone": []
+        }
+      },
+      "error": "The choices for this dish have changed. Remove it from your cart and add it again."
+    },
+    {
+      "name": "duplicate pick",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm"
+            }
+          ],
+          "addons": [
+            {
+              "option_id": "egg"
+            },
+            {
+              "option_id": "egg"
+            }
+          ]
+        }
+      },
+      "error": "The choices for this dish have changed. Remove it from your cart and add it again."
+    },
+    {
+      "name": "level outside amounts group",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm",
+              "level": "extra"
+            }
+          ]
+        }
+      },
+      "error": "The choices for this dish have changed. Remove it from your cart and add it again."
+    },
+    {
+      "name": "bad level",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "sm"
+            }
+          ],
+          "cond": [
+            {
+              "option_id": "mustard",
+              "level": "huge"
+            }
+          ]
+        }
+      },
+      "error": "The choices for this dish have changed. Remove it from your cart and add it again."
+    },
+    {
+      "name": "note turned off",
+      "groups": "none",
+      "note": false,
+      "input": {
+        "v": 1,
+        "groups": {},
+        "note": "extra crispy"
+      },
+      "error": "This kitchen doesn't take special instructions for this dish."
+    },
+    {
+      "name": "blank note is fine when off",
+      "groups": "none",
+      "note": false,
+      "input": {
+        "v": 1,
+        "groups": {},
+        "note": "   "
+      },
+      "upcharge": 0,
+      "summary": []
+    },
+    {
+      "name": "note too long",
+      "groups": "none",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {},
+        "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "error": "Special instructions can be up to 140 characters."
+    },
+    {
+      "name": "note at 140",
+      "groups": "none",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {},
+        "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "upcharge": 0,
+      "summary": [
+        "Note: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    {
+      "name": "optional side switched",
+      "groups": "optional_only",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "side": [
+            {
+              "option_id": "salad"
+            }
+          ]
+        }
+      },
+      "upcharge": 100,
+      "summary": [
+        "Side: Salad"
+      ]
+    },
+    {
+      "name": "re-resolving a stored result is stable",
+      "groups": "burger",
+      "note": true,
+      "input": {
+        "v": 1,
+        "groups": {
+          "size": [
+            {
+              "option_id": "lg"
+            }
+          ],
+          "cond": [
+            {
+              "option_id": "ketchup",
+              "level": "none"
+            },
+            {
+              "option_id": "aioli",
+              "level": "regular"
+            }
+          ],
+          "addons": []
+        },
+        "lines": [],
+        "upcharge_cents": 999
+      },
+      "upcharge": 325,
+      "summary": [
+        "Size: Large",
+        "Condiments: No Ketchup, Garlic aioli"
+      ]
+    }
+  ],
+  "groupProblems": [
+    {
+      "name": "valid burger",
+      "groups": "burger",
+      "problem": null
+    },
+    {
+      "name": "not a list",
+      "value": {},
+      "problem": "Options must be a list."
+    },
+    {
+      "name": "no name",
+      "value": [
+        {
+          "id": "a",
+          "name": " ",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0
+            }
+          ]
+        }
+      ],
+      "problem": "Each option group needs a name."
+    },
+    {
+      "name": "duplicate group id",
+      "value": [
+        {
+          "id": "a",
+          "name": "A",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0
+            }
+          ]
+        },
+        {
+          "id": "a",
+          "name": "B",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0
+            }
+          ]
+        }
+      ],
+      "problem": "An option group has a bad id. Remove it and add it again."
+    },
+    {
+      "name": "no choices",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": []
+        }
+      ],
+      "problem": "\"Sauce\" needs at least one choice."
+    },
+    {
+      "name": "min over max",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 2,
+          "max": 1,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0
+            },
+            {
+              "id": "y",
+              "name": "Y",
+              "price_cents": 0
+            }
+          ]
+        }
+      ],
+      "problem": "\"Sauce\" asks for more picks than it allows."
+    },
+    {
+      "name": "min over options",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 2,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0
+            }
+          ]
+        }
+      ],
+      "problem": "\"Sauce\" asks for more picks than it allows."
+    },
+    {
+      "name": "fractional cents",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 1.5
+            }
+          ]
+        }
+      ],
+      "problem": "Upcharges can be $0 to $100."
+    },
+    {
+      "name": "upcharge too high",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 10001
+            }
+          ]
+        }
+      ],
+      "problem": "Upcharges can be $0 to $100."
+    },
+    {
+      "name": "extra charge outside amounts",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0,
+              "extra_price_cents": 50
+            }
+          ]
+        }
+      ],
+      "problem": "Only groups with amounts can charge for Extra."
+    },
+    {
+      "name": "too many defaults",
+      "value": [
+        {
+          "id": "a",
+          "name": "Size",
+          "amounts": false,
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0,
+              "is_default": true
+            },
+            {
+              "id": "y",
+              "name": "Y",
+              "price_cents": 0,
+              "is_default": true
+            }
+          ]
+        }
+      ],
+      "problem": "\"Size\" has more defaults than it allows picks."
+    },
+    {
+      "name": "long name",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 0,
+          "max": null,
+          "options": [
+            {
+              "id": "x",
+              "name": "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "price_cents": 0
+            }
+          ]
+        }
+      ],
+      "problem": "Group and choice names can be up to 40 characters."
+    },
+    {
+      "name": "missing max",
+      "value": [
+        {
+          "id": "a",
+          "name": "Sauce",
+          "amounts": false,
+          "min": 0,
+          "options": [
+            {
+              "id": "x",
+              "name": "X",
+              "price_cents": 0
+            }
+          ]
+        }
+      ],
+      "problem": "\"Sauce\" has a bad maximum."
+    }
+  ]
+}

@@ -19,6 +19,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type Stripe from "npm:stripe@17";
 import { recordTaxTransaction } from "./stripe-tax.ts";
 import { alertDispatchIfNoDriver } from "./dispatch-alert.ts";
+import { orderItemsText } from "./order-item-text.ts";
 import { cancelDeliveryBundle, settleDeliveryBundle, type BundleSettleResult } from "./bundle-checkout.ts";
 
 export type SettleResult =
@@ -335,13 +336,22 @@ async function sendConfirmationEmails(
     }
   }
 
+  // The receipt lists each dish with its choices (§63 group 5).
+  const { data: orderItems } = await service
+    .from("order_items")
+    .select("name_snapshot, quantity, unit_price_cents, customization")
+    .eq("vendor_suborder_id", suborder.id)
+    .order("created_at");
+  const itemsText = orderItemsText(orderItems ?? []);
+  const itemsBlock = itemsText ? `\n\n${itemsText}` : "";
+
   const { data: customerAuth } = await service.auth.admin.getUserById(order.customer_profile_id);
   const customerEmail = customerAuth?.user?.email;
   if (customerEmail) {
     await sendEmail(
       customerEmail,
       "Your Cotto order is confirmed",
-      `Thanks for your order! Total: $${(order.total_cents / 100).toFixed(2)}.\n\nYou'll hear from the kitchen as they prepare your food.`
+      `Thanks for your order! Total: $${(order.total_cents / 100).toFixed(2)}.${itemsBlock}\n\nYou'll hear from the kitchen as they prepare your food.`
     );
   }
   const { data: vendor } = await service.from("vendors").select("email, storefront_name").eq("id", suborder.vendor_id).maybeSingle();
@@ -349,7 +359,7 @@ async function sendConfirmationEmails(
     await sendEmail(
       vendor.email,
       "You have a new Cotto order",
-      `${vendor.storefront_name}, you have a new order for $${(suborder.vendor_payout_cents / 100).toFixed(2)} (after platform fee, before Stripe's processing fee). Open the app to confirm it.`
+      `${vendor.storefront_name}, you have a new order for $${(suborder.vendor_payout_cents / 100).toFixed(2)} (after platform fee, before Stripe's processing fee).${itemsBlock}\n\nOpen the app to confirm it.`
     );
   }
 }
