@@ -6463,7 +6463,7 @@ Vercel project `cotto-web` is now connected to GitHub (below).
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
 
-## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-6 done, group 7 in PR)
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; all done; test build iOS 23 / vc 20)
 
 Founder's list, answers given 2026-12-07. One store build at the end
 (test build only, same rule as §59). Groups, each its own PR:
@@ -6782,7 +6782,7 @@ job enters the pool, including after a release, once per job per cycle.
   `delivery_job_alerts` and relationships). Still to do: founder's
   Firebase setup, then the test build (release build, R8 check).
 
-**Group 7 (rotation and tab bar): app only, no migration. PR open.**
+**Group 7 (rotation and tab bar): app only, no migration. Merged.**
 - `app.json` orientation `default` (phones and iPad turn sideways).
   Native change: takes effect in the next build.
 - Tab bar (`(tabs)/_layout.tsx`): `tabBarLabelPosition: "below-icon"`
@@ -6805,4 +6805,27 @@ job enters the pool, including after a release, once per job per cycle.
   device yet (needs the build): phone checklist covers rotation on each tab,
   a foldable/iPad tab bar with and without the Kitchen/Deliveries tabs.
 
-**Next: merge group 7, then the one test build (release build, R8 check).**
+- **Merged 2026-12-08 (PR #156).**
+
+**Test build 2026-12-08 (founder: "Merge, start build"): iOS 23 / Android vc 20.**
+TEST builds only (TestFlight / Play internal), like iOS 19 / vc 18.
+- Built from a clean worktree of `main` at 0a7babc with
+  `--auto-submit --no-wait`; `expo install --check` clean, expo-doctor
+  20/20; EAS production env has `GOOGLE_SERVICES_JSON` (Firebase project
+  cotto-app-maps) and `GOOGLE_MAPS_ANDROID_API_KEY`.
+- Push credentials (founder, docs/push-notifications-setup.md): FCM V1 key is
+  `firebase-adminsdk-fbsvc@cotto-app-maps` (NOT the `cottomarketplay` Play
+  submit key, which is only for submissions); iOS APNs .p8 key uploaded on
+  expo.dev. Org policy "disable service account key creation" was lifted on
+  the project for the key, then set back to inherit.
+- iOS: the App ID had no Push Notifications capability (only IAP, Apple
+  Pay), so builds 21 and 22 were cancelled before building. The founder
+  ticked Push on the Identifier page; the old profile went INVALID and EAS
+  made a new one (2G5279956A) for build 23. Non-interactive iOS builds need
+  `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID` (from
+  eas.json's submit section), `EXPO_APPLE_TEAM_ID=4NUXAWK925` and
+  `EXPO_APPLE_TEAM_TYPE=COMPANY_OR_ORGANIZATION`; without the team ID EAS
+  skips profile validation. Even with them, EAS did not turn the capability
+  on itself.
+- Founder's phone checklist: `docs/test-build-63-checklist.md`. Android
+  notifications arriving at all is the R8 check for expo-notifications.
