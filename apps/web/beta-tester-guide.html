@@ -90,7 +90,7 @@
   td a { font-weight: 700; }
 
   /* Version boxes */
-  .versions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 6px; }
+  .versions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 6px; }
   .vbox { background: #fdf6ea; border-radius: 14px; padding: 16px; font-size: 14px; }
   .vbox b { display: block; font-family: 'Lora', serif; font-size: 15.5px; margin-bottom: 4px; }
   .note { margin-top: 14px; background: #fff7e6; border-left: 4px solid #D4882B; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
@@ -197,7 +197,7 @@
         <div class="go">Open Round 1</div>
       </a>
       <div class="link-row muted" style="cursor:default;">
-        <div class="lr-text"><strong>Get the current test build</strong><span>iPhone 1.0.0 (19) &middot; Android 1.0.0 (18)</span></div>
+        <div class="lr-text"><strong>Get the latest test build</strong><span>Update before you test: TestFlight on iPhone, Google Play internal testing on Android</span></div>
         <div class="app-links" style="margin-top:0;">
           <a class="app-btn" href="https://testflight.apple.com/v1/app/6832036494" target="_blank" rel="noopener">iPhone <small>TestFlight</small></a>
           <a class="app-btn" href="https://play.google.com/apps/internaltest/4700997607293427911" target="_blank" rel="noopener">Android <small>Google Play testing</small></a>
@@ -242,8 +242,7 @@
       </div>
     </div>
     <div class="versions">
-      <div class="vbox"><b>Current test build</b>iPhone 1.0.0 (19) from TestFlight. Android 1.0.0 (18) from Google Play internal testing. Everything below is in it unless marked <span class="tag t-next">Next build</span>.</div>
-      <div class="vbox"><b>Next build</b>Logo on Account, storefront colors, phone verification, the Browse location filter and the kitchen unit line are already live on the server and the kitchen website. In the app, they arrive with the next test build.</div>
+      <div class="vbox"><b>Latest test build</b>Install the newest build: TestFlight on iPhone, Google Play internal testing on Android. Every change on this page is in it, including the logo on Account, storefront colors, phone verification, the Browse location filter and the kitchen unit line.</div>
       <div class="vbox"><b>Websites</b>cottomarket.com and the kitchen dashboard at cottomarket.com/kitchen are always current. Nothing to install.</div>
     </div>
     <div class="app-links">
@@ -321,11 +320,11 @@
     <div class="card-head"><div class="icon">3</div><div><h2 id="a3-h">Kitchen storefronts</h2><p>Kitchens have more ways to make a storefront their own, and customers see a richer page.</p></div></div>
     <ul class="items">
       <li><div class="it-head"><strong>Social media links</strong><span class="tag t-eng">Engagement</span><a class="tag t-r2" href="https://www.cottomarket.com/beta-test-script-2">In Round 2 script</a></div>Kitchens add Instagram, Facebook, TikTok, YouTube or X. They appear as tappable buttons under the tagline.<span class="look">links that open the right profile.</span></li>
-      <li><div class="it-head"><strong>Storefront colors</strong><span class="tag t-eng">Engagement</span><span class="tag t-vis">Visible</span><span class="tag t-next">Next build in the app &middot; live on the kitchen website</span></div>12 ready-made color sets, plus pickers for background, cards and accent. A live sample updates as you choose. A warning appears if the accent is hard to see. Text color follows the background automatically.<span class="look">readable text, cards, stars and reviews on both light and dark choices. Until the next build, the current app shows white text, so a light background will look wrong there. That is expected.</span></li>
-      <li><div class="it-head"><strong>Kitchen unit line</strong><span class="tag t-vis">Visible</span><span class="tag t-next">Next build in the app &middot; live on the kitchen website</span></div>Kitchens can add an apartment, suite or unit. It shows on the storefront and on the driver's "Pickup:" line.</li>
-      <li><div class="it-head"><strong>Edit team members</strong><span class="tag t-vis">Visible</span><span class="tag t-next">Next build in the app &middot; live on the kitchen website</span></div>Change a team member's name, role or bio, and see each family driver's phone status.</li>
+      <li><div class="it-head"><strong>Storefront colors</strong><span class="tag t-eng">Engagement</span><span class="tag t-vis">Visible</span></div>12 ready-made color sets, plus pickers for background, cards and accent. A live sample updates as you choose. A warning appears if the accent is hard to see. Text color follows the background automatically.<span class="look">readable text, cards, stars and reviews on both light and dark choices.</span></li>
+      <li><div class="it-head"><strong>Kitchen unit line</strong><span class="tag t-vis">Visible</span></div>Kitchens can add an apartment, suite or unit. It shows on the storefront and on the driver's "Pickup:" line.</li>
+      <li><div class="it-head"><strong>Edit team members</strong><span class="tag t-vis">Visible</span></div>Change a team member's name, role or bio, and see each family driver's phone status.</li>
       <li><div class="it-head"><strong>Change your vendor types</strong><span class="tag t-vis">Visible</span></div>An approved kitchen can now change which types it is (home cook, food truck and so on).</li>
-      <li><div class="it-head"><strong>More room under reviews</strong><span class="tag t-vis">Visible</span><span class="tag t-next">Next build</span></div>The last review no longer sits against the bottom edge of the screen.</li>
+      <li><div class="it-head"><strong>More room under reviews</strong><span class="tag t-vis">Visible</span></div>The last review no longer sits against the bottom edge of the screen.</li>
     </ul>
   </section>
 
@@ -335,7 +334,7 @@
     <ul class="items">
       <li><div class="it-head"><strong>Address only after an order</strong><span class="tag t-vis">Visible</span><span class="tag t-bts">Behind the scenes</span><a class="tag t-r2" href="https://www.cottomarket.com/beta-test-script-2">In Round 2 script</a></div>For a private kitchen, the street address appears only to customers with a paid order.</li>
       <li><div class="it-head"><strong>"Show my street address to customers" switch</strong><span class="tag t-vis">Visible</span></div>In Edit Storefront and during kitchen sign-up. It is on by default for every kitchen type except home-cook-only kitchens. When on, the storefront shows the address with a Directions link.<span class="look">the switch saves, and the storefront changes to match.</span></li>
-      <li><div class="it-head"><strong>City and state on cards</strong><span class="tag t-vis">Visible</span><span class="tag t-next">Next build</span></div>Browse cards show "City, ST". The street, ZIP, phone and email stay private.</li>
+      <li><div class="it-head"><strong>City and state on cards</strong><span class="tag t-vis">Visible</span></div>Browse cards show "City, ST". The street, ZIP, phone and email stay private.</li>
       <li><div class="it-head"><strong>Private details locked</strong><span class="tag t-bts">Behind the scenes</span></div>Kitchen contact and location details can no longer be read by the public, even outside the app.</li>
     </ul>
   </section>
@@ -355,14 +354,14 @@
 
   <!-- 6 -->
   <section class="card" id="a6" aria-labelledby="a6-h">
-    <div class="card-head"><div class="icon">6</div><div><h2 id="a6-h">Sign-up, sign-in and phone numbers</h2><p>Signing up is smoother, and phone numbers will be confirmed by text code.</p></div></div>
+    <div class="card-head"><div class="icon">6</div><div><h2 id="a6-h">Sign-up, sign-in and phone numbers</h2><p>Signing up is smoother, and phone numbers are now confirmed by text code.</p></div></div>
     <ul class="items">
       <li><div class="it-head"><strong>Sign-up freeze fixed</strong><span class="tag t-vis">Visible</span><a class="tag t-r2" href="https://www.cottomarket.com/beta-test-script-2">In Round 2 script</a></div>The phone-number screen no longer hangs.</li>
       <li><div class="it-head"><strong>Keyboard stays out of the way</strong><span class="tag t-vis">Visible</span><a class="tag t-r2" href="https://www.cottomarket.com/beta-test-script-2">In Round 2 script</a></div>The field you are typing in stays above the keyboard.</li>
       <li><div class="it-head"><strong>Spam folder reminder</strong><span class="tag t-vis">Visible</span></div>"Check your email" screens after sign-up and forgot password now say to look in Spam or Junk.</li>
       <li><div class="it-head"><strong>Readable sign-in links</strong><span class="tag t-vis">Visible</span></div>"Sign up" and "Forgot password?" are centered and easy to read.</li>
-      <li><div class="it-head"><strong>Phone number check by text</strong><span class="tag t-vis">Visible</span><span class="tag t-bts">Behind the scenes</span><span class="tag t-next">Next build</span></div>New sign-ups, and anyone changing their number, get a 6-digit code by text from Cotto's texting number. Codes expire after 10 minutes and allow 5 tries. Existing accounts are not interrupted. Change your number in Account &rarr; Phone &rarr; Change.<span class="look">the code arrives quickly, and a wrong code tells you how many tries are left.</span></li>
-      <li><div class="it-head"><strong>Family driver phones</strong><span class="tag t-vis">Visible</span><span class="tag t-next">Next build</span></div>Setting up a family driver now starts with their phone number, confirmed by a code. The driver needs to be there to read it.</li>
+      <li><div class="it-head"><strong>Phone number check by text</strong><span class="tag t-vis">Visible</span><span class="tag t-bts">Behind the scenes</span></div>New sign-ups, and anyone changing their number, get a 6-digit code by text from Cotto's texting number. Codes expire after 10 minutes and allow 5 tries. Existing accounts are not interrupted. Change your number in Account &rarr; Phone &rarr; Change.<span class="look">the code arrives quickly, and a wrong code tells you how many tries are left.</span></li>
+      <li><div class="it-head"><strong>Family driver phones</strong><span class="tag t-vis">Visible</span></div>Setting up a family driver now starts with their phone number, confirmed by a code. The driver needs to be there to read it.</li>
     </ul>
   </section>
 
@@ -370,9 +369,9 @@
   <section class="card" id="a7" aria-labelledby="a7-h">
     <div class="card-head"><div class="icon">7</div><div><h2 id="a7-h">Browse and finding kitchens</h2><p>Finding kitchens near you got easier, and Cotto's logo now leads the app.</p></div></div>
     <ul class="items">
-      <li><div class="it-head"><strong>Cotto logo</strong><span class="tag t-vis">Visible</span></div>The logo replaces the word "Cotto" on the opening screen and the top of Browse. <em>Next build:</em> it also heads the Account screen, and the opening logo stays up for at least 1.5 seconds.</li>
+      <li><div class="it-head"><strong>Cotto logo</strong><span class="tag t-vis">Visible</span></div>The logo replaces the word "Cotto" on the opening screen, the top of Browse and the top of the Account screen. The opening logo stays up for at least 1.5 seconds.</li>
       <li><div class="it-head"><strong>Distance filter</strong><span class="tag t-eng">Engagement</span></div>Show only kitchens within a set distance of you. It needs your phone's location turned on; without it, the filter is hidden. Your exact location is never shared with kitchens.</li>
-      <li><div class="it-head"><strong>Location filter</strong><span class="tag t-eng">Engagement</span><span class="tag t-next">Next build</span></div>A Location button opens State &rarr; Region &rarr; City, with a count of kitchens at each level. It works together with search, type and distance.</li>
+      <li><div class="it-head"><strong>Location filter</strong><span class="tag t-eng">Engagement</span></div>A Location button opens State &rarr; Region &rarr; City, with a count of kitchens at each level. It works together with search, type and distance.</li>
       <li><div class="it-head"><strong>Cottage food notice for every state</strong><span class="tag t-vis">Visible</span></div>The home kitchen notice now covers every state, not just one. You see it with the Home Cook filter and in kitchen sign-up.</li>
     </ul>
   </section>
