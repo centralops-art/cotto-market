@@ -80,7 +80,7 @@ export default function StorefrontPreview() {
         <Text className="text-3xl font-bold" style={{ color: colors.text }}>
           {vendor.storefront_name}
         </Text>
-        {vendor.tagline && <Text style={{ color: colors.textMuted }}>{vendor.tagline}</Text>}
+        {vendor.tagline && <Text style={{ color: colors.textMuted, fontStyle: "italic" }}>{vendor.tagline}</Text>}
         {/* What customers see: the address only if the cook shows it (§58 group 7). */}
         {vendor.address_line1 && effectiveShowAddress(vendor.show_address, vendor.vendor_types) && (
           <KitchenAddress

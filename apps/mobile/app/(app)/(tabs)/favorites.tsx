@@ -90,7 +90,7 @@ export default function Favorites() {
                   )}
                   <View className="flex-1">
                     <Text className="font-semibold text-white">{fav.vendor!.storefront_name}</Text>
-                    {fav.vendor!.tagline && <Text className="text-sm text-white/60">{fav.vendor!.tagline}</Text>}
+                    {fav.vendor!.tagline && <Text className="text-sm italic text-white/60">{fav.vendor!.tagline}</Text>}
                   </View>
                   <Pressable hitSlop={8} disabled={unfavorite.isPending} onPress={() => unfavorite.mutate(fav.id)}>
                     <Text className="text-lg text-cotto-accent">★</Text>

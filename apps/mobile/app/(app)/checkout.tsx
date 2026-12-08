@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useAuth } from "../../src/lib/auth-context";
+import { useDriverShareNote } from "../../src/lib/driver-share";
 import { formatDeliveryMiles, parseBundleBreakdownParam, parseCheckoutBreakdownParam } from "../../src/lib/checkout-breakdown";
 import { invokeFunction } from "../../src/lib/invoke-function";
 import { useRefreshAllCarts } from "../../src/lib/use-cart";
@@ -166,6 +167,11 @@ export default function Checkout() {
   }
 
   const vendor = breakdown?.vendors[0];
+  // How much of the delivery fee goes to the driver (the region's current share).
+  const driverShare = useDriverShareNote(
+    isBundle ? (bundle?.kitchens.map((k) => k.vendorId) ?? []) : vendor ? [vendor.vendorId] : [],
+    isBundle || vendor?.fulfillment === "delivery"
+  );
 
   return (
     <ScrollView
@@ -196,6 +202,7 @@ export default function Checkout() {
               Base {formatCents(bundle.delivery.baseDeliveryFeeCents)} + distance {formatCents(bundle.delivery.distanceFeeCents)} + extra
               stops {formatCents(bundle.delivery.stopFeesCents)}
             </Text>
+            {driverShare && <Text className="text-xs text-white/60">{driverShare}</Text>}
           </View>
           <View className="h-px bg-white/10" />
           <Row label="Total" value={formatCents(bundle.totalCents)} bold />
@@ -220,6 +227,7 @@ export default function Checkout() {
             {breakdown.retailDeliveryFeeCents > 0 && (
               <Row label={breakdown.retailDeliveryFeeLabel ?? "Retail delivery fee"} value={formatCents(breakdown.retailDeliveryFeeCents)} />
             )}
+            {vendor.fulfillment === "delivery" && driverShare && <Text className="text-xs text-white/60">{driverShare}</Text>}
           </View>
           <View className="h-px bg-white/10" />
           <Row label="Total" value={formatCents(breakdown.totalCents)} bold />
