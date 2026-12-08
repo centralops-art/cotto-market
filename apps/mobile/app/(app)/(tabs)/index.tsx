@@ -18,7 +18,8 @@ import {
   type LocationFilter,
   type RegionInfo,
 } from "../../../src/features/browse/location-filter";
-import { LocationFilterSheet } from "../../../src/features/browse/location-filter-sheet";
+import { BrowseFiltersSheet } from "../../../src/features/browse/browse-filters-sheet";
+import { buildFoodTypeOptions, matchesFoodTypes } from "../../../src/features/browse/food-type-filter";
 
 const DISTANCE_OPTIONS = [5, 10, 25] as const;
 type DistanceMiles = (typeof DISTANCE_OPTIONS)[number];
@@ -27,6 +28,10 @@ type DistanceMiles = (typeof DISTANCE_OPTIONS)[number];
 // founder. Distinct from VENDOR_TYPES (vendor onboarding's type-selection
 // order), which this doesn't affect.
 const BROWSE_FILTER_ORDER: VendorType[] = ["food_truck", "home_cook", "farmers_market", "pop_up"];
+
+// Cream card palette, option A (§63 group 3): awning cream card, dark brown
+// name, brown italic tagline, a darker cream city chip, red food-tag chips.
+const CITY_CHIP_BG = "#E8D2A8";
 
 export default function Browse() {
   const router = useRouter();
@@ -39,7 +44,9 @@ export default function Browse() {
   // Location turned off (or refused): no filter, show everyone (§50).
   const activeRadius = distance.availability === "available" && distance.coords ? radius : null;
   const [location, setLocation] = useState<LocationFilter>(NO_LOCATION_FILTER);
-  const [locationOpen, setLocationOpen] = useState(false);
+  // Picked food types (tag keys, any of them matches; §63 group 3).
+  const [foodTypes, setFoodTypes] = useState<string[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Location choices come from every active kitchen, not just the current
   // search, so a choice never disappears while typing (§61 group D).
@@ -47,7 +54,7 @@ export default function Browse() {
     queryKey: ["browse_locations"],
     queryFn: async () => {
       const [vendorsRes, regionsRes] = await Promise.all([
-        supabase.from("vendors").select("id, region_id, city, state").eq("status", "active"),
+        supabase.from("vendors").select("id, region_id, city, state, food_tags").eq("status", "active"),
         supabase.from("regions").select("id, name, state"),
       ]);
       if (vendorsRes.error) throw vendorsRes.error;
@@ -61,6 +68,7 @@ export default function Browse() {
     [locationsQuery.data, location]
   );
   const locationOn = location.state !== null || location.regionId !== null || location.city !== null;
+  const foodTypeOptions = useMemo(() => buildFoodTypeOptions(locationsQuery.data?.vendors ?? []), [locationsQuery.data]);
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedQuery(queryText.trim()), 300);
@@ -124,16 +132,34 @@ export default function Browse() {
     }
   }
 
-  const shownVendors = (vendorsQuery.data ?? []).filter((v) => matchesLocation(v, location));
+  const shownVendors = (vendorsQuery.data ?? []).filter((v) => matchesLocation(v, location) && matchesFoodTypes(v, foodTypes));
 
   async function pickRadius(miles: DistanceMiles | null) {
     if (miles === null || miles === radius) return setRadius(null);
     if (await distance.locate()) setRadius(miles);
   }
 
+  // What's on, as removable chips under the search bar (§63 group 3).
+  const foodTypeLabel = (key: string) => foodTypeOptions.find((o) => o.key === key)?.label ?? key;
+  const activeFilters: { key: string; label: string; onRemove: () => void }[] = [
+    ...(vendorType ? [{ key: "type", label: VENDOR_TYPE_LABELS[vendorType], onRemove: () => setVendorType(null) }] : []),
+    ...foodTypes.map((k) => ({ key: `food-${k}`, label: foodTypeLabel(k), onRemove: () => setFoodTypes((prev) => prev.filter((x) => x !== k)) })),
+    ...(locationOn ? [{ key: "location", label: describeLocation(location, locationOptions, regions), onRemove: () => setLocation(NO_LOCATION_FILTER) }] : []),
+    ...(activeRadius ? [{ key: "distance", label: `Within ${activeRadius} mi`, onRemove: () => setRadius(null) }] : []),
+  ];
+
+  function clearAllFilters() {
+    setVendorType(null);
+    setFoodTypes([]);
+    setLocation(NO_LOCATION_FILTER);
+    setRadius(null);
+  }
+
+  const anyFilteredOut = activeFilters.length > 0 && (vendorsQuery.data?.length ?? 0) > 0;
+
   return (
     <View className="flex-1 bg-cotto-dark">
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }} keyboardShouldPersistTaps="handled">
         <CottoLogo width={150} accessibilityRole="header" />
 
         <TextInput
@@ -145,79 +171,56 @@ export default function Browse() {
           autoCapitalize="none"
         />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Pressable
-            onPress={() => setVendorType(null)}
-            className={`rounded-full border px-3 py-1.5 ${vendorType === null ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-          >
-            <Text className={vendorType === null ? "text-cotto-accent" : "text-white/70"}>All</Text>
-          </Pressable>
-          {BROWSE_FILTER_ORDER.map((type) => (
-            <Pressable
-              key={type}
-              onPress={() => setVendorType(vendorType === type ? null : type)}
-              className={`rounded-full border px-3 py-1.5 ${vendorType === type ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-            >
-              <Text className={vendorType === type ? "text-cotto-accent" : "text-white/70"}>{VENDOR_TYPE_LABELS[type]}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        {/* Location: state, region and city (§61 group D). */}
+        {/* All filters live in one sheet to save space (§63 group 3). */}
         <View className="flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Location filter: ${describeLocation(location, locationOptions, regions)}`}
-            onPress={() => setLocationOpen(true)}
-            className={`flex-row items-center gap-1 rounded-full border px-3 py-1.5 ${locationOn ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
+            accessibilityLabel={activeFilters.length ? `Edit Filters, ${activeFilters.length} on` : "Edit Filters"}
+            onPress={() => setFiltersOpen(true)}
+            className={`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${
+              activeFilters.length ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"
+            }`}
           >
-            <Text className={locationOn ? "text-cotto-accent" : "text-white/70"}>
-              {describeLocation(location, locationOptions, regions)} ▾
+            <Text className={activeFilters.length ? "font-semibold text-cotto-accent" : "text-white/80"}>
+              Edit Filters{activeFilters.length ? ` (${activeFilters.length})` : ""}
             </Text>
           </Pressable>
-          {locationOn && (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setLocation(NO_LOCATION_FILTER)}>
-              <Text className="text-sm text-white/60">Clear</Text>
-            </Pressable>
-          )}
-        </View>
-
-        {/* Distance filter: only for customers with location on (§50). */}
-        {distance.availability === "available" && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: "center" }}>
-            {([null, ...DISTANCE_OPTIONS] as const).map((miles) => {
-              const on = (activeRadius ?? null) === miles;
-              return (
-                <Pressable
-                  key={miles ?? "any"}
-                  disabled={distance.locating}
-                  onPress={() => pickRadius(miles)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  className={`rounded-full border px-3 py-1.5 ${on ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"}`}
-                >
-                  <Text className={on ? "text-cotto-accent" : "text-white/70"}>{miles ? `Within ${miles} mi` : "Any distance"}</Text>
-                </Pressable>
-              );
-            })}
-            {distance.locating && <ActivityIndicator color="#D96A3E" />}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
+            {activeFilters.map((f) => (
+              <Pressable
+                key={f.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove filter ${f.label}`}
+                onPress={f.onRemove}
+                className="flex-row items-center gap-1 rounded-full bg-white/10 px-2.5 py-1"
+              >
+                <Text className="text-sm text-white/80">{f.label}</Text>
+                <Text className="text-sm text-white/60">✕</Text>
+              </Pressable>
+            ))}
+            {activeFilters.length > 1 && (
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={clearAllFilters} className="px-1">
+                <Text className="text-sm text-white/60">Clear all</Text>
+              </Pressable>
+            )}
           </ScrollView>
-        )}
+        </View>
 
         {vendorsQuery.isLoading ? (
           <ActivityIndicator color="#D96A3E" />
         ) : shownVendors.length === 0 ? (
           <Text className="mt-8 text-center text-white/60">
-            {locationOn && (vendorsQuery.data?.length ?? 0) > 0
-              ? "No kitchens match in this location yet. Try another location."
-              : "No vendors match yet. Try a different search."}
+            {anyFilteredOut ? "No kitchens match these filters. Try removing one." : "No vendors match yet. Try a different search."}
           </Text>
         ) : (
-          <View className="gap-3">
+          <View className="gap-4">
             {shownVendors.map((vendor) => (
+              // Option A, cream cards (founder 2026-12-07): the card stands
+              // out from the dark background, so photo and name read as one.
               <Pressable
                 key={vendor.id}
-                className="overflow-hidden rounded-lg bg-white/5"
+                className="overflow-hidden rounded-xl bg-awning-cream"
+                accessibilityRole="button"
                 onPress={() =>
                   router.push(
                     debouncedQuery
@@ -229,15 +232,17 @@ export default function Browse() {
                 {vendor.header_image_url && (
                   <Image source={{ uri: vendor.header_image_url }} className="h-32 w-full" resizeMode="cover" />
                 )}
-                <View className="gap-1 p-3">
-                  <Text className="text-lg font-semibold text-white">{vendor.storefront_name}</Text>
-                  {placeLabel(vendor.city, vendor.state) && (
-                    <View className="self-start rounded-full bg-white/10 px-2 py-0.5">
-                      <Text className="text-xs text-white/70">{placeLabel(vendor.city, vendor.state)}</Text>
-                    </View>
-                  )}
-                  {vendor.tagline && <Text className="text-sm italic text-white/60">{vendor.tagline}</Text>}
-                  <FoodTagChips tags={vendor.food_tags} max={5} backgroundColor="rgba(217,106,62,0.2)" textColor="#F0A27F" />
+                <View className="gap-1.5 p-3">
+                  <Text className="text-lg font-semibold text-cotto-dark">{vendor.storefront_name}</Text>
+                  {vendor.tagline && <Text className="text-sm italic text-awning-brown">{vendor.tagline}</Text>}
+                  <View className="flex-row flex-wrap gap-1.5">
+                    {placeLabel(vendor.city, vendor.state) && (
+                      <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: CITY_CHIP_BG }}>
+                        <Text className="text-xs text-awning-brown">{placeLabel(vendor.city, vendor.state)}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <FoodTagChips tags={vendor.food_tags} max={5} backgroundColor="#8B1A1A" textColor="#F5E6C8" />
                 </View>
               </Pressable>
             ))}
@@ -246,13 +251,26 @@ export default function Browse() {
       </ScrollView>
 
       <CottageFoodDisclaimerModal visible={cottageFoodDisclaimer.visible} onDismiss={cottageFoodDisclaimer.dismiss} />
-      <LocationFilterSheet
-        visible={locationOpen}
-        filter={location}
-        options={locationOptions}
+      <BrowseFiltersSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        onClearAll={clearAllFilters}
+        resultCount={vendorsQuery.isLoading ? null : shownVendors.length}
+        vendorTypes={BROWSE_FILTER_ORDER}
+        vendorType={vendorType}
+        onVendorType={setVendorType}
+        foodTypeOptions={foodTypeOptions}
+        foodTypes={foodTypes}
+        onFoodTypes={setFoodTypes}
+        location={location}
+        locationOptions={locationOptions}
         regions={regions}
-        onChange={setLocation}
-        onClose={() => setLocationOpen(false)}
+        onLocation={setLocation}
+        distanceAvailable={distance.availability === "available"}
+        distanceOptions={DISTANCE_OPTIONS}
+        radius={activeRadius}
+        locating={distance.locating}
+        onRadius={(miles) => void pickRadius(miles as DistanceMiles | null)}
       />
     </View>
   );
