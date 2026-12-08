@@ -40,6 +40,22 @@
       "./plugins/withDisableSentryAutoUpload.js",
       "./plugins/withStripeAndroidRelease.js",
       "./plugins/withWorkManagerKeepRules.js",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#D96A3E",
+          "defaultChannel": "cotto-two-tone",
+          "sounds": [
+            "./assets/sounds/two_tone.wav",
+            "./assets/sounds/kitchen_bell.wav",
+            "./assets/sounds/order_up.wav",
+            "./assets/sounds/marimba.wav",
+            "./assets/sounds/pop.wav",
+            "./assets/sounds/soft_rise.wav"
+          ]
+        }
+      ],
       "expo-status-bar"
     ],
     "ios": {

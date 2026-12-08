@@ -10,6 +10,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { requireServiceRole } from "../_shared/require-service-role.ts";
+import { loadSettings, sendPush } from "../_shared/push.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -24,7 +25,7 @@ Deno.serve(async (req) => {
 
     const { data: entries, error } = await service
       .from("waitlist_entries")
-      .select("id, profile_id, menu_items!inner(name, is_sold_out, vendors(storefront_name))")
+      .select("id, profile_id, menu_item_id, menu_items!inner(name, is_sold_out, vendors(storefront_name))")
       .is("notified_at", null)
       .eq("menu_items.is_sold_out", false);
     if (error) throw error;
@@ -37,8 +38,21 @@ Deno.serve(async (req) => {
       const item = entry.menu_items as unknown as { name: string; vendors: { storefront_name: string } | null };
       const vendorName = item.vendors?.storefront_name ?? "the vendor";
 
+      // The customer's choice (§63 group 6): push, email or off. Push with
+      // no device yet falls back to the email.
+      const pref = (await loadSettings(service, [entry.profile_id])).get(entry.profile_id)!.waitlist;
+      const pushed =
+        pref === "push" &&
+        (await sendPush(service, [entry.profile_id], {
+          title: `${item.name} is back!`,
+          body: `${item.name} from ${vendorName} is back in stock. Order before it sells out again.`,
+          url: `/item/${entry.menu_item_id}`,
+        })) > 0;
+
       let sendError: string | undefined;
-      if (!resendKey) {
+      if (pref === "off" || pushed) {
+        // Nothing else to send.
+      } else if (!resendKey) {
         sendError = "RESEND_API_KEY isn't configured yet.";
       } else {
         const { data: userRes } = await service.auth.admin.getUserById(entry.profile_id);

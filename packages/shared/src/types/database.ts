@@ -804,6 +804,36 @@ export type Database = {
           },
         ]
       }
+      notification_settings: {
+        Row: {
+          delivery_jobs: string
+          messages: string
+          order_updates: string
+          profile_id: string
+          sound: string
+          updated_at: string
+          waitlist: string
+        }
+        Insert: {
+          delivery_jobs?: string
+          messages?: string
+          order_updates?: string
+          profile_id?: string
+          sound?: string
+          updated_at?: string
+          waitlist?: string
+        }
+        Update: {
+          delivery_jobs?: string
+          messages?: string
+          order_updates?: string
+          profile_id?: string
+          sound?: string
+          updated_at?: string
+          waitlist?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           created_at: string
@@ -1053,6 +1083,33 @@ export type Database = {
           suspended_reason?: string | null
           updated_at?: string
           username?: string | null
+        }
+        Relationships: []
+      }
+      push_tokens: {
+        Row: {
+          created_at: string
+          id: string
+          last_seen_at: string
+          platform: string
+          profile_id: string
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform: string
+          profile_id: string
+          token: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          profile_id?: string
+          token?: string
         }
         Relationships: []
       }
@@ -2211,6 +2268,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      register_push_token: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
+      }
       release_delivery_claim: {
         Args: { reason: string; so_id: string }
         Returns: {
@@ -2343,6 +2404,7 @@ export type Database = {
           zip: string
         }[]
       }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
       vendor_public_address: {
         Args: { p_vendor_id: string }
         Returns: {

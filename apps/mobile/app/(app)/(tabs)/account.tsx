@@ -5,6 +5,7 @@ import { Alert, Linking, Text, View, Pressable, ActivityIndicator, ScrollView, S
 import { supabase } from "../../../src/lib/supabase";
 import { CottoLogo } from "../../../src/components/cotto-logo";
 import { invokeFunction } from "../../../src/lib/invoke-function";
+import { unregisterForPush } from "../../../src/lib/push";
 import { useAuth } from "../../../src/lib/auth-context";
 import { useStateInfo, waitlistReason } from "../../../src/lib/use-state-info";
 import { isCottoAdmin, SentryTestButtons } from "../../../src/components/sentry-test-buttons";
@@ -114,6 +115,8 @@ export default function Account() {
   // cancels the account's sign-in on every device, which silently broke
   // another phone signed in to the same account mid-checkout.
   async function signOut() {
+    // This phone stops getting this account's notifications (§63 group 6).
+    await unregisterForPush();
     await supabase.auth.signOut({ scope: "local" });
   }
 
@@ -169,6 +172,18 @@ export default function Account() {
           onPress={() => router.push("/(app)/saved-addresses")}
         >
           <Text className="text-white">Saved addresses</Text>
+          <Text className="text-white/60">›</Text>
+        </Pressable>
+      )}
+
+      {/* Notification settings and sound (§63 group 6); not for guests. */}
+      {session && !session.user.is_anonymous && (
+        <Pressable
+          accessibilityRole="button"
+          className="flex-row items-center justify-between rounded-lg border border-white/20 bg-white/5 px-4 py-3"
+          onPress={() => router.push("/(app)/notification-settings")}
+        >
+          <Text className="text-white">Notifications</Text>
           <Text className="text-white/60">›</Text>
         </Pressable>
       )}
