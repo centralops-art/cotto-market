@@ -6463,7 +6463,7 @@ Vercel project `cotto-web` is now connected to GitHub (below).
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
 
-## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-6 done)
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-6 done, group 7 in PR)
 
 Founder's list, answers given 2026-12-07. One store build at the end
 (test build only, same rule as §59). Groups, each its own PR:
@@ -6782,4 +6782,27 @@ job enters the pool, including after a release, once per job per cycle.
   `delivery_job_alerts` and relationships). Still to do: founder's
   Firebase setup, then the test build (release build, R8 check).
 
-**Next: group 7 (rotation and tab bar).**
+**Group 7 (rotation and tab bar): app only, no migration. PR open.**
+- `app.json` orientation `default` (phones and iPad turn sideways).
+  Native change: takes effect in the next build.
+- Tab bar (`(tabs)/_layout.tsx`): `tabBarLabelPosition: "below-icon"`
+  everywhere, so 768pt+ screens and sideways phones keep the phone layout
+  (no beside-icon tabs, no squashed iPhone-landscape bar). Hidden Kitchen /
+  Deliveries tabs get `tabBarItemStyle: { display: "none" }`; the router
+  wraps every button in a `flex: 1` slot, so returning null alone left a gap.
+  Labels may grow to 13pt at 600pt+ wide (`tab-label-size.ts`).
+- Side safe areas: `src/lib/side-insets.ts` `useSideInsets()` pads left
+  and right (notch / Android side buttons; zero in portrait). Applied once:
+  root Stack and (app) Stack `contentStyle` (skipping the group below) and
+  the tabs' `sceneStyle`, so the tab bar (which pads itself) stays edge to
+  edge. Margin color is cotto-dark (storefront pages keep their brand color
+  inside).
+- Item photo pager: page width minus the side insets; height at most 45% of
+  the screen. Both Modals (filters sheet, cottage food disclaimer) allow all
+  orientations (iOS modals default to portrait only); filters sheet pads the
+  sides.
+- Checked: typecheck, lint, mobile tests (71), Android export. Not seen on a
+  device yet (needs the build): phone checklist covers rotation on each tab,
+  a foldable/iPad tab bar with and without the Kitchen/Deliveries tabs.
+
+**Next: merge group 7, then the one test build (release build, R8 check).**

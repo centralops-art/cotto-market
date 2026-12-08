@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ALL_ORIENTATIONS } from "../lib/side-insets";
 import { supabase } from "../lib/supabase";
 
 const SEEN_KEY = "cottage_food_disclaimer_seen";
@@ -41,7 +42,13 @@ export function CottageFoodDisclaimerModal({ visible, onDismiss }: { visible: bo
   });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      supportedOrientations={[...ALL_ORIENTATIONS]}
+      onRequestClose={onDismiss}
+    >
       <View className="flex-1 items-center justify-center bg-black/70 p-6">
         <View className="max-h-full w-full max-w-sm gap-4 rounded-xl bg-cotto-dark p-5">
           <Text className="text-xl font-bold text-white">Cottage food disclaimer</Text>

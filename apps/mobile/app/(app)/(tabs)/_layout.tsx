@@ -7,6 +7,14 @@ import { useAuth } from "../../../src/lib/auth-context";
 import { AwningTabButton } from "../../../src/components/awning-tab-button";
 import { tabLabelSize } from "../../../src/lib/tab-label-size";
 import { useUnreadMessages } from "../../../src/lib/use-unread-messages";
+import { useSideInsets } from "../../../src/lib/side-insets";
+
+/** A hidden tab's button renders nothing, but the router still wraps it in a
+ * `flex: 1` slot, which left an empty gap in the bar on wide screens (seen on
+ * a foldable). Hiding the slot itself closes the gap (§63 group 7). */
+function hiddenUnless(visible: boolean) {
+  return visible ? undefined : { display: "none" as const };
+}
 
 /** Fixed per-screen so hiding a tab can't shift another tab's color at
  * runtime -- see awning-tab-button.tsx. */
@@ -63,22 +71,41 @@ export default function TabsLayout() {
   const visibleTabs = 5 + (showKitchenTab ? 1 : 0) + (showDeliveriesTab ? 1 : 0);
   const awningButton = makeAwningButton(tabLabelSize(width, visibleTabs));
   const unread = useUnreadMessages();
+  const sideInsets = useSideInsets();
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: { backgroundColor: "#5C3317", borderTopWidth: 0 },
+        // At 768pt and wider (tablets, unfolded foldables) and on a phone on
+        // its side, the router would switch to tablet-style tabs: label beside
+        // the icon and, on iPhone landscape, a squashed short bar. Our awning
+        // buttons draw their own label, so keep the regular phone layout
+        // everywhere (§63 group 7).
+        tabBarLabelPosition: "below-icon",
+        sceneStyle: sideInsets,
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Browse", tabBarButton: awningButton("red", "Browse") }} />
       <Tabs.Screen name="orders" options={{ title: "Orders", tabBarButton: awningButton("cream", "Orders", true, unread.tabs.orders) }} />
       <Tabs.Screen name="favorites" options={{ title: "Favorites", tabBarButton: awningButton("red", "Favorites") }} />
       <Tabs.Screen name="cart" options={{ title: "Cart", tabBarButton: awningButton("cream", "Cart") }} />
-      <Tabs.Screen name="kitchen" options={{ title: "Kitchen", tabBarButton: awningButton("red", "Kitchen", showKitchenTab, unread.tabs.kitchen) }} />
+      <Tabs.Screen
+        name="kitchen"
+        options={{
+          title: "Kitchen",
+          tabBarButton: awningButton("red", "Kitchen", showKitchenTab, unread.tabs.kitchen),
+          tabBarItemStyle: hiddenUnless(showKitchenTab),
+        }}
+      />
       <Tabs.Screen
         name="deliveries"
-        options={{ title: "Deliveries", tabBarButton: awningButton("cream", "Deliveries", showDeliveriesTab, unread.tabs.deliveries) }}
+        options={{
+          title: "Deliveries",
+          tabBarButton: awningButton("cream", "Deliveries", showDeliveriesTab, unread.tabs.deliveries),
+          tabBarItemStyle: hiddenUnless(showDeliveriesTab),
+        }}
       />
       <Tabs.Screen name="account" options={{ title: "Account", tabBarButton: awningButton("red", "Account") }} />
     </Tabs>

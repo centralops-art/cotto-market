@@ -3,10 +3,21 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { useAuth } from "../../src/lib/auth-context";
 import { registerForPush, routeFromResponse } from "../../src/lib/push";
+import { useSideInsets } from "../../src/lib/side-insets";
 
 export default function AppLayout() {
   usePushSetup();
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const sideInsets = useSideInsets();
+  // The tabs pad their own screens (sceneStyle) so the tab bar stays edge to
+  // edge; every other screen gets the side padding here (§63 group 7).
+  return (
+    <Stack
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        contentStyle: route.name === "(tabs)" ? undefined : sideInsets,
+      })}
+    />
+  );
 }
 
 /** Signed in (not as a guest): ask for notifications once and save this
