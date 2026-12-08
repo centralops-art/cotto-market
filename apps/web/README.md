@@ -37,14 +37,23 @@ Moved here from the standalone `cotto-web` folder on 2026-12-03 (HANDOFF §52).
 
 ## Deploying
 
-From this folder (`apps/web`), with `.vercel/project.json` linked to `cotto-web`:
+**Merging to `main` deploys automatically** (since 2026-12-07). The Vercel
+project `cotto-web` is connected to `centralops-art/cotto-market` with Root
+Directory `apps/web`, no install or build command, and output `.`.
 
-    npx vercel deploy --prod
+- A push to `main` that changes `apps/web` goes to production
+  (www.cottomarket.com). Pushes that don't touch `apps/web` are skipped by the
+  Ignored Build Step `git diff HEAD^ HEAD --quiet -- .`.
+- A pull request that changes `apps/web` gets a preview deployment (behind
+  Vercel login), linked from the PR's checks.
+- `npx vercel deploy` from this folder **no longer works**: with the Root
+  Directory set, the CLI looks for `apps/web/apps/web`. To redeploy without a
+  new commit, use Redeploy on the latest production deployment in the Vercel
+  dashboard.
 
-If `.vercel/` is missing (fresh clone), link first, naming the project, or the
-CLI creates a new project called `web`:
-
-    npx vercel link --project cotto-web
+The local `.vercel/project.json` link (`npx vercel link --project cotto-web`;
+without `--project` the CLI creates a new project called `web`) is still useful
+for `vercel project inspect`, `vercel api` and logs.
 
 Never commit `.vercel/` or `.env*` (both gitignored here). `.vercelignore`
 keeps this README and the git config files off the live site; add any new
