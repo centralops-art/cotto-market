@@ -6463,7 +6463,7 @@ Vercel project `cotto-web` is now connected to GitHub (below).
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
 
-## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-4 done, group 5 in PR)
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-5 done)
 
 Founder's list, answers given 2026-12-07. One store build at the end
 (test build only, same rule as §59). Groups, each its own PR:
@@ -6622,8 +6622,8 @@ redirects to `/kitchen` (200). App parts wait for the build.
   200. PR #150 merged. Regenerated `database.ts` was identical to the
   hand edit, so no types PR.
 
-**Group 5 (item customizations): migration 0089 + 7 functions, PR open,
-NOT applied or deployed yet.** Founder's answers 2026-12-07: condiment
+**Group 5 (item customizations): migration 0089 + 7 functions. Applied,
+deployed and merged 2026-12-07 (PR #152).** Founder's answers 2026-12-07: condiment
 amounts None/Lite/Regular/Extra as a per-group setting, and Extra may cost
 more; no quantities per choice ("Double patty" is its own choice); a
 140-character special-instructions note per dish that the kitchen can turn
@@ -6696,5 +6696,14 @@ into "Protein doneness".
   3) merge (the kitchen website's editor goes live on merge); 4) regenerate
   `database.ts` (hand-edited here). Until a kitchen adds choices nothing
   changes for anyone.
+- **Done 2026-12-07 (founder: "Apply, deploy, merge"):** 0089 applied
+  (only pending migration); the 7 functions deployed, webhooks with
+  `--no-verify-jwt`. Read-only checks: `menu_items` returns
+  `option_groups []` / `allow_special_instructions true`; anon
+  `reprice_cart` refused (401); webhooks without a token reach the
+  function (400, no signature); payment intent without sign-in 401. PR
+  #152 merged (CI green). Regenerated `database.ts` adds the 0089
+  functions and types `option_groups` as `NonNullable<Json>` (casts
+  updated in the two menu editors).
 
 **Next: group 6 (notifications).**

@@ -113,7 +113,7 @@ export default function MenuBuilder() {
       price_cents: Math.round(Number(values.priceDollars) * 100),
       allergens: values.allergens,
       image_urls: values.imageUrls,
-      option_groups: values.optionGroups as unknown as Json,
+      option_groups: values.optionGroups as unknown as NonNullable<Json>,
       allow_special_instructions: values.allowSpecialInstructions,
       sort_order: itemsInCategory.length,
     });
@@ -132,7 +132,7 @@ export default function MenuBuilder() {
         price_cents: Math.round(Number(values.priceDollars) * 100),
         allergens: values.allergens as Allergen[],
         image_urls: values.imageUrls,
-        option_groups: values.optionGroups as unknown as Json,
+        option_groups: values.optionGroups as unknown as NonNullable<Json>,
         allow_special_instructions: values.allowSpecialInstructions,
       })
       .eq("id", item.id);
