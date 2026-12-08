@@ -6829,3 +6829,37 @@ TEST builds only (TestFlight / Play internal), like iOS 19 / vc 18.
   on itself.
 - Founder's phone checklist: `docs/test-build-63-checklist.md`. Android
   notifications arriving at all is the R8 check for expo-notifications.
+
+---
+
+## 64. Security review fix: report_review closed to anonymous callers (2026-12-08; database only, no app build)
+
+An outside static review (founder ran the code exports through another AI,
+2026-12-08) found one issue: `report_review` (0047) was SECURITY DEFINER with
+no caller check, and anon could execute it (0047 never revoked PUBLIC/anon,
+and 0010's `alter default privileges ... grant execute on functions to anon`
+grants it anyway). Anyone with the public anon key could flag (hide) any
+review and overwrite `flagged_reason`. 0047's own test (§ Phase 10, 18/18)
+only covered a signed-in stranger.
+
+- **0091 `report_review_auth`:** revoke execute from public/anon, grant to
+  authenticated; `auth.uid() is null` raises 'Authentication required';
+  `flagged_reason` capped at 500 chars. Signature unchanged: no client or
+  `database.ts` change.
+- **Swept the rest:** every other SECURITY DEFINER function still executable
+  by anon either gates on `auth.uid()` (directly or via
+  `owns_vendor`/`is_customer_of_order`/`is_ops_admin`/`can_view_pool_suborder`),
+  is public by design (`vendors_within_miles`, `vendor_public_address`,
+  region lookups), or is a boolean helper needing unguessable ids.
+  Rule going forward (already the habit since 0067): every new function
+  revokes from `public, anon` and grants only what it needs.
+- **Applied 2026-12-08 (founder: "Yes, apply it"):** `db push`, only 0091
+  pending. Before: signed-out RPC call with a fake id -> P0001 "Review not
+  found" (reached the body). After: 42501 "permission denied for function
+  report_review" (401).
+- **Not verified server-side:** the signed-in path. The throwaway-fixture
+  script needs the service-role key, which this session's permissions
+  refused (same as §36's note); `db dump` needs Docker. Founder check:
+  report a review in the app while signed in -> confirmation, no error.
+- Rollback: re-run 0047's function body and
+  `grant execute on function public.report_review(uuid, text) to anon;`.
