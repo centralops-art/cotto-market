@@ -6564,3 +6564,24 @@ redirects to `/kitchen` (200). App parts wait for the build.
   works, the app's Browse select returns 200, `address_line1` still refused,
   `food_tag_problem` answers. PR #147 merged; `database.ts` regenerated
   (matched the hand edits, plus the five helper functions).
+
+**Group 3 (Browse rework): app only, no migration, PR open.**
+- *Layout:* logo, search bar, then an **Edit Filters** button (shows
+  "(N)" when filters are on) with a scrolling row of removable chips for
+  each active filter and "Clear all". Vendor type, food type, location
+  (state / region / city, the §61 group D levels) and distance moved into
+  one bottom sheet (`features/browse/browse-filters-sheet.tsx`), which
+  replaces the location-only sheet. Filters apply as tapped; the sheet's
+  button says "Show N kitchens".
+- *Food type:* options are the tags active kitchens use, defaults and
+  custom, with counts, most-used first (`food-type-filter.ts`, 5 tests);
+  picking several shows kitchens with any of them. Over 16 options: a
+  "Find a food type" box and "Show all". Read from the same all-active-
+  kitchens query as the location choices (now also `food_tags`).
+- *Cards:* option A, cream: `bg-awning-cream` card, `text-cotto-dark`
+  name, italic `text-awning-brown` tagline, `#E8D2A8` city chip, red
+  `#8B1A1A` food-tag chips (up to 5, then "+N"). Favorites cards are
+  unchanged (founder asked for Browse).
+- *Checked:* typecheck, lint, mobile tests 67, `expo export --platform
+  android` bundles. **Not seen on a phone yet** (no web preview: native
+  modules); next build.
