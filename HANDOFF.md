@@ -6463,7 +6463,7 @@ Vercel project `cotto-web` is now connected to GitHub (below).
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
 
-## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-5 done, group 6 in PR)
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-6 done)
 
 Founder's list, answers given 2026-12-07. One store build at the end
 (test build only, same rule as §59). Groups, each its own PR:
@@ -6707,7 +6707,7 @@ into "Protein doneness".
   updated in the two menu editors).
 
 **Group 6 (notifications): migration 0090 + new `send-push` + 3 functions
-changed, PR open, NOT applied or deployed yet.** Founder's answers: one
+changed. Applied, deployed and merged 2026-12-08 (PR #154).** Founder's answers: one
 setting per event type; receipts and refund emails always go out; sounds:
 **all six, Two-tone the default** (2026-12-07); founder sets up Firebase
 from `docs/push-notifications-setup.md`; delivery-job push every time a
@@ -6772,5 +6772,14 @@ job enters the pool, including after a release, once per job per cycle.
   `cron-waitlist-restock-check`; merge; regenerate `database.ts`
   (hand-edited here). Safe before the build: no device is registered, so
   everyone keeps today's texts and emails.
+- **Done 2026-12-08 (founder: "Apply, deploy, merge"):** 0090 applied
+  (only pending migration); `send-push`, `update-suborder-status`,
+  `update-delivery-status`, `cron-waitlist-restock-check` deployed.
+  Read-only checks: anon refused on `push_tokens`,
+  `notification_settings` and `register_push_token` (401); `send-push`
+  refuses the anon key (403) and no token (401); Browse read still 200.
+  PR #154 merged (CI green); `database.ts` regenerated (adds
+  `delivery_job_alerts` and relationships). Still to do: founder's
+  Firebase setup, then the test build (release build, R8 check).
 
 **Next: group 7 (rotation and tab bar).**
