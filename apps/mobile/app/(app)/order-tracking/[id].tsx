@@ -8,6 +8,7 @@ import { invokeFunction } from "../../../src/lib/invoke-function";
 import { MessageThread } from "../../../src/components/message-thread";
 import { PickupAddressLink } from "../../../src/components/pickup-address-link";
 import { TopBarButton } from "../../../src/components/top-bar-button";
+import { CustomizationLines } from "../../../src/components/customization-lines";
 import { formatDateTime, formatDayClock } from "../../../src/features/cart/time";
 
 const PICKUP_STEPS = ["received", "confirmed", "preparing", "ready", "completed"];
@@ -157,7 +158,13 @@ export default function OrderTracking() {
     regions: { time_zone: string } | null;
   } | null;
   const kitchenTimeZone = vendor?.regions?.time_zone;
-  const items = (suborder.order_items ?? []) as unknown as { id: string; name_snapshot: string; quantity: number; unit_price_cents: number }[];
+  const items = (suborder.order_items ?? []) as unknown as {
+    id: string;
+    name_snapshot: string;
+    quantity: number;
+    unit_price_cents: number;
+    customization: unknown;
+  }[];
   const steps = suborder.fulfillment === "pickup" ? PICKUP_STEPS : DELIVERY_STEPS;
   const isTerminalIssue = suborder.status === "cancelled" || suborder.status === "refunded";
   const currentIndex = steps.indexOf(suborder.status);
@@ -268,11 +275,14 @@ export default function OrderTracking() {
       <View className="gap-2 rounded-lg bg-white/5 p-4">
         <Text className="font-semibold text-white">Items</Text>
         {items.map((item) => (
-          <View key={item.id} className="flex-row justify-between gap-3">
-            <Text className="flex-1 text-white/80">
-              {item.quantity}x {item.name_snapshot}
-            </Text>
-            <Text className="text-white/60">${((item.unit_price_cents * item.quantity) / 100).toFixed(2)}</Text>
+          <View key={item.id} className="gap-1">
+            <View className="flex-row justify-between gap-3">
+              <Text className="flex-1 text-white/80">
+                {item.quantity}x {item.name_snapshot}
+              </Text>
+              <Text className="text-white/60">${((item.unit_price_cents * item.quantity) / 100).toFixed(2)}</Text>
+            </View>
+            <CustomizationLines customization={item.customization} />
           </View>
         ))}
       </View>

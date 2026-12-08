@@ -1,8 +1,17 @@
-import { ALLERGENS, ALLERGEN_LABELS, type Allergen, type Database } from "@cotto/shared";
+import {
+  ALLERGENS,
+  ALLERGEN_LABELS,
+  optionGroupsProblem,
+  readOptionGroups,
+  type Allergen,
+  type Database,
+  type MenuOptionGroup,
+} from "@cotto/shared";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { uploadVendorImage } from "../../lib/upload-image";
+import { OptionsEditor } from "./options-editor";
 
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
 
@@ -15,6 +24,8 @@ export interface ItemFormValues {
   priceDollars: string;
   allergens: Allergen[];
   imageUrls: string[];
+  optionGroups: MenuOptionGroup[];
+  allowSpecialInstructions: boolean;
 }
 
 interface Props {
@@ -31,6 +42,8 @@ export function ItemForm({ vendorId, existing, onCancel, onSave }: Props) {
   const [priceDollars, setPriceDollars] = useState(existing ? (existing.price_cents / 100).toFixed(2) : "");
   const [allergens, setAllergens] = useState<Allergen[]>((existing?.allergens as Allergen[]) ?? []);
   const [imageUrls, setImageUrls] = useState<string[]>(existing?.image_urls ?? []);
+  const [optionGroups, setOptionGroups] = useState<MenuOptionGroup[]>(readOptionGroups(existing?.option_groups));
+  const [allowNote, setAllowNote] = useState(existing?.allow_special_instructions ?? true);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,9 +84,29 @@ export function ItemForm({ vendorId, existing, onCancel, onSave }: Props) {
       setError("Enter a valid price.");
       return;
     }
+    // Trim names before checking, so stray spaces never block a save.
+    const cleanGroups = optionGroups.map((g) => ({
+      ...g,
+      name: g.name.trim(),
+      options: g.options.map((o) => ({ ...o, name: o.name.trim() })),
+    }));
+    const optionsProblem = optionGroupsProblem(cleanGroups);
+    if (optionsProblem) {
+      setError(optionsProblem);
+      return;
+    }
     setSaving(true);
     try {
-      await onSave({ name, description, ingredients, priceDollars, allergens, imageUrls });
+      await onSave({
+        name,
+        description,
+        ingredients,
+        priceDollars,
+        allergens,
+        imageUrls,
+        optionGroups: cleanGroups,
+        allowSpecialInstructions: allowNote,
+      });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -155,6 +188,8 @@ export function ItemForm({ vendorId, existing, onCancel, onSave }: Props) {
           );
         })}
       </View>
+
+      <OptionsEditor groups={optionGroups} onChange={setOptionGroups} allowNote={allowNote} onAllowNoteChange={setAllowNote} />
 
       {error && <Text className="text-red-400">{error}</Text>}
 

@@ -1,4 +1,4 @@
-import { deliveryAddressText } from "@cotto/shared";
+import { customizationSummary, deliveryAddressText } from "@cotto/shared";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
@@ -112,16 +112,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               );
             })()}
             <ul className="mt-2 text-sm">
-              {(suborder.order_items as { name_snapshot: string; quantity: number; unit_price_cents: number }[])?.map(
-                (item, i) => (
-                  <li key={i} className="flex justify-between">
+              {(
+                suborder.order_items as { name_snapshot: string; quantity: number; unit_price_cents: number; customization: unknown }[]
+              )?.map((item, i) => (
+                <li key={i}>
+                  <div className="flex justify-between">
                     <span>
                       {item.quantity}&times; {item.name_snapshot}
                     </span>
                     <span>${((item.unit_price_cents * item.quantity) / 100).toFixed(2)}</span>
-                  </li>
-                )
-              )}
+                  </div>
+                  {customizationSummary(item.customization).map((line, j) => (
+                    <p key={j} className="pl-4 text-xs text-muted-foreground">
+                      {line}
+                    </p>
+                  ))}
+                </li>
+              ))}
             </ul>
           </div>
         ))}

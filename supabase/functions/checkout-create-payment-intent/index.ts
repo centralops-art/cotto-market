@@ -36,6 +36,7 @@ import { clearStaleCheckouts } from "../_shared/stale-checkout.ts";
 import { DEFAULT_TIME_ZONE, isValidDeliveryWindow, type WeekHours, zonedParts } from "../_shared/bundle-pricing.ts";
 import { loadRetailDeliveryFee, NO_RDF } from "../_shared/retail-delivery-fee.ts";
 import { storedDeliveryAddress } from "../_shared/delivery-address.ts";
+import { CART_LINE_SELECT, CheckoutError, type KitchenItem, kitchenItemsFromCart, repriceCart } from "../_shared/checkout-kitchen.ts";
 
 type Cents = number;
 
@@ -171,31 +172,24 @@ Deno.serve(async (req) => {
     const stale = await clearStaleCheckouts(service, stripe, cartId);
     if (stale) return json({ error: stale.error }, stale.status);
 
-    // Price and vendor are never taken from cart_items -- a client can submit
-    // arbitrary values for both via a direct API call (migration 0022 also
-    // closes this at the DB layer). menu_items is the only source of truth.
+    // A client can't set a cart line's price: the database's trigger (0022,
+    // 0089) sets it from menu_items plus the dish's option upcharges, and
+    // repriceCart re-runs that against the live menu right now.
+    const problems = await repriceCart(supabase, cartId);
     const { data: rawCartItems, error: itemsError } = await supabase
       .from("cart_items")
-      .select("id, menu_item_id, quantity, menu_items(name, price_cents, vendor_id, is_available, is_sold_out, deleted_at)")
+      .select(CART_LINE_SELECT)
       .eq("cart_id", cartId);
     if (itemsError) throw itemsError;
 
-    const kitchenItems = (rawCartItems ?? []).filter(
-      (item) => (item.menu_items as unknown as { vendor_id: string } | null)?.vendor_id === vendorId
-    );
-    if (kitchenItems.length === 0) return json({ error: "There's nothing from this kitchen in your cart." }, 400);
-
-    for (const item of kitchenItems) {
-      const mi = item.menu_items as unknown as { is_available: boolean; is_sold_out: boolean; deleted_at: string | null } | null;
-      if (!mi || mi.deleted_at || !mi.is_available || mi.is_sold_out) {
-        return json({ error: "One of the items in your cart is no longer available. Please remove it and try again." }, 409);
-      }
+    let items: KitchenItem[];
+    try {
+      items = kitchenItemsFromCart(rawCartItems ?? [], vendorId, problems);
+    } catch (err) {
+      if (err instanceof CheckoutError) return json({ error: err.message, code: err.code }, err.status);
+      throw err;
     }
-
-    const items = kitchenItems.map((item) => {
-      const mi = item.menu_items as unknown as { name: string; price_cents: number };
-      return { menu_item_id: item.menu_item_id, quantity: item.quantity, unit_price_cents: mi.price_cents, name: mi.name };
-    });
+    if (items.length === 0) return json({ error: "There's nothing from this kitchen in your cart." }, 400);
 
     const { data: settings, error: settingsError } = await service
       .from("system_settings")
@@ -417,6 +411,7 @@ Deno.serve(async (req) => {
         name_snapshot: i.name,
         unit_price_cents: i.unit_price_cents,
         quantity: i.quantity,
+        customization: i.customization,
       }))
     );
     if (orderItemsError) throw orderItemsError;

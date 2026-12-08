@@ -1,4 +1,11 @@
-import { ALLERGEN_LABELS, type Allergen } from "@cotto/shared";
+import {
+  ALLERGEN_LABELS,
+  defaultPicks,
+  readOptionGroups,
+  resolveCustomization,
+  type Allergen,
+  type OptionPick,
+} from "@cotto/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,6 +16,7 @@ import { addToCart, useInvalidateCart, useOpenCart } from "../../../src/lib/use-
 import { CartButton } from "../../../src/components/cart-button";
 import { StarRating } from "../../../src/components/star-rating";
 import { TopBarButton } from "../../../src/components/top-bar-button";
+import { OptionPicker } from "../../../src/features/item-options/option-picker";
 
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +26,9 @@ export default function ItemDetail() {
   const { width: screenWidth } = useWindowDimensions();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  // Choices (§63 group 5); null until the customer changes one = the dish's defaults.
+  const [picks, setPicks] = useState<Record<string, OptionPick[]> | null>(null);
+  const [note, setNote] = useState("");
   const cartQuery = useOpenCart();
   const invalidateCart = useInvalidateCart(cartQuery.data?.id);
 
@@ -97,7 +108,12 @@ export default function ItemDetail() {
   const addItem = useMutation({
     mutationFn: async () => {
       if (!id || !itemQuery.data || !cartQuery.data) return;
-      await addToCart(cartQuery.data.id, itemQuery.data.vendor_id, id, itemQuery.data.price_cents, quantity);
+      const groups = readOptionGroups(itemQuery.data.option_groups);
+      await addToCart(cartQuery.data.id, itemQuery.data.vendor_id, id, quantity, {
+        v: 1,
+        groups: picks ?? defaultPicks(groups),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
     },
     onSuccess: () => {
       invalidateCart();
@@ -116,6 +132,20 @@ export default function ItemDetail() {
 
   const item = itemQuery.data;
   const allergens = item.allergens as Allergen[];
+  const optionGroups = readOptionGroups(item.option_groups);
+  const currentPicks = picks ?? defaultPicks(optionGroups);
+  // Same rules the database applies when the line is saved.
+  let unitCents = item.price_cents;
+  let choiceProblem: string | null = null;
+  try {
+    unitCents += resolveCustomization(optionGroups, item.allow_special_instructions, {
+      v: 1,
+      groups: currentPicks,
+      note,
+    }).upcharge_cents;
+  } catch (err) {
+    choiceProblem = (err as Error).message;
+  }
 
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ paddingBottom: 48 }}>
@@ -185,6 +215,19 @@ export default function ItemDetail() {
           </Pressable>
         ) : (
           <View className="mt-6 gap-3">
+            {(optionGroups.length > 0 || item.allow_special_instructions) && (
+              <OptionPicker
+                groups={optionGroups}
+                picks={currentPicks}
+                onChange={(next) => {
+                  setPicks(next);
+                  setAdded(false);
+                }}
+                allowNote={item.allow_special_instructions}
+                note={note}
+                onNoteChange={setNote}
+              />
+            )}
             <View className="flex-row items-center justify-center gap-4">
               <Pressable
                 className="h-10 w-10 items-center justify-center rounded-full bg-white/10"
@@ -202,7 +245,7 @@ export default function ItemDetail() {
             </View>
             <Pressable
               className="items-center rounded-lg bg-cotto-accent py-3 disabled:opacity-50"
-              disabled={addItem.isPending || !cartQuery.data}
+              disabled={addItem.isPending || !cartQuery.data || !!choiceProblem}
               onPress={() => {
                 setAdded(false);
                 addItem.mutate();
@@ -211,9 +254,11 @@ export default function ItemDetail() {
               {addItem.isPending ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text className="font-semibold text-white">Add to cart</Text>
+                <Text className="font-semibold text-white">Add to cart · ${((unitCents * quantity) / 100).toFixed(2)}</Text>
               )}
             </Pressable>
+            {choiceProblem && <Text className="text-center text-white/60">{choiceProblem}</Text>}
+            {addItem.error && <Text className="text-center text-red-400">{(addItem.error as Error).message}</Text>}
             {added && <Text className="text-center text-cotto-accent">Added to cart</Text>}
           </View>
         )}

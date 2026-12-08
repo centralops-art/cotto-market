@@ -675,6 +675,7 @@ export type Database = {
       menu_items: {
         Row: {
           allergens: string[]
+          allow_special_instructions: boolean
           created_at: string
           deleted_at: string | null
           description: string | null
@@ -685,6 +686,7 @@ export type Database = {
           is_sold_out: boolean
           menu_category_id: string | null
           name: string
+          option_groups: Json
           price_cents: number
           search_tsv: unknown
           sort_order: number
@@ -694,6 +696,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allergens?: string[]
+          allow_special_instructions?: boolean
           created_at?: string
           deleted_at?: string | null
           description?: string | null
@@ -704,6 +707,7 @@ export type Database = {
           is_sold_out?: boolean
           menu_category_id?: string | null
           name: string
+          option_groups?: Json
           price_cents: number
           search_tsv?: never
           sort_order?: number
@@ -712,6 +716,7 @@ export type Database = {
         }
         Update: {
           allergens?: string[]
+          allow_special_instructions?: boolean
           created_at?: string
           deleted_at?: string | null
           description?: string | null
@@ -722,6 +727,7 @@ export type Database = {
           is_sold_out?: boolean
           menu_category_id?: string | null
           name?: string
+          option_groups?: Json
           price_cents?: number
           search_tsv?: never
           sort_order?: number
@@ -2233,6 +2239,13 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reprice_cart: {
+        Args: { p_cart_id: string }
+        Returns: {
+          cart_item_id: string
+          problem: string
+        }[]
       }
       report_review: {
         Args: { reason: string; review_id: string }
