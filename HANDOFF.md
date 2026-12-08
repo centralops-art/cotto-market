@@ -6839,7 +6839,7 @@ An outside static review (founder ran the code exports through another AI,
 no caller check, and anon could execute it (0047 never revoked PUBLIC/anon,
 and 0010's `alter default privileges ... grant execute on functions to anon`
 grants it anyway). Anyone with the public anon key could flag (hide) any
-review and overwrite `flagged_reason`. 0047's own test (§ Phase 10, 18/18)
+review and overwrite `flagged_reason`. 0047's own test (§20, 18/18)
 only covered a signed-in stranger.
 
 - **0091 `report_review_auth`:** revoke execute from public/anon, grant to
@@ -6859,7 +6859,7 @@ only covered a signed-in stranger.
   report_review" (401).
 - **Not verified server-side:** the signed-in path. The throwaway-fixture
   script needs the service-role key, which this session's permissions
-  refused (same as §36's note); `db dump` needs Docker. Founder check:
+  refused (same as §25's note); `db dump` needs Docker. Founder check:
   report a review in the app while signed in -> confirmation, no error.
 - Rollback: re-run 0047's function body and
   `grant execute on function public.report_review(uuid, text) to anon;`.
