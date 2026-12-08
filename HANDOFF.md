@@ -6616,3 +6616,12 @@ redirects to `/kitchen` (200). App parts wait for the build.
   bundle export. Not seen on a phone yet.
 - **Order (founder's OK):** apply 0088, merge, regenerate `database.ts`
   (hand-edited here). Older builds never touch the table.
+- **Done 2026-12-07 (founder: "Apply and merge"):** 0088 applied with `db
+  push` (only pending migration; `migration list` shows 0088 remote).
+  Anon read of `customer_addresses` refused (42501); Browse select still
+  200. PR #150 merged. Regenerated `database.ts` was identical to the
+  hand edit, so no types PR.
+
+**Next: group 5 (item customizations).** Biggest group: option groups on
+menu items, server-side pricing (0022's price trigger and the checkout
+functions), old builds blocked from items with a required option.
