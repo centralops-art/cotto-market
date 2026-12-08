@@ -6463,7 +6463,7 @@ Vercel project `cotto-web` is now connected to GitHub (below).
   for `apps/web/apps/web`). Redeploy without a commit from the Vercel
   dashboard. Don't deploy the site by hand any more; merge instead.
 
-## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-5 done)
+## 63. Founder's feature batch 2026-12-07 (planned in 7 groups; groups 1-5 done, group 6 in PR)
 
 Founder's list, answers given 2026-12-07. One store build at the end
 (test build only, same rule as §59). Groups, each its own PR:
@@ -6706,4 +6706,71 @@ into "Protein doneness".
   functions and types `option_groups` as `NonNullable<Json>` (casts
   updated in the two menu editors).
 
-**Next: group 6 (notifications).**
+**Group 6 (notifications): migration 0090 + new `send-push` + 3 functions
+changed, PR open, NOT applied or deployed yet.** Founder's answers: one
+setting per event type; receipts and refund emails always go out; sounds:
+**all six, Two-tone the default** (2026-12-07); founder sets up Firebase
+from `docs/push-notifications-setup.md`; delivery-job push every time a
+job enters the pool, including after a release, once per job per cycle.
+- *Sounds:* six original chimes made by
+  `apps/mobile/scripts/make-notification-sounds.mjs` (ours, no license):
+  `assets/sounds/two_tone.wav`, `kitchen_bell`, `order_up`, `marimba`,
+  `pop`, `soft_rise` (underscores: Android resource names allow no "-").
+  Settings keys use hyphens (`two-tone`); the file is the key with "_".
+  Plus "Phone's default sound".
+- *Data (0090):* `push_tokens` (one row per device; written only through
+  `register_push_token` / `unregister_push_token`, which move a token to
+  whoever signs in on that device; guests get none; deleted accounts lose
+  theirs). `notification_settings` (owner-only; no row = defaults):
+  `order_updates` push | text_email | off, `messages` push | off,
+  `waitlist` push | email | off, `delivery_jobs` push | off, `sound`.
+- *Fallback:* "push" with no device registered (older build, permission
+  off) gets today's texts and emails instead, so nobody loses updates
+  before the new build. A cancellation email always goes out (it promises
+  a refund). No new SMS types.
+- *Sending:* `_shared/push.ts` posts to Expo's push service (Expo forwards
+  to APNs/FCM with the keys in EAS credentials); one Android channel per
+  sound (`cotto-<sound>`, created by the app; Android fixes a channel's
+  sound); drops tokens Expo reports as gone; failures go to audit_log.
+  Optional `EXPO_ACCESS_TOKEN` secret only if enhanced push security is
+  turned on.
+  - Order updates: `update-suborder-status` (kitchen's steps) and
+    `update-delivery-status` ("on the way", "delivered"; new, push only,
+    one per customer for a bundle).
+  - Waitlist: `cron-waitlist-restock-check`.
+  - Messages: trigger on `messages` -> `request_push()` (pg_net, vault
+    `project_url` + `service_role_key`, as the crons) -> `send-push`.
+  - Delivery jobs: triggers on `vendor_suborders` (ready, or back to the
+    pool), `delivery_claims` (released) and `delivery_bundles` (new
+    cycle) -> `alert_delivery_job_*()` check the job is in the pool (same
+    rules as `can_view_pool_*` minus the driver) and insert into
+    `delivery_job_alerts` (job, cycle); only a new row pushes. `send-push`
+    sends to on-duty, active drivers whose kitchen is in the job's region
+    and who have delivery jobs on. Text: kitchen, city and the driver's
+    estimated share.
+  - `request_push` never blocks the write (missing secret or pg_net error
+    only logs a warning).
+- *App:* `expo-notifications` (new native module: **needs the new store
+  build**; test a release build for R8, §59). `src/lib/push.ts`: asks once
+  after sign-in (not guests), saves the token, Android channels, sound
+  preview via a local notification, sign-out unregisters. Tapping a
+  notification opens its screen (order tracking, kitchen order, dish,
+  Deliveries). Account > **Notifications**: the four settings (delivery
+  jobs only for active drivers), sound list, and a "Turn on notifications"
+  prompt when the phone has them off. `app.config.ts` reads
+  `GOOGLE_SERVICES_JSON` (EAS file variable) for Android.
+- *Tested:* PGlite 26 checks (tokens move between accounts, guest and anon
+  refused, RLS on settings, message push, job push once per cycle for
+  singles and bundles including release order, pickup orders never push,
+  missing secrets don't block writes, account deletion); all typecheck,
+  lint, tests; Expo config resolves the plugin; Android bundle export.
+  Functions parse-checked only (no Deno). No push received on a phone yet:
+  needs Firebase + the new build.
+- **Order (founder's OK):** apply 0090; deploy `send-push` (new; JWT
+  check stays on, the database calls it with the service-role key),
+  `update-suborder-status`, `update-delivery-status`,
+  `cron-waitlist-restock-check`; merge; regenerate `database.ts`
+  (hand-edited here). Safe before the build: no device is registered, so
+  everyone keeps today's texts and emails.
+
+**Next: group 7 (rotation and tab bar).**

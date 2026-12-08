@@ -23,6 +23,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
+import { loadSettings, sendPush } from "../_shared/push.ts";
 
 const NEXT: Record<string, string> = {
   claimed: "en_route_to_pickup",
@@ -105,6 +106,7 @@ Deno.serve(async (req) => {
         target_id: suborderId,
         metadata: { from: so.status, to: newStatus, claim_id: claim.id },
       });
+      if (newStatus === "en_route_to_customer") await pushDeliveryUpdate(service, [suborderId!], newStatus);
 
       return json({ ok: true });
     }
@@ -121,6 +123,7 @@ Deno.serve(async (req) => {
       target_id: suborderId,
       metadata: { from: so.status, to: "delivered", claim_id: claim.id },
     });
+    await pushDeliveryUpdate(service, [suborderId!], "delivered");
 
     // Best-effort driver payout Transfer -- graceful degradation, same
     // pattern as the cook-side Transfer in stripe-webhook. Never blocks
@@ -202,6 +205,34 @@ type Service = SupabaseClient;
 
 const GONE = new Set(["cancelled", "refunded"]);
 
+/** "On the way" / "Delivered" pushes for customers who chose push (§63
+ * group 6). New: no text or email existed for these steps, so none is
+ * added. One push per customer, even for a bundle. Best-effort. */
+async function pushDeliveryUpdate(service: Service, suborderIds: string[], status: string): Promise<void> {
+  try {
+    const { data } = await service
+      .from("vendor_suborders")
+      .select("id, orders(customer_profile_id)")
+      .in("id", suborderIds);
+    const byCustomer = new Map<string, string>();
+    for (const row of data ?? []) {
+      const customer = (row.orders as unknown as { customer_profile_id: string } | null)?.customer_profile_id;
+      if (customer && !byCustomer.has(customer)) byCustomer.set(customer, row.id);
+    }
+    const settings = await loadSettings(service, Array.from(byCustomer.keys()));
+    for (const [customer, suborderId] of byCustomer) {
+      if (settings.get(customer)?.order_updates !== "push") continue;
+      await sendPush(service, [customer], {
+        title: status === "delivered" ? "Your order was delivered" : "Your order is on the way",
+        body: status === "delivered" ? "Enjoy! You can rate your order in the app." : "Your driver has picked up your food and is heading to you.",
+        url: `/order-tracking/${suborderId}`,
+      });
+    }
+  } catch (err) {
+    await service.from("audit_log").insert({ action: "push_send_failed", reason: (err as Error).message, metadata: { status } });
+  }
+}
+
 async function updateBundle(service: Service, userId: string, bundleId: string, newStatus: string, json: Json): Promise<Response> {
   if (newStatus !== "en_route_to_customer" && newStatus !== "delivered") {
     return json({ error: "A bundle can only be marked out for delivery or delivered; pick up each kitchen on its own." }, 400);
@@ -254,6 +285,7 @@ async function updateBundle(service: Service, userId: string, bundleId: string, 
     target_id: bundleId,
     metadata: { from, to: newStatus, bundle_claim_id: claim.id, stops: stops.map((s) => s.id) },
   });
+  await pushDeliveryUpdate(service, stops.map((s) => s.id), newStatus);
   if (newStatus === "en_route_to_customer") return json({ ok: true });
 
   // Delivered: one payout for the whole bundle, funded by the bundle's

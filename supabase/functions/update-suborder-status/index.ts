@@ -19,6 +19,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
 import { corsHeaders } from "../_shared/cors.ts";
 import { repriceDeliveryBundle } from "../_shared/bundle-reprice.ts";
+import { loadSettings, profilesWithDevices, sendPush } from "../_shared/push.ts";
 
 const NOTIFIABLE_STATUSES = new Set(["confirmed", "preparing", "ready", "completed", "cancelled"]);
 
@@ -152,6 +153,18 @@ Deno.serve(async (req) => {
           ? `${text}\n\nPickup address: ${pickupAddress}`
           : text;
 
+      // The customer's choice (§63 group 6): push, or today's text + email,
+      // or off. Push with no device yet (older build, permission off) falls
+      // back to text + email. A cancellation email always goes out (it says
+      // a refund is coming, and refund notices always go out).
+      const pref = (await loadSettings(service, [order.customer_profile_id])).get(order.customer_profile_id)!.order_updates;
+      const hasDevice = pref === "push" && (await profilesWithDevices(service, [order.customer_profile_id])).size > 0;
+      const classic = pref === "text_email" || (pref === "push" && !hasDevice);
+      const sendEmailNow = classic || newStatus === "cancelled";
+      if (hasDevice) {
+        await sendPush(service, [order.customer_profile_id], { title: subject, body: text, url: `/order-tracking/${suborderId}` });
+      }
+
       async function logNotifyFailure(channel: "email" | "sms", reason: string) {
         await service.from("audit_log").insert({
           action: `suborder_notify_${channel}_failed`,
@@ -162,7 +175,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      if (customerEmail) {
+      if (customerEmail && sendEmailNow) {
         const resendKey = Deno.env.get("RESEND_API_KEY");
         if (resendKey) {
           try {
@@ -178,7 +191,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (customerProfile?.phone && customerProfile.sms_opt_in) {
+      if (classic && customerProfile?.phone && customerProfile.sms_opt_in) {
         const twilioSid = Deno.env.get("TWILIO_ACCOUNT_SID");
         const twilioToken = Deno.env.get("TWILIO_AUTH_TOKEN");
         const twilioFrom = Deno.env.get("TWILIO_FROM_NUMBER");
