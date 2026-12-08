@@ -125,7 +125,7 @@ export default function MenuPage() {
               price_cents: v.priceCents,
               allergens: v.allergens,
               image_urls: v.imageUrls,
-              option_groups: v.optionGroups as unknown as Json,
+              option_groups: v.optionGroups as unknown as NonNullable<Json>,
               allow_special_instructions: v.allowSpecialInstructions,
               sort_order: inCategory,
             })
@@ -153,7 +153,7 @@ export default function MenuPage() {
                 price_cents: v.priceCents,
                 allergens: v.allergens,
                 image_urls: v.imageUrls,
-                option_groups: v.optionGroups as unknown as Json,
+                option_groups: v.optionGroups as unknown as NonNullable<Json>,
                 allow_special_instructions: v.allowSpecialInstructions,
                 menu_category_id: v.categoryId,
               })

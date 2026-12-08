@@ -686,7 +686,7 @@ export type Database = {
           is_sold_out: boolean
           menu_category_id: string | null
           name: string
-          option_groups: Json
+          option_groups: NonNullable<Json>
           price_cents: number
           search_tsv: unknown
           sort_order: number
@@ -707,7 +707,7 @@ export type Database = {
           is_sold_out?: boolean
           menu_category_id?: string | null
           name: string
-          option_groups?: Json
+          option_groups?: NonNullable<Json>
           price_cents: number
           search_tsv?: never
           sort_order?: number
@@ -727,7 +727,7 @@ export type Database = {
           is_sold_out?: boolean
           menu_category_id?: string | null
           name?: string
-          option_groups?: Json
+          option_groups?: NonNullable<Json>
           price_cents?: number
           search_tsv?: never
           sort_order?: number
@@ -2053,6 +2053,9 @@ export type Database = {
         Returns: boolean
       }
       is_valid_time_zone: { Args: { p_tz: string }; Returns: boolean }
+      menu_option_groups_problem: { Args: { groups: Json }; Returns: string }
+      menu_option_int: { Args: { v: Json }; Returns: number }
+      menu_option_trim: { Args: { t: string }; Returns: string }
       my_kitchen_stats: {
         Args: { p_bucket?: string; p_days?: number }
         Returns: Json
@@ -2240,6 +2243,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      report_review: {
+        Args: { reason: string; review_id: string }
+        Returns: undefined
+      }
       reprice_cart: {
         Args: { p_cart_id: string }
         Returns: {
@@ -2247,9 +2254,9 @@ export type Database = {
           problem: string
         }[]
       }
-      report_review: {
-        Args: { reason: string; review_id: string }
-        Returns: undefined
+      resolve_menu_customization: {
+        Args: { allow_note: boolean; groups: Json; input: Json }
+        Returns: Json
       }
       review_customer_first_name: {
         Args: { review_id: string }
