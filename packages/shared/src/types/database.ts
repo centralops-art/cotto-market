@@ -39,6 +39,132 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_users: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          email: string
+          full_name: string
+          id: string
+          is_active: boolean
+          is_founder: boolean
+          level: Database["public"]["Enums"]["admin_level"]
+          profile_id: string | null
+          region_ids: string[]
+          updated_at: string
+          zip_codes: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          email: string
+          full_name: string
+          id?: string
+          is_active?: boolean
+          is_founder?: boolean
+          level: Database["public"]["Enums"]["admin_level"]
+          profile_id?: string | null
+          region_ids?: string[]
+          updated_at?: string
+          zip_codes?: string[]
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          full_name?: string
+          id?: string
+          is_active?: boolean
+          is_founder?: boolean
+          level?: Database["public"]["Enums"]["admin_level"]
+          profile_id?: string | null
+          region_ids?: string[]
+          updated_at?: string
+          zip_codes?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_users_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_users_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_work_items: {
+        Row: {
+          claimed_at: string
+          claimed_by: string | null
+          id: string
+          item_id: string
+          item_type: string
+          reason: string | null
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          snapshot: NonNullable<Json>
+          vendor_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          claimed_by?: string | null
+          id?: string
+          item_id: string
+          item_type: string
+          reason?: string | null
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          snapshot?: NonNullable<Json>
+          vendor_id?: string | null
+        }
+        Update: {
+          claimed_at?: string
+          claimed_by?: string | null
+          id?: string
+          item_id?: string
+          item_type?: string
+          reason?: string | null
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          snapshot?: NonNullable<Json>
+          vendor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_work_items_claimed_by_fkey"
+            columns: ["claimed_by"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_work_items_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_work_items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -2063,6 +2189,62 @@ export type Database = {
     }
     Functions: {
       active_region_for_zip: { Args: { p_zip: string }; Returns: string }
+      admin_can_take_over: {
+        Args: { p_admin_id: string; p_holder_id: string; p_vendor_id: string }
+        Returns: boolean
+      }
+      admin_claim_item: {
+        Args: { p_admin_id: string; p_item_id: string; p_item_type: string }
+        Returns: undefined
+      }
+      admin_level_rank: {
+        Args: { p_level: Database["public"]["Enums"]["admin_level"] }
+        Returns: number
+      }
+      admin_order_fully_in_scope: {
+        Args: { p_admin_id: string; p_order_id: string }
+        Returns: boolean
+      }
+      admin_release_item: {
+        Args: { p_admin_id: string; p_item_id: string; p_item_type: string }
+        Returns: undefined
+      }
+      admin_require_claim: {
+        Args: { p_admin_id: string; p_item_id: string; p_item_type: string }
+        Returns: {
+          claimed_at: string
+          claimed_by: string | null
+          id: string
+          item_id: string
+          item_type: string
+          reason: string | null
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          snapshot: NonNullable<Json>
+          vendor_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "admin_work_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_resolve_application: {
+        Args: {
+          p_admin_id: string
+          p_approve: boolean
+          p_item_id: string
+          p_item_type: string
+          p_reason?: string
+        }
+        Returns: undefined
+      }
+      admin_resolve_review: {
+        Args: { p_action: string; p_admin_id: string; p_review_id: string }
+        Returns: string
+      }
       admin_retail_delivery_fee_report: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -2075,9 +2257,252 @@ export type Database = {
           state_name: string
         }[]
       }
+      admin_scoped_orders: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          cart_id: string | null
+          created_at: string
+          currency: string
+          customer_profile_id: string
+          delivery_fee_cents: number
+          id: string
+          payment_intent_id: string | null
+          platform_fee_cents: number
+          region_id: string
+          status: Database["public"]["Enums"]["order_payment_status"]
+          subtotal_cents: number
+          tax_cents: number
+          total_cents: number
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_scoped_profiles: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          allergen_preferences: string[]
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          phone: string | null
+          phone_verification_exempt: boolean
+          phone_verified_at: string | null
+          role: Database["public"]["Enums"]["user_role"]
+          sms_opt_in: boolean
+          status: Database["public"]["Enums"]["profile_status"]
+          stripe_customer_id: string | null
+          suspended_reason: string | null
+          updated_at: string
+          username: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "profiles"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_scoped_regions: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          base_delivery_fee_cents: number
+          claim_window_t1_minutes: number
+          claim_window_t2_minutes: number
+          claim_window_t3_minutes: number
+          created_at: string
+          delivery_conflict_rule: Database["public"]["Enums"]["delivery_conflict_rule"]
+          delivery_payout_split_pct: number
+          dispatch_contact_name: string | null
+          dispatch_emails: string[]
+          dispatch_phone: string | null
+          free_delivery_miles: number
+          health_regs_url: string | null
+          id: string
+          is_active: boolean
+          max_bundle_route_miles: number
+          name: string
+          per_mile_fee_cents: number
+          slug: string
+          state: string
+          stop_fee_cents: number
+          time_zone: string
+          updated_at: string
+          zip_codes: string[]
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "regions"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_scoped_reviews: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          body: string | null
+          created_at: string
+          customer_profile_id: string
+          flagged_reason: string | null
+          id: string
+          image_url: string | null
+          is_flagged: boolean
+          rating_overall: number
+          updated_at: string
+          vendor_id: string
+          vendor_suborder_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "reviews"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_scoped_suborders: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          bundle_stop_index: number | null
+          charge_model: string
+          created_at: string
+          delivery_address: Json | null
+          delivery_bundle_id: string | null
+          delivery_cycle: number
+          delivery_fee_cents: number
+          delivery_instructions: string | null
+          delivery_lat: number | null
+          delivery_lng: number | null
+          delivery_payment_intent_id: string | null
+          delivery_window_at: string | null
+          fulfillment: Database["public"]["Enums"]["fulfillment_type"]
+          id: string
+          mapbox_eta_minutes: number | null
+          order_id: string
+          pickup_at: string | null
+          platform_fee_cents: number
+          ready_at: string | null
+          retail_delivery_fee_cents: number
+          retail_delivery_fee_collected_at: string | null
+          retail_delivery_fee_refunded_cents: number
+          retail_delivery_fee_state: string | null
+          status: Database["public"]["Enums"]["suborder_status"]
+          stripe_account_id: string | null
+          stripe_application_fee_id: string | null
+          stripe_payment_intent_id: string | null
+          stripe_tax_calculation_id: string | null
+          stripe_tax_reversal_id: string | null
+          stripe_tax_transaction_id: string | null
+          stripe_transfer_id: string | null
+          stripe_transfer_reversal_id: string | null
+          subtotal_cents: number
+          tax_cents: number
+          updated_at: string
+          vendor_id: string
+          vendor_payout_cents: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "vendor_suborders"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_scoped_vendors: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          address_line1: string | null
+          address_line2: string | null
+          cfpm_cert_expires_on: string | null
+          cfpm_cert_url: string | null
+          cfpm_expiry_warned_at: string | null
+          city: string | null
+          cottage_food_acknowledged_at: string | null
+          created_at: string
+          deleted_at: string | null
+          description: string | null
+          email: string | null
+          food_tags: string[]
+          free_trial_ends_at: string | null
+          header_image_url: string | null
+          hours: NonNullable<Json>
+          id: string
+          il_tax_account_id: string | null
+          lat: number | null
+          layout_style: Database["public"]["Enums"]["layout_style"]
+          lng: number | null
+          owner_profile_id: string
+          phone: string | null
+          platform_fee_pct: number | null
+          preorder_hours: NonNullable<Json>
+          published_at: string | null
+          region_id: string | null
+          rejected_reason: string | null
+          search_tsv: unknown
+          show_address: boolean | null
+          slug: string
+          sms_opt_in: boolean
+          social_links: NonNullable<Json>
+          state: string | null
+          status: Database["public"]["Enums"]["vendor_status"]
+          storefront_name: string
+          stripe_account_id: string | null
+          stripe_account_model: string | null
+          stripe_charges_enabled: boolean
+          stripe_tax_ready_at: string | null
+          stripe_tax_registration_id: string | null
+          suspended_reason: string | null
+          tagline: string | null
+          theme_palette: NonNullable<Json>
+          updated_at: string
+          vendor_types: string[]
+          website: string | null
+          zip: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "vendors"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_scoped_work_items: {
+        Args: { p_admin_id: string; p_region_id?: string }
+        Returns: {
+          claimed_at: string
+          claimed_by: string | null
+          id: string
+          item_id: string
+          item_type: string
+          reason: string | null
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          snapshot: NonNullable<Json>
+          vendor_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "admin_work_items"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_sees_everything: {
+        Args: { p_admin_id: string; p_region_id: string }
+        Returns: boolean
+      }
       admin_set_region_zip_codes: {
         Args: { p_region_id: string; p_zip_codes: string[] }
         Returns: undefined
+      }
+      admin_work_item_target: {
+        Args: { p_admin_id: string; p_item_id: string; p_item_type: string }
+        Returns: Record<string, unknown>
       }
       alert_delivery_job_bundle: {
         Args: { p_bundle_id: string }
@@ -2508,6 +2933,7 @@ export type Database = {
       }
     }
     Enums: {
+      admin_level: "global" | "regional_edit" | "regional_view" | "local_view"
       cart_status: "open" | "abandoned" | "checked_out"
       delivery_bundle_status:
         | "pending_payment"
@@ -2705,6 +3131,7 @@ export const Constants = {
   },
   public: {
     Enums: {
+      admin_level: ["global", "regional_edit", "regional_view", "local_view"],
       cart_status: ["open", "abandoned", "checked_out"],
       delivery_bundle_status: [
         "pending_payment",

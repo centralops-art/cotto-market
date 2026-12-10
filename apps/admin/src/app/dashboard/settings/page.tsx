@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 import { SettingsForm } from "./settings-form";
 
 export default async function SettingsPage() {
-  const admin = await requireAdmin();
-  if (!admin) redirect("/login");
+  const admin = await requireGlobalAdmin();
+  if (!admin) redirect("/dashboard");
 
   const { data: settings } = await admin.service
     .from("system_settings")

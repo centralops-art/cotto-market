@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/require-admin";
+import { resolveApplication } from "@/lib/work-items";
 import { sendEmail } from "@/lib/resend";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,22 +14,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     .eq("id", id)
     .single();
   if (profileError || !profile) return NextResponse.json({ error: "Delivery profile not found" }, { status: 404 });
-  if (profile.status !== "delivery_pending_review") {
-    return NextResponse.json({ error: "Delivery profile is not pending review" }, { status: 400 });
-  }
 
-  const { error: updateError } = await admin.service
-    .from("vendor_delivery_profiles")
-    .update({ status: "delivery_active", rejected_reason: null })
-    .eq("id", id);
-  if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
-
-  await admin.service.from("audit_log").insert({
-    actor_profile_id: admin.user.id,
-    action: "delivery_profile_approved",
-    target_table: "vendor_delivery_profiles",
-    target_id: id,
-  });
+  // Refused unless it's in this admin's area, still pending, and claimed by
+  // them. Also sets the status and writes the audit log (migration 0093).
+  const refused = await resolveApplication(admin, "driver_application", id, { approve: true });
+  if (refused) return refused;
 
   const vendor = profile.vendors as unknown as { storefront_name: string; email: string | null } | null;
   let emailError: string | undefined;

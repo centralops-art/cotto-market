@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { canEditRegion } from "@/lib/admin-access";
+import { canViewRegion, requireAdmin } from "@/lib/require-admin";
 import { RegionForm } from "./region-form";
 import { ZipCodesEditor } from "./zip-codes-editor";
 
@@ -9,6 +10,8 @@ export default async function RegionDetailPage({ params }: { params: Promise<{ i
   if (!admin) redirect("/login");
 
   const { id } = await params;
+  if (!(await canViewRegion(admin, id))) notFound();
+  const canEdit = canEditRegion(admin.me, id);
   const { data: region } = await admin.service.from("regions").select("*").eq("id", id).single();
   if (!region) notFound();
   const [{ data: others }, { count: vendorCount }, { data: states }] = await Promise.all([
@@ -16,6 +19,8 @@ export default async function RegionDetailPage({ params }: { params: Promise<{ i
     admin.service.from("vendors").select("id", { count: "exact", head: true }).eq("region_id", id).is("deleted_at", null),
     admin.service.from("states").select("code, name, time_zone, is_open").order("name"),
   ]);
+  // ZIPs can only be moved to a region this admin can also edit.
+  const moveTargets = (others ?? []).filter((r) => canEditRegion(admin.me, r.id));
   const regionState = states?.find((s) => s.code === region.state);
 
   return (
@@ -30,9 +35,20 @@ export default async function RegionDetailPage({ params }: { params: Promise<{ i
         {vendorCount ?? 0} vendors
       </p>
 
-      <ZipCodesEditor regionId={region.id} zipCodes={region.zip_codes} otherRegions={others ?? []} />
+      {!canEdit && (
+        <p className="mb-6 rounded-md bg-muted p-3 text-sm text-muted-foreground">
+          View only. Ask a Global Admin if something here needs to change.
+        </p>
+      )}
 
-      <RegionForm region={region} states={(states ?? []).map(({ code, name, time_zone }) => ({ code, name, time_zone }))} vendorCount={vendorCount ?? 0} />
+      <ZipCodesEditor regionId={region.id} zipCodes={region.zip_codes} otherRegions={moveTargets} readOnly={!canEdit} />
+
+      <RegionForm
+        readOnly={!canEdit}
+        region={region}
+        states={(states ?? []).map(({ code, name, time_zone }) => ({ code, name, time_zone }))}
+        vendorCount={vendorCount ?? 0}
+      />
     </main>
   );
 }

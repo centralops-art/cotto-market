@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
+import { workItemsFor } from "@/lib/work-items";
 import { waitlistReason } from "@/lib/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,9 @@ import { DiscordInvite } from "./discord-invite";
 import { FilterBar, FilterField, filterInputClass, listHref } from "@/components/list-filters";
 import { cityOptions, matchesCity, matchesSearch, normalizeQuery, param, placeLabel, toPlace } from "@/lib/list-search";
 
-const STATUS_TABS = ["pending_review", "waitlisted", "draft", "unpublished", "active", "suspended", "all"] as const;
+// "drivers" isn't a kitchen status: kitchens with a driver application waiting,
+// whatever status the kitchen itself has.
+const STATUS_TABS = ["pending_review", "drivers", "waitlisted", "draft", "unpublished", "active", "suspended", "all"] as const;
 
 export default async function VendorsPage({
   searchParams,
@@ -33,12 +36,12 @@ export default async function VendorsPage({
 
   const [{ data: allVendors }, { data: regionRows }, { data: stateRows }] = await Promise.all([
     admin.service
-      .from("vendors")
+      .rpc("admin_scoped_vendors", admin.view)
       .select(
-        "id, storefront_name, email, phone, status, city, zip, state, region_id, created_at, vendor_types, regions(name), vendor_delivery_profiles(status), vendor_team_drivers(status)"
+        "id, storefront_name, email, phone, status, city, zip, state, region_id, created_at, vendor_types, regions(name), vendor_delivery_profiles(id, status), vendor_team_drivers(id, status)"
       )
       .order("created_at", { ascending: false }),
-    admin.service.from("regions").select("id, name").order("name"),
+    admin.service.rpc("admin_scoped_regions", admin.view).select("id, name").order("name"),
     admin.service.from("states").select("code, name, is_open"),
   ]);
 
@@ -54,9 +57,30 @@ export default async function VendorsPage({
       matchesCity(cityFilter, toPlace(v.city, v.state)) &&
       matchesSearch(q, { text: [v.storefront_name, v.email, v.zip, v.city], phones: [v.phone] })
   );
-  const tabCount = (tab: (typeof STATUS_TABS)[number]) =>
-    tab === "all" ? filtered.length : filtered.filter((v) => v.status === tab).length;
-  const vendors = activeTab === "all" ? filtered : filtered.filter((v) => v.status === activeTab);
+  const pendingDriverIds = (v: (typeof filtered)[number]) => [
+    ...(v.vendor_delivery_profiles?.status === "delivery_pending_review" ? [v.vendor_delivery_profiles.id] : []),
+    ...v.vendor_team_drivers.filter((d) => d.status === "pending_review").map((d) => d.id),
+  ];
+  const inTab = (v: (typeof filtered)[number], tab: (typeof STATUS_TABS)[number]) =>
+    tab === "all" || (tab === "drivers" ? pendingDriverIds(v).length > 0 : v.status === tab);
+  const tabCount = (tab: (typeof STATUS_TABS)[number]) => filtered.filter((v) => inTab(v, tab)).length;
+  const vendors = filtered.filter((v) => inTab(v, activeTab));
+
+  // Who has claimed the applications shown.
+  const driverIds = vendors.flatMap(pendingDriverIds);
+  const [kitchenClaims, driverClaims, familyClaims] = await Promise.all([
+    workItemsFor(admin, "vendor_application", vendors.filter((v) => v.status === "pending_review").map((v) => v.id)),
+    workItemsFor(admin, "driver_application", driverIds),
+    workItemsFor(admin, "family_driver_application", driverIds),
+  ]);
+  const claimLabels = (v: (typeof filtered)[number]) => {
+    const label = (what: string, claim: { mine: boolean; holder: string } | null | undefined) =>
+      `${what}: ${claim ? (claim.mine ? "claimed by you" : `claimed by ${claim.holder}`) : "not claimed yet"}`;
+    return [
+      ...(v.status === "pending_review" ? [label("Kitchen application", kitchenClaims.claims.get(v.id))] : []),
+      ...pendingDriverIds(v).map((id) => label("Driver application", driverClaims.claims.get(id) ?? familyClaims.claims.get(id))),
+    ];
+  };
   const filtering = !!(q || regionFilter || stateFilter || cityFilter);
   // States with at least one kitchen, for the State filter.
   const vendorStates = Array.from(new Set((allVendors ?? []).map(vendorState).filter(Boolean))).sort();
@@ -111,7 +135,7 @@ export default async function VendorsPage({
                 {r.name}
               </option>
             ))}
-            <option value="none">No region</option>
+            {admin.me.level === "global" && <option value="none">No region</option>}
           </select>
         </FilterField>
         <FilterField label="State">
@@ -150,7 +174,7 @@ export default async function VendorsPage({
               activeTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
             )}
           >
-            {tab.replace("_", " ")}
+            {tab === "drivers" ? "drivers to review" : tab.replace("_", " ")}
             {filtering && <span className="ml-1 opacity-70">({tabCount(tab)})</span>}
           </Link>
         ))}
@@ -158,14 +182,21 @@ export default async function VendorsPage({
 
       {activeTab === "waitlisted" && (
         <p className="mb-4 text-sm text-muted-foreground">
-          These kitchens are in a state that isn&apos;t open, or in a ZIP no active region covers. Open the state on{" "}
-          <Link href="/dashboard/states" className="underline">
-            States
-          </Link>, or add the ZIP to a region of that state (or{" "}
-          <Link href="/dashboard/regions/new" className="underline">
-            create a region
-          </Link>{" "}
-          with it), and they move to pending review automatically.
+          These kitchens are in a state that isn&apos;t open, or in a ZIP no active region covers.{" "}
+          {admin.me.level === "global" ? (
+            <>
+              Open the state on{" "}
+              <Link href="/dashboard/states" className="underline">
+                States
+              </Link>, or add the ZIP to a region of that state (or{" "}
+              <Link href="/dashboard/regions/new" className="underline">
+                create a region
+              </Link>{" "}
+              with it), and they move to pending review automatically.
+            </>
+          ) : (
+            "They move to pending review automatically once that changes."
+          )}
         </p>
       )}
 
@@ -191,6 +222,11 @@ export default async function VendorsPage({
                   {vendor.status === "waitlisted" && (
                     <p className="text-xs text-yellow-600 dark:text-yellow-400">Waitlisted: {waitlistReason(vendor, states)}</p>
                   )}
+                  {claimLabels(vendor).map((text, i) => (
+                    <p key={i} className="text-xs text-muted-foreground">
+                      {text}
+                    </p>
+                  ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={vendor.status} />

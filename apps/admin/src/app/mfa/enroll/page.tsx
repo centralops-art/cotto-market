@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
 /** First-time TOTP enrollment, mandatory before reaching /dashboard once a
- * profile has no verified MFA factor -- see dashboard/layout.tsx. */
+ * profile has no verified MFA factor -- see lib/require-admin.ts. */
 export default function MfaEnrollPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -17,7 +17,11 @@ export default function MfaEnrollPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Once only: a second run would cancel the first one's QR code.
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     (async () => {
       const {
         data: { user },
@@ -25,6 +29,17 @@ export default function MfaEnrollPage() {
       if (!user) {
         router.replace("/login");
         return;
+      }
+
+      // A reload leaves behind the last unfinished setup, which Supabase then
+      // refuses to duplicate: clear it. Already set up? Verify instead.
+      const { data: existing } = await supabase.auth.mfa.listFactors();
+      if (existing?.totp.some((f) => f.status === "verified")) {
+        router.replace("/mfa/verify");
+        return;
+      }
+      for (const factor of existing?.all ?? []) {
+        if (factor.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
       }
 
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp" });

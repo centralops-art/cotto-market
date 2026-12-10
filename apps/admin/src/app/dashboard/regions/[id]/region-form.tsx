@@ -27,7 +27,17 @@ type Region = {
 
 export type StateOption = { code: string; name: string; time_zone: string };
 
-export function RegionForm({ region, states, vendorCount }: { region: Region; states: StateOption[]; vendorCount: number }) {
+export function RegionForm({
+  region,
+  states,
+  vendorCount,
+  readOnly = false,
+}: {
+  region: Region;
+  states: StateOption[];
+  vendorCount: number;
+  readOnly?: boolean;
+}) {
   const router = useRouter();
   const [name, setName] = useState(region.name);
   const [stateCode, setStateCode] = useState(region.state);
@@ -129,7 +139,8 @@ export function RegionForm({ region, states, vendorCount }: { region: Region; st
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    // A disabled fieldset turns off every field and button inside it.
+    <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       {saved && <p className="text-sm text-green-600 dark:text-green-400">Saved.</p>}
 
@@ -218,14 +229,16 @@ export function RegionForm({ region, states, vendorCount }: { region: Region; st
               {emails.map((email) => (
                 <div key={email} className="flex items-center justify-between rounded-md border border-border px-3 py-1.5 text-sm">
                   <span>{email}</span>
-                  <button type="button" onClick={() => removeEmail(email)} className="text-xs text-destructive hover:underline">
-                    Remove
-                  </button>
+                  {!readOnly && (
+                    <button type="button" onClick={() => removeEmail(email)} className="text-xs text-destructive hover:underline">
+                      Remove
+                    </button>
+                  )}
                 </div>
               ))}
               {emails.length === 0 && <p className="text-xs text-muted-foreground">No dispatch emails set -- alerts won&apos;t be delivered.</p>}
             </div>
-            <div className="mt-2 flex gap-2">
+            <div className={readOnly ? "hidden" : "mt-2 flex gap-2"}>
               <input
                 type="email"
                 placeholder="add an email"
@@ -387,9 +400,11 @@ export function RegionForm({ region, states, vendorCount }: { region: Region; st
         </select>
       </section>
 
-      <Button disabled={loading} onClick={save} className="self-start">
-        Save region settings
-      </Button>
-    </div>
+      {!readOnly && (
+        <Button disabled={loading} onClick={save} className="self-start">
+          Save region settings
+        </Button>
+      )}
+    </fieldset>
   );
 }

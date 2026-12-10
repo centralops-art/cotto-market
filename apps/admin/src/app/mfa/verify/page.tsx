@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 
 /** Step-up challenge for a returning admin who already has a verified TOTP
  * factor -- a fresh magic-link sign-in only ever grants AAL1, so this runs
- * every session. See dashboard/layout.tsx for the routing logic that sends
+ * every session. See lib/require-admin.ts for the routing logic that sends
  * users here vs. /mfa/enroll. */
 export default function MfaVerifyPage() {
   const router = useRouter();

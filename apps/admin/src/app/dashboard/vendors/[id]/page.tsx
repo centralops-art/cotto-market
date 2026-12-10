@@ -1,7 +1,9 @@
 import { formatUsPhone } from "@cotto/shared";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessVendor, requireAdmin } from "@/lib/require-admin";
+import { workItemsFor } from "@/lib/work-items";
+import { ClaimGate, LastDecision } from "@/components/claim-gate";
 import { StatusBadge } from "@/components/ui/badge";
 import { VendorActions } from "./vendor-actions";
 import { DeliveryProfileActions } from "./delivery-profile-actions";
@@ -15,6 +17,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
   if (!admin) redirect("/login");
 
   const { id } = await params;
+  if (!(await canAccessVendor(admin, id))) notFound();
   const { data: vendor } = await admin.service.from("vendors").select("*").eq("id", id).single();
   if (!vendor) notFound();
 
@@ -77,6 +80,12 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
       backSignedUrl: await signLicense(row.drivers_license_back_url),
     }))
   );
+
+  const [kitchenWork, driverWork, familyWork] = await Promise.all([
+    workItemsFor(admin, "vendor_application", [vendor.id]),
+    workItemsFor(admin, "driver_application", deliveryProfile ? [deliveryProfile.id] : []),
+    workItemsFor(admin, "family_driver_application", teamDrivers.map((td) => td.id)),
+  ]);
 
   return (
     <main className="mx-auto max-w-2xl p-8">
@@ -142,7 +151,14 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
         )}
       </div>
 
-      <VendorActions vendorId={vendor.id} status={vendor.status} />
+      <LastDecision what="Kitchen application" decision={kitchenWork.decisions.get(vendor.id)} />
+      {vendor.status === "pending_review" ? (
+        <ClaimGate itemType="vendor_application" itemId={vendor.id} claim={kitchenWork.claims.get(vendor.id) ?? null}>
+          <VendorActions vendorId={vendor.id} status={vendor.status} />
+        </ClaimGate>
+      ) : (
+        <VendorActions vendorId={vendor.id} status={vendor.status} />
+      )}
 
       <DiscordInvite vendorId={vendor.id} hasEmail={!!vendor.email} lastSentAt={lastInvite?.created_at ?? null} />
 
@@ -208,7 +224,12 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
             </div>
           </div>
 
-          <DeliveryProfileActions deliveryProfileId={deliveryProfile.id} status={deliveryProfile.status} />
+          <LastDecision what="Driver application" decision={driverWork.decisions.get(deliveryProfile.id)} />
+          {deliveryProfile.status === "delivery_pending_review" && (
+            <ClaimGate itemType="driver_application" itemId={deliveryProfile.id} claim={driverWork.claims.get(deliveryProfile.id) ?? null}>
+              <DeliveryProfileActions deliveryProfileId={deliveryProfile.id} status={deliveryProfile.status} />
+            </ClaimGate>
+          )}
         </div>
       )}
 
@@ -271,12 +292,17 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
                 </div>
               </div>
 
-              <DeliveryProfileActions
-                deliveryProfileId={td.id}
-                status={td.status}
-                apiBase="/api/admin/team-drivers"
-                pendingStatus="pending_review"
-              />
+              <LastDecision what="Driver application" decision={familyWork.decisions.get(td.id)} />
+              {td.status === "pending_review" && (
+                <ClaimGate itemType="family_driver_application" itemId={td.id} claim={familyWork.claims.get(td.id) ?? null}>
+                  <DeliveryProfileActions
+                    deliveryProfileId={td.id}
+                    status={td.status}
+                    apiBase="/api/admin/team-drivers"
+                    pendingStatus="pending_review"
+                  />
+                </ClaimGate>
+              )}
             </div>
           ))}
         </div>

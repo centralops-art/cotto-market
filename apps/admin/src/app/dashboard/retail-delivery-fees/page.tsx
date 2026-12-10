@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 import { cn } from "@/lib/utils";
 
 // State retail delivery fees (HANDOFF.md §54 B step 4): what Cotto collected
@@ -24,8 +24,8 @@ const RULE_TEXT: Record<string, string> = {
 };
 
 export default async function RetailDeliveryFeesPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const admin = await requireAdmin();
-  if (!admin) redirect("/login");
+  const admin = await requireGlobalAdmin();
+  if (!admin) redirect("/dashboard");
 
   const thisYear = new Date().getUTCFullYear();
   const years = [thisYear, thisYear - 1];

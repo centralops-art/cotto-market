@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessCustomer, requireAdmin } from "@/lib/require-admin";
 import { sendEmail } from "@/lib/resend";
 
 const bodySchema = z.object({ reason: z.string().trim().min(1, "A reason is required") });
@@ -9,6 +9,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!(await canAccessCustomer(admin, id))) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "A suspension reason is required" }, { status: 400 });

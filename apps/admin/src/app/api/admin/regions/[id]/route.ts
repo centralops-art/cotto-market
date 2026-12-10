@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { canEditRegion } from "@/lib/admin-access";
 import { requireAdmin } from "@/lib/require-admin";
 
 const bodySchema = z
@@ -40,6 +41,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!canEditRegion(admin.me, id)) {
+    return NextResponse.json({ error: "You can view this region's settings, but not change them." }, { status: 403 });
+  }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });

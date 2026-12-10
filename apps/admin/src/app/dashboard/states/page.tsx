@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 
 // States (HANDOFF.md §54 B, step 6): which states are open to kitchens, and
 // each state's tax ID wording, delivery fee tax and retail delivery fee.
 
 export default async function StatesPage() {
-  const admin = await requireAdmin();
-  if (!admin) redirect("/login");
+  const admin = await requireGlobalAdmin();
+  if (!admin) redirect("/dashboard");
 
   const [{ data: states }, { data: regions }, { data: waitlisted }] = await Promise.all([
     admin.service.from("states").select("code, name, is_open, time_zone, rdf_cents, rdf_effective_from").order("name"),

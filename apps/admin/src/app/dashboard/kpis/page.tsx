@@ -37,8 +37,8 @@ export default async function KpisPage({ searchParams }: { searchParams: Promise
   // framing used elsewhere in this project, e.g. refund-suborder.ts).
   const TRANSACTED_STATUSES = ["paid", "refunded", "partially_refunded"];
   const { data: windowOrders } = await admin.service
-    .from("orders")
-    .select("id, region_id, status, total_cents, platform_fee_cents, created_at")
+    .rpc("admin_scoped_orders", admin.view)
+    .select("id, region_id, status, total_cents, platform_fee_cents, created_at, vendor_suborders(vendors(region_id))")
     .gte("created_at", cutoffIso);
 
   const transacted = (windowOrders ?? []).filter((o) => TRANSACTED_STATUSES.includes(o.status));
@@ -47,18 +47,20 @@ export default async function KpisPage({ searchParams }: { searchParams: Promise
 
   // ---- Live orders: a snapshot, not windowed -- suborders still in flight right now ----
   const { count: liveCount } = await admin.service
-    .from("vendor_suborders")
-    .select("id", { count: "exact", head: true })
-    .not("status", "in", "(completed,cancelled,refunded)");
+    .rpc("admin_scoped_suborders", admin.view, { count: "exact" })
+    .select("id")
+    .not("status", "in", "(completed,cancelled,refunded)")
+    .limit(1);
 
   // ---- Delivery network stats ----
   const { count: activeDriverCount } = await admin.service
-    .from("vendor_delivery_profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "delivery_active");
+    .rpc("admin_scoped_vendors", admin.view, { count: "exact" })
+    .select("id, vendor_delivery_profiles!inner(status)")
+    .eq("vendor_delivery_profiles.status", "delivery_active")
+    .limit(1);
 
   const { data: deliverySuborders } = await admin.service
-    .from("vendor_suborders")
+    .rpc("admin_scoped_suborders", admin.view)
     .select("id, ready_at, vendors(region_id, regions(claim_window_t1_minutes))")
     .eq("fulfillment", "delivery")
     .not("ready_at", "is", null)
@@ -94,22 +96,23 @@ export default async function KpisPage({ searchParams }: { searchParams: Promise
   const pctClaimedBeforeT1 = totalDeliveries > 0 ? (claimedBeforeT1 / totalDeliveries) * 100 : null;
   const avgMinutesToClaim = claimedCount > 0 ? totalClaimMinutes / claimedCount : null;
 
-  const { count: t3RefundCount } = await admin.service
-    .from("delivery_dispatch_events")
-    .select("id", { count: "exact", head: true })
-    .eq("event_type", "t3_auto_refunded")
-    .gte("occurred_at", cutoffIso);
+  const { data: t3Suborders } = await admin.service
+    .rpc("admin_scoped_suborders", admin.view)
+    .select("id, delivery_dispatch_events!inner(event_type)")
+    .eq("delivery_dispatch_events.event_type", "t3_auto_refunded")
+    .gte("delivery_dispatch_events.occurred_at", cutoffIso);
+  const t3RefundCount = (t3Suborders ?? []).reduce((n, s) => n + s.delivery_dispatch_events.length, 0);
 
   // ---- Driver leaderboard (windowed by claimed_at) ----
-  const { data: windowClaims } = await admin.service
-    .from("delivery_claims")
-    .select("driver_vendor_id, delivered_at, customer_rating, vendor_suborders(status)")
-    .gte("claimed_at", cutoffIso);
+  // Deliveries for the kitchens shown here, whoever drove them.
+  const { data: claimedSuborders } = await admin.service
+    .rpc("admin_scoped_suborders", admin.view)
+    .select("status, delivery_claims!inner(driver_vendor_id, customer_rating)")
+    .eq("status", "completed")
+    .gte("delivery_claims.claimed_at", cutoffIso);
 
   const leaderboard = new Map<string, { completed: number; ratingSum: number; ratingCount: number }>();
-  for (const claim of windowClaims ?? []) {
-    const suborderStatus = (claim.vendor_suborders as unknown as { status: string } | null)?.status;
-    if (suborderStatus !== "completed") continue;
+  for (const claim of (claimedSuborders ?? []).flatMap((s) => s.delivery_claims)) {
     const entry = leaderboard.get(claim.driver_vendor_id) ?? { completed: 0, ratingSum: 0, ratingCount: 0 };
     entry.completed++;
     if (claim.customer_rating !== null) {
@@ -134,9 +137,12 @@ export default async function KpisPage({ searchParams }: { searchParams: Promise
     .slice(0, 10);
 
   // ---- Per-region breakdown (windowed, same orders already fetched above) ----
-  const { data: regions } = await admin.service.from("regions").select("id, name");
+  // By the kitchen's region now, the same way the "Show" filter and regional
+  // admins' access work; orders.region_id is where it was when ordered.
+  const regionOf = (o: (typeof transacted)[number]) => o.vendor_suborders.find((s) => s.vendors?.region_id)?.vendors?.region_id ?? o.region_id;
+  const { data: regions } = await admin.service.rpc("admin_scoped_regions", admin.view).select("id, name").order("name");
   const regionRows = (regions ?? []).map((region) => {
-    const regionOrders = transacted.filter((o) => o.region_id === region.id);
+    const regionOrders = transacted.filter((o) => regionOf(o) === region.id);
     return {
       id: region.id,
       name: region.name,
@@ -187,7 +193,7 @@ export default async function KpisPage({ searchParams }: { searchParams: Promise
           label="Avg time to claim"
           value={avgMinutesToClaim === null ? "--" : `${avgMinutesToClaim.toFixed(1)} min`}
         />
-        <StatCard label="T3 auto-refunds" value={String(t3RefundCount ?? 0)} />
+        <StatCard label="T3 auto-refunds" value={String(t3RefundCount)} />
       </section>
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Driver leaderboard</h2>

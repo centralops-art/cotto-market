@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/require-admin";
+import { resolveApplication } from "@/lib/work-items";
 import { sendEmail } from "@/lib/resend";
 
 const bodySchema = z.object({ reason: z.string().trim().min(1, "A reason is required") });
@@ -20,25 +21,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .eq("id", id)
     .single();
   if (vendorError || !vendor) return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
-  if (vendor.status !== "pending_review") {
-    return NextResponse.json({ error: "Vendor is not pending review" }, { status: 400 });
-  }
 
-  // Back to 'draft' (not a dead end) so the vendor can fix the issue and
-  // resubmit through the same self-serve wizard flow.
-  const { error: updateError } = await admin.service
-    .from("vendors")
-    .update({ status: "draft", rejected_reason: reason })
-    .eq("id", id);
-  if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
-
-  await admin.service.from("audit_log").insert({
-    actor_profile_id: admin.user.id,
-    action: "vendor_rejected",
-    target_table: "vendors",
-    target_id: id,
-    reason,
-  });
+  // Refused unless it's in this admin's area, still pending, and claimed by
+  // them. Also sets the status and writes the audit log (migration 0093).
+  const refused = await resolveApplication(admin, "vendor_application", id, { approve: false, reason });
+  if (refused) return refused;
 
   let emailError: string | undefined;
   if (vendor.email) {

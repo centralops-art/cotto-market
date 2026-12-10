@@ -13,6 +13,7 @@ const CALLBACK_ERROR_MESSAGES: Record<string, string> = {
     "That link only works in the same browser it was requested from. Enter the 6-digit code from the email instead.",
   no_user: "Couldn't find your account. Request a new link or code below.",
   not_authorized: "This email is not authorized for Cotto Admin.",
+  link_failed: "We couldn't connect this sign-in to your admin account. Ask a Global Admin for help.",
 };
 
 function LoginPageInner() {

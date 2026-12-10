@@ -1,5 +1,6 @@
-import { redirect } from "next/navigation";
-import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
+import { ViewFilter } from "@/components/view-filter";
+import { LEVEL_LABELS } from "@/lib/admin-access";
+import { requireAdminOrRedirect, type AdminSession } from "@/lib/require-admin";
 
 /** Every /dashboard/** page fetches fresh from Supabase on every request --
  * this data changes from outside this browser session constantly (a vendor
@@ -8,41 +9,54 @@ import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
  * 7 gate testing: reject -> resubmit (from mobile) -> revisit the vendor
  * detail page in this same browser session showed the pre-reject render,
  * hiding the new Approve/Reject buttons. Applies to the whole /dashboard/**
- * segment from this single layout, same "one enforcement point" reasoning
- * as the auth/MFA gate below. */
+ * segment from this single layout. */
 export const dynamic = "force-dynamic";
 
-/** Every /dashboard/** route renders sensitive data (customer PII, vendor
- * financials, CFPM certs) via the service-role client, which bypasses RLS.
- * This is the single enforcement point: without it, "signed in" alone (to
- * any Supabase user in the shared project, not just an admin-allow-listed
- * one) was being treated as sufficient to reach that data.
- *
- * Also enforces MFA (AAL2) -- role/allow-list alone isn't enough once MFA is
- * required, since a magic-link sign-in only ever grants AAL1. This layout
- * does the checks inline (rather than just calling requireAdmin(), which
- * only returns admin-or-null) because it needs to route to the *right*
- * place on failure: /mfa/enroll if no factor exists yet, /mfa/verify if one
- * does but this session hasn't stepped up. requireAdmin() itself still
- * enforces the same AAL2 requirement for every /api/admin/** mutation route --
- * this layout alone would only cover page loads, not API calls. */
+/** Sends anyone who isn't a signed-in, active admin with MFA done in this
+ * session to the step they're missing (login, MFA setup or MFA code). Next.js
+ * keeps a layout mounted while moving between pages, so each page also calls
+ * requireAdmin() itself; that check and the one in every /api/admin/** route
+ * are the same one (lib/require-admin.ts). */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const admin = await requireAdminOrRedirect();
 
-  const service = createServiceRoleClient();
-  const { data: profile } = await service.from("profiles").select("role").eq("id", user.id).single();
-  if (!profile || (profile.role !== "ops_admin" && profile.role !== "ops_owner")) redirect("/login");
+  return (
+    <>
+      <div className="border-b border-border bg-muted/40 print:hidden">
+        <div className={`mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-2 text-sm ${admin.viewFilter ? "font-medium" : ""}`}>
+          {admin.me.level === "global" ? <GlobalFilter admin={admin} /> : <AreaLabel admin={admin} />}
+        </div>
+      </div>
+      {children}
+    </>
+  );
+}
 
-  const { data: factors } = await supabase.auth.mfa.listFactors();
-  const hasVerifiedFactor = (factors?.totp ?? []).some((f) => f.status === "verified");
-  if (!hasVerifiedFactor) redirect("/mfa/enroll");
+async function GlobalFilter({ admin }: { admin: AdminSession }) {
+  const [{ data: regions }, { data: admins }] = await Promise.all([
+    admin.service.from("regions").select("id, name").order("name"),
+    admin.service.from("admin_users").select("id, full_name, level").eq("is_active", true).neq("level", "global").order("full_name"),
+  ]);
+  return (
+    <ViewFilter
+      value={admin.viewFilter}
+      regions={(regions ?? []).map((r) => ({ value: `region:${r.id}`, label: r.name }))}
+      admins={(admins ?? []).map((a) => ({ value: `admin:${a.id}`, label: `${a.full_name} (${LEVEL_LABELS[a.level]})` }))}
+    />
+  );
+}
 
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel !== "aal2") redirect("/mfa/verify");
-
-  return <>{children}</>;
+async function AreaLabel({ admin }: { admin: AdminSession }) {
+  let area: string;
+  if (admin.me.level === "local_view") {
+    area = `ZIP ${admin.me.zip_codes.join(", ")}`;
+  } else {
+    const { data: regions } = await admin.service.rpc("admin_scoped_regions", admin.scope).select("name").order("name");
+    area = (regions ?? []).map((r) => r.name).join(", ");
+  }
+  return (
+    <p>
+      {LEVEL_LABELS[admin.me.level]} <span className="text-muted-foreground">· {area}</span>
+    </p>
+  );
 }
