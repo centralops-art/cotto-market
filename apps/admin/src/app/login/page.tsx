@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { magicLinkRequestSchema, type MagicLinkRequestInput } from "@cotto/shared";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -76,7 +77,9 @@ function LoginPageInner() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-8">
-      <h1 className="text-2xl font-bold">Cotto Admin</h1>
+      <h1>
+        <Image src="/cotto-logo.png" alt="Cotto Admin" width={144} height={118} priority />
+      </h1>
 
       {callbackError && !sent && (
         <p className="max-w-sm text-center text-sm text-destructive">
