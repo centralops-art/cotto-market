@@ -34,7 +34,7 @@ rules**, not the hidden URL.
 | `/kitchen/dashboard` | Status, Published switch (approved kitchens only, as in the app), payments-setup reminder, links |
 | `/kitchen/dashboard/storefront` | Edit storefront: header image, name, tagline, vendor types, social media, hours, preorder hours, address (street-level Mapbox check + "show my address" switch), team members and photos, theme and layout. Same saves as the app's Edit Storefront; family drivers stay in the app |
 | `/kitchen/dashboard/menu` | Menu: categories (add, rename, up/down, delete) and dishes (add, edit, up to 5 photos, price, description, ingredients, allergens, category, sold out, hide, delete). Same writes as the app's Menu; deleting is the same soft delete. Dishes left without a category (the app hides them) are listed so they can be put back |
-| `/kitchen/dashboard/analytics` | Sales, orders, average order, rating, sales by week/month chart (hover + table view), top dishes, customers (new / came back / 2+ orders), favorites, recent reviews. Ranges: 7, 30, 90 days, 12 months, all time |
+| `/kitchen/dashboard/analytics` | Sales, orders, average order, rating, sales by week/month chart (hover + table view), top dishes, customers (new / came back / 2+ orders), favorites, reviews with dish ratings (and flagging one for Central Ops). Ranges: 7, 30, 90 days, 12 months, all time |
 
 The address check is `geocodeStreetAddress` in `@cotto/shared` (`geocode.ts`), a
 copy of the app's `apps/mobile/src/lib/geocode.ts` with the same rules. The

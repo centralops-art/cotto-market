@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-export function ReviewActions({ reviewId }: { reviewId: string }) {
+export function ReviewActions({ reviewId, isHidden }: { reviewId: string; isHidden: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function ReviewActions({ reviewId }: { reviewId: string }) {
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-3">
         <Button size="sm" disabled={loading} onClick={restore}>
-          Restore
+          {isHidden ? "Restore" : "Keep"}
         </Button>
         <Button size="sm" variant="destructive" disabled={loading} onClick={remove}>
           Delete
