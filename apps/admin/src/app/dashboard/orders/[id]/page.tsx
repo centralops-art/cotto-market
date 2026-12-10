@@ -1,7 +1,7 @@
 import { customizationSummary, deliveryAddressText } from "@cotto/shared";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessOrder, canRefundOrder, requireAdmin } from "@/lib/require-admin";
 import { StatusBadge } from "@/components/ui/badge";
 import { OrderActions } from "./order-actions";
 
@@ -10,6 +10,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!admin) redirect("/login");
 
   const { id } = await params;
+  if (!(await canAccessOrder(admin, id))) notFound();
   const { data: order } = await admin.service.from("orders").select("*").eq("id", id).single();
   if (!order) notFound();
 
@@ -36,6 +37,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           .order("bundle_stop_index")
       ).data ?? []
     : [];
+  // The bundle's other kitchens can be outside this admin's area: named, not linked.
+  const stopOrderIds = bundleStops.map((s) => s.order_id);
+  const { data: openableOrders } = stopOrderIds.length
+    ? await admin.service.rpc("admin_scoped_orders", admin.scope).select("id").in("id", stopOrderIds)
+    : { data: [] };
+  const openable = new Set((openableOrders ?? []).map((o) => o.id));
+  const canRefund = await canRefundOrder(admin, id);
   const bundleClaim = bundle
     ? (
         await admin.service
@@ -151,6 +159,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   {stop.bundle_stop_index}.{" "}
                   {stop.order_id === order.id ? (
                     <strong>{(stop.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "Vendor"}</strong>
+                  ) : !openable.has(stop.order_id) ? (
+                    ((stop.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "Vendor")
                   ) : (
                     <Link href={`/dashboard/orders/${stop.order_id}`} className="hover:underline">
                       {(stop.vendors as unknown as { storefront_name: string } | null)?.storefront_name ?? "Vendor"}
@@ -201,7 +211,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </section>
       )}
 
-      <OrderActions orderId={order.id} status={order.status} totalCents={order.total_cents} />
+      {canRefund ? (
+        <OrderActions orderId={order.id} status={order.status} totalCents={order.total_cents} />
+      ) : (
+        <p className="mt-6 border-t border-border pt-6 text-sm text-muted-foreground">
+          This order includes a kitchen outside your area. Ask a Global Admin if it needs a refund.
+        </p>
+      )}
     </main>
   );
 }

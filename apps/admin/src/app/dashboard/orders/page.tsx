@@ -8,7 +8,7 @@ export default async function OrdersPage() {
   if (!admin) redirect("/login");
 
   const { data: orders } = await admin.service
-    .from("orders")
+    .rpc("admin_scoped_orders", admin.view)
     .select("id, total_cents, status, created_at")
     .order("created_at", { ascending: false })
     .limit(100);

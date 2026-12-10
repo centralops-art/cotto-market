@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessVendor, requireAdmin } from "@/lib/require-admin";
 
 // platform_fee_pct null = fall back to system_settings.default_platform_fee_pct
 // (existing convention, see vendors table comment in migration 0002).
@@ -16,6 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!(await canAccessVendor(admin, id))) return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });

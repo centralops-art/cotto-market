@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 import { NewRegionForm } from "./new-region-form";
 
 // The region new ones copy by default (founder decision 6, HANDOFF.md §50).
 const TEMPLATE_SLUG = "north-shore-chicago";
 
 export default async function NewRegionPage() {
-  const admin = await requireAdmin();
-  if (!admin) redirect("/login");
+  const admin = await requireGlobalAdmin();
+  if (!admin) redirect("/dashboard");
 
   const [{ data: regions }, { data: states }] = await Promise.all([
     admin.service.from("regions").select("id, name, slug, state").order("name"),

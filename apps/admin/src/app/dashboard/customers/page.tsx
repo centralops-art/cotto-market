@@ -48,7 +48,7 @@ export default async function CustomersPage({
   const [{ data: profiles }, { data: usersPage }, { data: orders }, { data: deliveries }, { data: stateRows }] =
     await Promise.all([
     admin.service
-      .from("profiles")
+      .rpc("admin_scoped_profiles", admin.view)
       .select("id, full_name, username, phone, role, status, created_at")
       .order("created_at", { ascending: false }),
     // No bulk email column on profiles (email lives on auth.users) -- one
@@ -56,12 +56,12 @@ export default async function CustomersPage({
     // same identity source the order-detail page already reads from.
     admin.service.auth.admin.listUsers({ perPage: 1000 }),
     // Placed orders only (money moved), the same statuses the KPIs count.
-    admin.service.from("orders").select("customer_profile_id").in("status", [...PLACED_ORDER_STATUSES]),
+    admin.service.rpc("admin_scoped_orders", admin.view).select("customer_profile_id").in("status", [...PLACED_ORDER_STATUSES]),
     // Customers have no saved home address: their city and state come from
     // the delivery address of their latest placed delivery order. Newest
     // first, so the first row seen per customer wins.
     admin.service
-      .from("vendor_suborders")
+      .rpc("admin_scoped_suborders", admin.view)
       .select("delivery_address, created_at, orders!inner(customer_profile_id, status)")
       .eq("fulfillment", "delivery")
       .not("delivery_address", "is", null)
@@ -171,6 +171,7 @@ export default async function CustomersPage({
       <p className="mb-3 text-xs text-muted-foreground">
         City and state come from each customer&apos;s latest delivery order. Customers who only picked up, or
         haven&apos;t ordered, have none.
+        {admin.me.level !== "global" && " You see people who ordered from a kitchen in your area, and the kitchens' owners."}
       </p>
 
       <p className="mb-3 text-sm text-muted-foreground">

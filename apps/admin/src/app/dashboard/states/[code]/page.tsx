@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 import { StateForm } from "./state-form";
 
 export default async function StateDetailPage({ params }: { params: Promise<{ code: string }> }) {
-  const admin = await requireAdmin();
-  if (!admin) redirect("/login");
+  const admin = await requireGlobalAdmin();
+  if (!admin) redirect("/dashboard");
 
   const { code: raw } = await params;
   const code = raw.toUpperCase();

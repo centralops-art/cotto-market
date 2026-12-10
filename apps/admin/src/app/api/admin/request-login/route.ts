@@ -11,18 +11,17 @@ export async function POST(request: Request) {
   const email = parsed.data.email;
 
   const service = createServiceRoleClient();
-  const { data: settings, error: settingsError } = await service
-    .from("system_settings")
-    .select("admin_allow_list")
-    .eq("id", 1)
-    .single();
+  const { data: admin, error: adminError } = await service
+    .from("admin_users")
+    .select("id")
+    .eq("email", email)
+    .eq("is_active", true)
+    .maybeSingle();
 
-  if (settingsError || !settings) {
+  if (adminError) {
     return NextResponse.json({ error: "Could not verify admin access. Try again shortly." }, { status: 500 });
   }
-
-  const allowList = settings.admin_allow_list.map((e) => e.toLowerCase());
-  if (!allowList.includes(email)) {
+  if (!admin) {
     return NextResponse.json({ error: "This email is not authorized for Cotto Admin." }, { status: 403 });
   }
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 
 const bodySchema = z.object({
   default_platform_fee_pct: z.number().min(0).max(100),
@@ -8,7 +8,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const admin = await requireAdmin();
+  const admin = await requireGlobalAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

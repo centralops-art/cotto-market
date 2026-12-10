@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/require-admin";
+import { resolveApplication } from "@/lib/work-items";
 import { sendEmail } from "@/lib/resend";
 
 const bodySchema = z.object({ reason: z.string().trim().min(1, "A reason is required") });
@@ -20,28 +21,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .eq("id", id)
     .single();
   if (profileError || !profile) return NextResponse.json({ error: "Delivery profile not found" }, { status: 404 });
-  if (profile.status !== "delivery_pending_review") {
-    return NextResponse.json({ error: "Delivery profile is not pending review" }, { status: 400 });
-  }
 
-  // Back to 'not_started' (not a dead end) -- mirrors the vendor reject
-  // route's own status:'draft' behavior, not 'delivery_suspended' (that
-  // status is reserved for post-approval suspension: the license-expiry
-  // cron, or a future manual admin suspend action). An application that was
-  // simply never approved should land back at the resubmittable state.
-  const { error: updateError } = await admin.service
-    .from("vendor_delivery_profiles")
-    .update({ status: "not_started", rejected_reason: reason })
-    .eq("id", id);
-  if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
-
-  await admin.service.from("audit_log").insert({
-    actor_profile_id: admin.user.id,
-    action: "delivery_profile_rejected",
-    target_table: "vendor_delivery_profiles",
-    target_id: id,
-    reason,
-  });
+  // Refused unless it's in this admin's area, still pending, and claimed by
+  // them. Also sets the status and writes the audit log (migration 0093).
+  const refused = await resolveApplication(admin, "driver_application", id, { approve: false, reason });
+  if (refused) return refused;
 
   const vendor = profile.vendors as unknown as { storefront_name: string; email: string | null } | null;
   let emailError: string | undefined;

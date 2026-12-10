@@ -142,7 +142,9 @@ it's tested via Expo dev client + EAS builds.
   separate login or permission tier. All actions happen under the single vendor
   account.
 - **Admin allow-list** (`system_settings.admin_allow_list`): `CentralOps@CottoMarket.com`,
-  `Neal.Weingarden@gmail.com`, `CPITTS1183@gmail.com`.
+  `Neal.Weingarden@gmail.com`, `CPITTS1183@gmail.com`. **Since 0093 (§66) this
+  list only receives Central Ops alert emails.** Who can sign in to the admin
+  site, and what they see, is the `admin_users` table.
 - **Platform fee**: `system_settings.default_platform_fee_pct = 8`. Per-vendor
   override via `vendors.platform_fee_pct` (null = use default). Free trial
   mechanism (`free_trial_ends_at` + the daily `cron-vendor-trial-expiry-check`
@@ -403,6 +405,9 @@ each screen's header. If Phase 6+ adds more screens outside the tabs group
 ---
 
 ## 8. Admin app structure
+
+> Permission levels, scoping, claims and the Admins pages: see §66, which
+> replaces the allow-list gate described below.
 
 ```
 src/app/
@@ -6893,3 +6898,60 @@ decision: a kitchen's flag keeps the review visible until Central Ops decides
   vendor, pressed Keep on the admin's Flagged reviews page, and the vendor
   page then showed "Checked by Central Ops and kept".
 - Rollback: re-run 0091's function body; the table can stay.
+
+## 66. Admin permission levels, claims, MFA (2026-12-09; 0093 applied, site not merged yet)
+
+Founder's request: regional and local admins under a Global Admin. Branch
+`feat/admin-permission-levels`, migration 0093. Web + database, no app build.
+
+| Level | Sees | Extra rights | Can add |
+|---|---|---|---|
+| Global Admin | everything | States, delivery fees, Platform Settings, new regions | anyone (only founder accounts add or change a Global Admin) |
+| Regional Admin Edit | their region(s) | edits their Region Settings and ZIPs | Local admins, in their ZIPs |
+| Regional Admin View (default) | their region(s) | Region Settings view only | nobody |
+| Local Admin View | their ZIPs | Region Settings view only | nobody |
+
+- **Scope is by kitchen:** its region, or its ZIP for a local admin. Orders
+  follow their kitchens; customers show if they ordered from, or own, a
+  kitchen in scope. Customers with no orders show only to a Global Admin. A
+  multi-kitchen order can only be refunded by someone who covers every
+  kitchen on it.
+- **Same actions as before within scope:** refunds, suspend/reactivate,
+  platform fee, password reset, approve/reject.
+- **Claims** (`admin_work_items`): flagged reviews, kitchen applications and
+  driver applications must be claimed before deciding; the database refuses
+  otherwise. Global can take over from regional, regional from local; equal
+  levels can't, unless the holder is switched off or out of scope. Every
+  decision records who made it (Reviews > Resolved, and each application).
+- **Show filter** (top bar, Global only): by region or by admin. It narrows
+  lists and KPIs; it never grants or removes access. Cookie
+  `cotto-admin-view`.
+- **MFA:** `requireAdmin` (pages and API) needs an `aal2` session.
+  `is_ops_admin()` (direct database access through RLS) now means an active
+  Global Admin with `aal2`. So a founder signed in to the mobile app without
+  MFA has no admin reads there. Lost authenticator: remove the factor in the
+  Supabase dashboard (Authentication > Users).
+- **Where the rules live:** `admin_scoped_*` SQL functions (service role only)
+  are the only way the site reads scoped data; `lib/require-admin.ts` guards
+  single records; `lib/admin-access.ts` has the pure rules. A new API route or
+  dashboard page must call one of the guards: `admin-access.test.ts` fails
+  otherwise.
+- **Who 0093 sets up:** both founder emails as Global founders. Any other
+  `admin_allow_list` email (Neal Weingarden, confirmed by the founder) becomes Regional Admin View over
+  all existing regions.
+- `seed.sql` adds a local Global Admin, and its region now has a state and time
+  zone (it had failed since regions began requiring them).
+- **0093 applied 2026-12-09 (founder: "Yes, go ahead"):** `db push`, only
+  0093 pending. After: signed-out reads of `admin_users` and
+  `admin_work_items`, and signed-out calls to `admin_scoped_profiles` and
+  `admin_claim_item`, all 42501; public reviews still load; `database.ts`
+  regenerated from the live schema.
+- **Until the site is merged** the old one still uses the allow-list, so
+  signing in there still gives full access to anyone on it.
+- **Tested locally:** 74 SQL checks on all real migrations (PGlite), and 242
+  checks of the running site over HTTP as founder, Regional Edit, Regional
+  View, Local, a customer, and sessions without MFA. The auth server was a
+  stand-in, and emails and Stripe were off: real sign-in, authenticator setup
+  and emails still need a live check.
+- Rollback: redeploy the previous admin site; re-run 0010's
+  `is_ops_admin()` (role check only). The new tables can stay.

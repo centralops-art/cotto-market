@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessCustomer, requireAdmin } from "@/lib/require-admin";
 import { StatusBadge } from "@/components/ui/badge";
 import { CustomerActions } from "./customer-actions";
 
@@ -9,13 +9,14 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   if (!admin) redirect("/login");
 
   const { id } = await params;
+  if (!(await canAccessCustomer(admin, id))) notFound();
   const { data: profile } = await admin.service.from("profiles").select("*").eq("id", id).single();
   if (!profile) notFound();
 
   const { data: userAuth } = await admin.service.auth.admin.getUserById(id);
 
   const { data: orders } = await admin.service
-    .from("orders")
+    .rpc("admin_scoped_orders", admin.scope)
     .select("id, status, total_cents, created_at")
     .eq("customer_profile_id", id)
     .order("created_at", { ascending: false })

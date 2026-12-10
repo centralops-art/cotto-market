@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { canEditRegion } from "@/lib/admin-access";
 import { requireAdmin } from "@/lib/require-admin";
 import { emailReleasedVendors, parseZips, previewZipChange, saveRegionZips, waitlistedVendorIds } from "@/lib/region-zips";
 
@@ -17,6 +18,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!canEditRegion(admin.me, id)) {
+    return NextResponse.json({ error: "You can view this region's settings, but not change them." }, { status: 403 });
+  }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
@@ -31,6 +35,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     preview = await previewZipChange(admin.service, id, zips);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 404 });
+  }
+  // Moving a ZIP changes the region it leaves too, so it takes edit rights on both.
+  const notMine = preview.added.filter((a) => a.fromRegion && !canEditRegion(admin.me, a.fromRegion.id)).map((a) => a.zip);
+  if (notMine.length) {
+    return NextResponse.json(
+      { error: `ZIP ${notMine.join(", ")} belongs to a region you don't manage. Ask a Global Admin to move it.` },
+      { status: 403 }
+    );
   }
   if (parsed.data.dryRun) return NextResponse.json({ preview });
 

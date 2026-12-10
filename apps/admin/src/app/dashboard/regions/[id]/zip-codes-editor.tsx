@@ -18,7 +18,17 @@ async function post(url: string, body: unknown) {
  * move in from other regions (their vendors follow) and ZIPs that can't be
  * removed because vendors are there; those get a "move to" prompt instead.
  */
-export function ZipCodesEditor({ regionId, zipCodes, otherRegions }: { regionId: string; zipCodes: string[]; otherRegions: OtherRegion[] }) {
+export function ZipCodesEditor({
+  regionId,
+  zipCodes,
+  otherRegions,
+  readOnly = false,
+}: {
+  regionId: string;
+  zipCodes: string[];
+  otherRegions: OtherRegion[];
+  readOnly?: boolean;
+}) {
   const router = useRouter();
   const [text, setText] = useState(zipCodes.join(", "));
   const [preview, setPreview] = useState<ZipChangePreview | null>(null);
@@ -80,6 +90,16 @@ export function ZipCodesEditor({ regionId, zipCodes, otherRegions }: { regionId:
     router.refresh();
   }
 
+  if (readOnly) {
+    return (
+      <section className="mb-8 flex flex-col gap-3 rounded-lg border border-border p-4">
+        <h2 className="text-lg font-semibold">ZIP codes</h2>
+        <p className="text-sm text-muted-foreground">Kitchens in these ZIPs belong to this region.</p>
+        <p className="font-mono text-sm">{zipCodes.join(", ") || "None"}</p>
+      </section>
+    );
+  }
+
   const blockedZips = preview?.removed.filter((r) => r.vendors > 0) ?? [];
 
   return (
@@ -127,7 +147,7 @@ export function ZipCodesEditor({ regionId, zipCodes, otherRegions }: { regionId:
                 Move ZIP
               </Button>
               {otherRegions.length === 0 && (
-                <span className="text-muted-foreground">No other region yet. Create one first.</span>
+                <span className="text-muted-foreground">You have no other region to move it to.</span>
               )}
             </div>
           ))}

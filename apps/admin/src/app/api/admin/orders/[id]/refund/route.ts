@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessOrder, canRefundOrder, requireAdmin } from "@/lib/require-admin";
 import { sendEmail } from "@/lib/resend";
 
 type AdminService = NonNullable<Awaited<ReturnType<typeof requireAdmin>>>["service"];
@@ -25,6 +25,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!(await canAccessOrder(admin, id))) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (!(await canRefundOrder(admin, id))) {
+    return NextResponse.json(
+      { error: "This order includes a kitchen outside your area. Ask a Global Admin to refund it." },
+      { status: 403 }
+    );
+  }
 
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeKey) return NextResponse.json({ error: "STRIPE_SECRET_KEY isn't configured" }, { status: 503 });

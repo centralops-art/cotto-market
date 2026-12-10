@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 import { emailReleasedVendors, parseZips, previewZipChange, saveRegionZips, waitlistedVendorIds } from "@/lib/region-zips";
 
 // Creates a region (HANDOFF.md §50, founder decision 6): every setting is
@@ -26,7 +26,7 @@ function slugify(name: string) {
 }
 
 export async function POST(request: Request) {
-  const admin = await requireAdmin();
+  const admin = await requireGlobalAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

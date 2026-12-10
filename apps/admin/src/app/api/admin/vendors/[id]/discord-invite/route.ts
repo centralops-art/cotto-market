@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessVendor, requireAdmin } from "@/lib/require-admin";
 import { sendEmail } from "@/lib/resend";
 import { DISCORD_INVITE_AUDIT_ACTION, VENDOR_DISCORD_INVITE_URL } from "@/lib/discord";
 
@@ -9,6 +9,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!(await canAccessVendor(admin, id))) return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
 
   const { data: vendor, error: vendorError } = await admin.service
     .from("vendors")

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireGlobalAdmin } from "@/lib/require-admin";
 import { emailReleasedVendors } from "@/lib/region-zips";
 import type { Json } from "@cotto/shared";
 
@@ -39,7 +39,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
-  const admin = await requireAdmin();
+  const admin = await requireGlobalAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const code = (await params).code.toUpperCase();
 

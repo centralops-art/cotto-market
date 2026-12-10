@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/require-admin";
+import { canAccessCustomer, requireAdmin } from "@/lib/require-admin";
 import { sendEmail } from "@/lib/resend";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   const { id } = await params;
+  if (!(await canAccessCustomer(admin, id))) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
 
   const { data: profile, error: profileError } = await admin.service
     .from("profiles")

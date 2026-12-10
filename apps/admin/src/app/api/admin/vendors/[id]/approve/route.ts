@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/require-admin";
+import { resolveApplication } from "@/lib/work-items";
 import { sendEmail } from "@/lib/resend";
 import { DISCORD_INVITE_AUDIT_ACTION, VENDOR_DISCORD_INVITE_URL } from "@/lib/discord";
 
@@ -17,24 +18,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     .eq("id", id)
     .single();
   if (vendorError || !vendor) return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
-  if (vendor.status !== "pending_review") {
-    return NextResponse.json({ error: "Vendor is not pending review" }, { status: 400 });
-  }
 
-  // Approved vendors land on 'unpublished' -- they can build their storefront
-  // but stay invisible to customers until they click Publish (Phase 3).
-  const { error: updateError } = await admin.service
-    .from("vendors")
-    .update({ status: "unpublished", rejected_reason: null })
-    .eq("id", id);
-  if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
-
-  await admin.service.from("audit_log").insert({
-    actor_profile_id: admin.user.id,
-    action: "vendor_approved",
-    target_table: "vendors",
-    target_id: id,
-  });
+  // Refused unless it's in this admin's area, still pending, and claimed by
+  // them. Also sets the status and writes the audit log (migration 0093).
+  const refused = await resolveApplication(admin, "vendor_application", id, { approve: true });
+  if (refused) return refused;
 
   // The approval email carries the vendor Discord invite, so every approved
   // vendor gets it automatically. On success it's logged like a manual send,
