@@ -1,5 +1,6 @@
 "use client";
 
+import { VENDOR_RESOURCES_DISCORD_URL } from "@cotto/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
@@ -91,6 +92,18 @@ export default function OverviewPage() {
           </Link>
         </section>
       </div>
+
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-6">
+        <div>
+          <h2 className="text-lg font-bold">Vendor Resources</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Find resources for vendors in the Cotto Discord. You need to be a member of the server to open it.
+          </p>
+        </div>
+        <a href={VENDOR_RESOURCES_DISCORD_URL} target="_blank" rel="noopener noreferrer" className={buttonClass("outline")}>
+          Open in Discord
+        </a>
+      </section>
     </div>
   );
 }
