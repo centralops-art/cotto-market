@@ -6888,9 +6888,8 @@ decision: a kitchen's flag keeps the review visible until Central Ops decides
 - **Tested:** migration in a throwaway Postgres (PGlite) with stub tables:
   owner, other vendor, review author, anon, repeat flag, kept, deleted.
   Kitchen page in the browser with mock data.
-- **Not tested:** real vendor sign-in; the admin pages in a browser. Founder
-  check after deploy: flag a test review in `/kitchen`, see it on Flagged
-  reviews as still visible, press Keep, see "Checked by Central Ops and kept".
-- **Until the admin site is deployed, kitchen flags made from the app are
-  saved but don't show in the queue.**
+- **Live 2026-12-09:** merged in #159; the kitchen and admin sites deployed.
+  The founder flagged a test review on the live site and reported it worked.
+  Pressing Keep on the admin's Flagged reviews page (the vendor then sees
+  "Checked by Central Ops and kept") wasn't separately confirmed.
 - Rollback: re-run 0091's function body; the table can stay.
