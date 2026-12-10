@@ -6899,7 +6899,7 @@ decision: a kitchen's flag keeps the review visible until Central Ops decides
   page then showed "Checked by Central Ops and kept".
 - Rollback: re-run 0091's function body; the table can stay.
 
-## 66. Admin permission levels, claims, MFA (2026-12-09; 0093 applied, site not merged yet)
+## 66. Admin permission levels, claims, MFA (2026-12-09; live, 0093 applied, merged in #162)
 
 Founder's request: regional and local admins under a Global Admin. Branch
 `feat/admin-permission-levels`, migration 0093. Web + database, no app build.
@@ -6925,7 +6925,9 @@ Founder's request: regional and local admins under a Global Admin. Branch
   decision records who made it (Reviews > Resolved, and each application).
 - **Show filter** (top bar, Global only): by region or by admin. It narrows
   lists and KPIs; it never grants or removes access. Cookie
-  `cotto-admin-view`.
+  `cotto-admin-view`. Picking an admin also previews their home page: only
+  the sections they can open, with a note in the top bar (`viewedAdmin` in
+  `require-admin.ts`). Actions still run as the Global Admin.
 - **MFA:** `requireAdmin` (pages and API) needs an `aal2` session.
   `is_ops_admin()` (direct database access through RLS) now means an active
   Global Admin with `aal2`. So a founder signed in to the mobile app without
@@ -6946,8 +6948,6 @@ Founder's request: regional and local admins under a Global Admin. Branch
   `admin_work_items`, and signed-out calls to `admin_scoped_profiles` and
   `admin_claim_item`, all 42501; public reviews still load; `database.ts`
   regenerated from the live schema.
-- **Until the site is merged** the old one still uses the allow-list, so
-  signing in there still gives full access to anyone on it.
 - **Tested locally:** 74 SQL checks on all real migrations (PGlite), and 242
   checks of the running site over HTTP as founder, Regional Edit, Regional
   View, Local, a customer, and sessions without MFA. The auth server was a

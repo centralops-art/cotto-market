@@ -21,10 +21,12 @@ export type AdminSession = {
   view: ScopeArgs;
   /** The "Show" filter value in use, "" for none. */
   viewFilter: string;
+  /** The admin a Global Admin picked under "Show", to preview their sections. Never use it for access checks. */
+  viewedAdmin: AdminUser | null;
 };
 
 /** Where a visitor who isn't a fully signed-in admin has to go. */
-type Gate = { ok: true; session: Omit<AdminSession, "view" | "viewFilter"> } | { ok: false; to: "/login" | "/mfa/enroll" | "/mfa/verify" };
+type Gate = { ok: true; session: Omit<AdminSession, "view" | "viewFilter" | "viewedAdmin"> } | { ok: false; to: "/login" | "/mfa/enroll" | "/mfa/verify" };
 
 /** The one sign-in check: a live session, an active admin account, and MFA
  * completed in this session (AAL2). The emailed code alone only grants AAL1. */
@@ -71,8 +73,8 @@ export async function requireAdminOrRedirect(): Promise<AdminSession> {
   return { ...result.session, ...(await resolveView(result.session.service, result.session.me)) };
 }
 
-async function resolveView(service: Service, me: AdminUser): Promise<{ view: ScopeArgs; viewFilter: string }> {
-  const everything = { view: { p_admin_id: me.id }, viewFilter: "" };
+async function resolveView(service: Service, me: AdminUser): Promise<Pick<AdminSession, "view" | "viewFilter" | "viewedAdmin">> {
+  const everything = { view: { p_admin_id: me.id }, viewFilter: "", viewedAdmin: null };
   if (me.level !== "global") return everything;
   const value = (await cookies()).get(VIEW_FILTER_COOKIE)?.value;
   const filter = parseViewFilter(value);
@@ -81,10 +83,10 @@ async function resolveView(service: Service, me: AdminUser): Promise<{ view: Sco
   // A region or admin that's gone or switched off would show nothing: ignore it.
   if (filter.kind === "region") {
     const { data } = await service.from("regions").select("id").eq("id", filter.id).maybeSingle();
-    return data ? { view: { p_admin_id: me.id, p_region_id: filter.id }, viewFilter: value } : everything;
+    return data ? { view: { p_admin_id: me.id, p_region_id: filter.id }, viewFilter: value, viewedAdmin: null } : everything;
   }
-  const { data } = await service.from("admin_users").select("id").eq("id", filter.id).eq("is_active", true).maybeSingle();
-  return data ? { view: { p_admin_id: filter.id }, viewFilter: value } : everything;
+  const { data } = await service.from("admin_users").select("*").eq("id", filter.id).eq("is_active", true).maybeSingle();
+  return data ? { view: { p_admin_id: filter.id }, viewFilter: value, viewedAdmin: data } : everything;
 }
 
 // Access checks for one record. False covers both "doesn't exist" and "not
