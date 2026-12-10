@@ -6889,7 +6889,7 @@ decision: a kitchen's flag keeps the review visible until Central Ops decides
   owner, other vendor, review author, anon, repeat flag, kept, deleted.
   Kitchen page in the browser with mock data.
 - **Live 2026-12-09:** merged in #159; the kitchen and admin sites deployed.
-  The founder flagged a test review on the live site and reported it worked.
-  Pressing Keep on the admin's Flagged reviews page (the vendor then sees
-  "Checked by Central Ops and kept") wasn't separately confirmed.
+  Founder tested the whole flow on the live site: flagged a review as a
+  vendor, pressed Keep on the admin's Flagged reviews page, and the vendor
+  page then showed "Checked by Central Ops and kept".
 - Rollback: re-run 0091's function body; the table can stay.
