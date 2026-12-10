@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { reviewsToCheckFilter } from "@/lib/flagged-reviews";
 import { requireAdmin } from "@/lib/require-admin";
 import { SignOutButton } from "./sign-out-button";
 
@@ -16,9 +17,10 @@ export default async function DashboardPage() {
   if (!admin) redirect("/login");
 
   // Counts of things waiting on an admin, shown on their cards.
+  const toCheck = await reviewsToCheckFilter(admin.service);
   const [{ count: pendingVendors }, { count: flaggedReviews }] = await Promise.all([
     admin.service.from("vendors").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
-    admin.service.from("reviews").select("id", { count: "exact", head: true }).eq("is_flagged", true),
+    admin.service.from("reviews").select("id", { count: "exact", head: true }).or(toCheck),
   ]);
 
   const groups: NavGroup[] = [

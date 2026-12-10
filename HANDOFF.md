@@ -6863,3 +6863,34 @@ only covered a signed-in stranger.
   report a review in the app while signed in -> confirmation, no error.
 - Rollback: re-run 0047's function body and
   `grant execute on function public.report_review(uuid, text) to anon;`.
+
+## 65. Kitchens can flag reviews; their flags don't hide the review (2026-12-09)
+
+Founder's request: vendors flag reviews from `/kitchen` analytics. Founder's
+decision: a kitchen's flag keeps the review visible until Central Ops decides
+(otherwise a cook could hide every bad review).
+
+- **0092 `kitchen_review_flags`:** new table `review_kitchen_flags` (one row
+  per review: reason, `resolved_at`). `report_review` now checks the caller:
+  the kitchen's owner gets a row there and the review stays public and in the
+  rating; anyone else's report still sets `is_flagged` (hidden at once).
+  Owner and admins read it; only the function and service role write. Same
+  signature, so the app's Report button follows it with no new build.
+- **Kitchen site:** analytics "Reviews" card (10 at a time, dish ratings,
+  photo, Flag form, status). Code in `apps/kitchen/src/features/reviews/`.
+- **Admin site:** Flagged reviews and the home count include open kitchen
+  flags (`apps/admin/src/lib/flagged-reviews.ts`). Keep/Restore sets
+  `resolved_at`; a kept review can't be flagged again by the kitchen.
+- **Applied 2026-12-09 (founder: "Yes, apply it"):** `db push`, only 0092
+  pending. After: signed-out read of the table and signed-out
+  `report_review` both 401/42501; public reviews still load; `gen types
+  --linked` matches `database.ts`.
+- **Tested:** migration in a throwaway Postgres (PGlite) with stub tables:
+  owner, other vendor, review author, anon, repeat flag, kept, deleted.
+  Kitchen page in the browser with mock data.
+- **Not tested:** real vendor sign-in; the admin pages in a browser. Founder
+  check after deploy: flag a test review in `/kitchen`, see it on Flagged
+  reviews as still visible, press Keep, see "Checked by Central Ops and kept".
+- **Until the admin site is deployed, kitchen flags made from the app are
+  saved but don't show in the queue.**
+- Rollback: re-run 0091's function body; the table can stay.

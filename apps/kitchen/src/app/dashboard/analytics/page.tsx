@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { SalesChart } from "@/components/sales-chart";
+import { ReviewsList } from "@/features/reviews/reviews-list";
 import {
   bucketFor,
   dateInZone,
@@ -32,15 +33,6 @@ function Card({ title, children, className }: { title: string; children: React.R
       <h2 className="mb-3 font-bold">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <span aria-label={`${rating} out of 5 stars`} className="text-accent">
-      {"★".repeat(rating)}
-      <span className="text-muted">{"★".repeat(5 - rating)}</span>
-    </span>
   );
 }
 
@@ -171,22 +163,8 @@ export default function AnalyticsPage() {
             </Card>
           </div>
 
-          <Card title="Recent reviews">
-            {stats.recent_reviews.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No reviews yet.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {stats.recent_reviews.map((r) => (
-                  <li key={r.created_at} className="py-2 text-sm">
-                    <Stars rating={r.rating} />{" "}
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                    </span>
-                    {r.body && <p className="mt-1">{r.body}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
+          <Card title="Reviews">
+            <ReviewsList vendorId={stats.vendor_id} />
           </Card>
 
           <p className="text-xs text-muted-foreground">

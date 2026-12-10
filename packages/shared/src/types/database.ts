@@ -1283,6 +1283,36 @@ export type Database = {
           },
         ]
       }
+      review_kitchen_flags: {
+        Row: {
+          created_at: string
+          reason: string | null
+          resolved_at: string | null
+          review_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          reason?: string | null
+          resolved_at?: string | null
+          review_id: string
+        }
+        Update: {
+          created_at?: string
+          reason?: string | null
+          resolved_at?: string | null
+          review_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_kitchen_flags_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: true
+            referencedRelation: "reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reviews: {
         Row: {
           body: string | null
