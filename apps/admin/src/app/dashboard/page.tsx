@@ -46,7 +46,9 @@ export default async function DashboardPage() {
   ];
   const openClaims = workRows?.filter((w) => !w.resolved_at).length ?? 0;
   const decided = workRows?.filter((w) => w.resolved_at && w.resolved_by === admin.view.p_admin_id).length ?? 0;
-  const isGlobal = admin.me.level === "global";
+  // Previewing one admin ("Show" filter): only the sections they can open.
+  const shown = admin.viewedAdmin ?? admin.me;
+  const isGlobal = shown.level === "global";
 
   const groups: NavGroup[] = [
     {
@@ -63,12 +65,12 @@ export default async function DashboardPage() {
           attention: waiting.length ? `${waiting.join(" and ")} waiting for review` : undefined,
         },
         { href: "/dashboard/customers", label: "Customers", description: "Search customers and their orders." },
-        ...(canManageAdmins(admin.me)
+        ...(canManageAdmins(shown)
           ? [
               {
                 href: "/dashboard/admins",
                 label: "Admins",
-                description: isGlobal ? "Who can sign in here, and what they manage." : "Local admins for your regions and their ZIP codes.",
+                description: isGlobal ? "Who can sign in here, and what they manage." : "Local admins and their ZIP codes.",
               },
             ]
           : []),
@@ -126,7 +128,7 @@ export default async function DashboardPage() {
       <div className="mx-auto max-w-5xl space-y-8 px-6 py-8">
         {workRows && (
           <p className="text-sm text-muted-foreground">
-            This admin has {plural(openClaims, "open claim", "open claims")} and decided {plural(decided, "review or application", "reviews and applications")} in
+            {admin.viewedAdmin?.full_name} has {plural(openClaims, "open claim", "open claims")} and decided {plural(decided, "review or application", "reviews and applications")} in
             the last 30 days.
           </p>
         )}

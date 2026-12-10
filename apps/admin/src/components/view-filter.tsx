@@ -32,7 +32,7 @@ export function ViewFilter({ value, regions, admins }: { value: string; regions:
       <label className="flex items-center gap-2">
         Show
         <select
-          className="h-8 max-w-64 rounded-md border border-border bg-background px-2 text-sm"
+          className="h-8 max-w-full rounded-md border border-border bg-background px-2 text-sm"
           value={value}
           disabled={saving || pending}
           onChange={(e) => change(e.target.value)}

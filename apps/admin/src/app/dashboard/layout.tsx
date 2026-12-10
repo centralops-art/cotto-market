@@ -25,6 +25,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="border-b border-border bg-muted/40 print:hidden">
         <div className={`mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-2 text-sm ${admin.viewFilter ? "font-medium" : ""}`}>
           {admin.me.level === "global" ? <GlobalFilter admin={admin} /> : <AreaLabel admin={admin} />}
+          {admin.viewedAdmin && (
+            <p className="font-normal text-muted-foreground">
+              Previewing {admin.viewedAdmin.full_name}&apos;s sections and data. You still have full access.
+            </p>
+          )}
         </div>
       </div>
       {children}
