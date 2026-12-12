@@ -7062,3 +7062,6 @@ map) and §68 (#168 Browse rows); 0094, 0095 and `delivery-route` are live.
   iOS build `c407fb4a-db21-4bbe-8c8d-aa8459dcd0fb` (24), Android build
   `b083446c-0be8-43dc-969a-5e0ba1f18101` (vc 21).
 - Founder's phone checklist: `docs/test-build-24-checklist.md`.
+- **Both builds FINISHED (2026-12-11)** and were auto-submitted (TestFlight
+  build 24, Play internal vc 21). Submission results not checked from here.
+  Next: the founder's phone checklist on both phones.
