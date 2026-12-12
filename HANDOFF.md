@@ -7034,3 +7034,8 @@ Details:
 - **Order to ship:** apply 0095 before the build with this reaches anyone.
   Without it, the distance lookup fails and the rows fall back to A-Z.
 - Checked: typecheck, lint, mobile tests (75). Not seen on a device yet.
+- **Applied 2026-12-11 (founder: "Yes, apply and merge"):** `db push`, only
+  0095 pending. Signed-out check on hosted: `vendors_by_distance` from a
+  Chicago point returned 12 active kitchens (id and miles only, nearest
+  11.8 mi); out-of-range input returns none; `vendors.address_line1` is
+  still refused (401). Merged in #168.
