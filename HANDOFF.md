@@ -6996,3 +6996,9 @@ the icon font during the splash.
   database-only change once old builds are retired.
 - Checked: typecheck, lint, mobile tests (71). Not checked: `deno check`
   (no Deno on this machine) and the map on a device (needs the next build).
+- **Applied and deployed 2026-12-11 (founder: "Yes, apply and merge"):**
+  `db push`, only 0094 pending; `delivery-route` deployed (`--use-api`).
+  Signed-out checks on hosted: `pool_dropoff_coords` 401 for anon;
+  `delivery-route` 401 without a header, 404 with only the anon key.
+  Not checked server-side: a signed-in on-duty driver's route (needs a
+  driver session; first seen on the next test build). #166 and #167 merged.
