@@ -2700,6 +2700,13 @@ export type Database = {
           stops: Json
         }[]
       }
+      vendors_by_distance: {
+        Args: { p_lat: number; p_lng: number }
+        Returns: {
+          miles: number
+          vendor_id: string
+        }[]
+      }
       pool_dropoff_coords: {
         Args: { so_ids: string[] }
         Returns: {

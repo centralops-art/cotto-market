@@ -7002,3 +7002,35 @@ the icon font during the splash.
   `delivery-route` 401 without a header, 404 with only the anon key.
   Not checked server-side: a signed-in on-duty driver's route (needs a
   driver session; first seen on the next test build). #166 and #167 merged.
+
+## 68. Browse as side-scrolling rows (founder 2026-12-11; app + 0095)
+
+Founder's request: Browse in five side-scrolling rows, each nearest first:
+**Near Me** (all types), **Food Trucks**, **Farmers Market**, **Home Cooks**,
+**Pop Ups**. Cards keep their look and height but are narrower (80% of the
+row, at most 420 pt on tablets) so the previous and next cards peek in at
+the edges; each swipe snaps the next card to the centre.
+
+Founder's answers 2026-12-11:
+- **Location:** Browse now asks for location the first time it opens
+  (changes §50's "only when a distance is picked"). Refused or off: the
+  default saved address (§63 group 4). Neither: rows are A-Z and the first
+  row is titled "All Kitchens".
+- **Near Me** holds kitchens within **25 miles**; the type rows hold every
+  kitchen of that type, nearest first (no known distance: last, A-Z).
+
+Details:
+- `0095_vendors_by_distance.sql`: `vendors_by_distance(lat, lng)` returns
+  each active kitchen's distance to its point rounded to 2 decimals (same
+  as `vendors_within_miles`, 0076), answer rounded to 0.1 mi. Anon allowed
+  (Browse works signed out). Tested in PGlite.
+- App: `src/features/browse/browse-rows.ts` (pure, tested) builds the rows;
+  `vendor-carousel.tsx` draws one row with the existing cream card. Search,
+  Edit Filters and the 5/10/25-mile filter still apply to every row; empty
+  rows are hidden. A kitchen of several types shows in each of its rows.
+- Cottage food notice: shown the first time someone swipes the Home Cooks
+  row (the row is always visible now), as well as when the Home Cook
+  filter is picked.
+- **Order to ship:** apply 0095 before the build with this reaches anyone.
+  Without it, the distance lookup fails and the rows fall back to A-Z.
+- Checked: typecheck, lint, mobile tests (75). Not seen on a device yet.
