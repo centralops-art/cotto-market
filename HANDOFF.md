@@ -7084,3 +7084,43 @@ were already pool-only (`pool_delivery_bundles`). Needs the next build.
 Checked: typecheck, lint, mobile tests (75). Founder check on the next
 build: the customer's own phone no longer lists its order under Available;
 an eligible driver still sees it with distances and the map.
+
+## 71. Pick up here (2026-12-11, end of session)
+
+**Where things stand**
+- `main` at 8ceca5b. Latest test builds: **iOS 24 / Android vc 21** (§69),
+  TestFlight and Play internal only. Stripe stays in test mode; never start
+  or propose the live switch (founder will ask).
+- Live on hosted: migrations through **0095**; edge function
+  `delivery-route` (§67). Nothing pending to apply or deploy.
+- Merged since build 24 (needs the next build): **#171** Available list shows
+  only jobs the driver can claim (§70).
+
+**Next (founder's plan)**
+1. A new chat reviews and fixes the testers' reported errors.
+2. Then the next test build from `main`, same steps as §69: clean detached
+   worktree, copy `apps/mobile/credentials` (and `.env`) in, `pnpm install
+   --frozen-lockfile`, `expo install --check` + expo-doctor, export iOS and
+   Android bundles locally, `eas build --profile production --platform all
+   --non-interactive --auto-submit --no-wait` with the iOS env vars from §63.
+   Delete the worktree afterwards (it holds the credentials; Windows needs
+   `Remove-Item -LiteralPath "\\?\<path>" -Recurse -Force` for long paths).
+3. Phone checklist: reuse `docs/test-build-24-checklist.md`, plus §70's check
+   and whatever the tester fixes add.
+
+**Open items carried forward**
+- **Expo SDK 58 patches** (expo 58.1.3, react-native 0.88.2, expo-router
+  58.1.0, …): try `expo install --fix` again before the next build; take them
+  only if it adds no `minimumReleaseAgeExclude` entries (§47 C, §69).
+- **Pool drop-off column lock** (§67): pool drivers can still read an
+  unclaimed job's exact `delivery_lat/lng`, `delivery_address`,
+  `delivery_instructions` from `vendor_suborders`. Builds from 24 on don't
+  read them for pool jobs; lock them (database only, like 0068) once older
+  test builds are retired.
+- **Not yet verified on a phone:** iOS 24 / vc 21 checklist mostly untested;
+  founder saw the Android driver map working and the iPhone gap explained in
+  §70. The route line (`delivery-route` for a signed-in driver) is not yet
+  confirmed on either phone.
+- Old build worktrees from earlier sessions still exist
+  (`cotto-build-g7`, `cotto-build-main`, `cotto-ux`); safe to remove once
+  nothing is running in them.
