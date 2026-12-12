@@ -6955,3 +6955,44 @@ Founder's request: regional and local admins under a Global Admin. Branch
   and emails still need a live check.
 - Rollback: redeploy the previous admin site; re-run 0010's
   `is_ops_admin()` (role check only). The new tables can stay.
+
+## 67. Founder's polish 2026-12-11: Back button icons, Deliveries map (app build + 0094 + one function)
+
+Founder's answers 2026-12-11: map locations **approximate until claimed**;
+route drawn **inside the app**; route starts at the **pickup**; map at the
+**top** of Available; Back arrow and Favorite stars as real icons.
+
+**PR #166, Back/Favorite icons (app only).** `TopBarButton` takes
+`icon` (`back`, `star`, `star-outline`; Ionicons from `@expo/vector-icons`,
+JS only, no native module) centred with the label, and turns off Android
+font padding. The old `"← Back"` text arrow sat low on Android (Roboto).
+All Back buttons and both Favorite buttons use it; the root layout loads
+the icon font during the splash.
+
+**Deliveries map (branch `feat/deliveries-map`).**
+- `0094_pool_dropoff_coords.sql`: `pool_dropoff_coords(so_ids)`, same rule
+  as `pool_pickup_coords` (0067): exact for the job's active driver, rounded
+  to 3 decimals (~110 m) for a pool viewer, nothing otherwise; anon refused.
+  Tested in PGlite with stub helpers.
+- `delivery-route` edge function (new, JWT required): body `{ suborderId }`
+  or `{ bundleId }`. Reads the points through the caller's own pool RPCs
+  (so only jobs they can see, and only rounded points), then Mapbox
+  Directions (`MAPBOX_TOKEN`, already set) with full geometry. Returns the
+  line, the drop-off, miles and minutes. 404 for a job not in their pool.
+- App: `src/features/deliveries/pool-map.tsx` above the Available list
+  (Hide/Show, pans and zooms, the list stops scrolling under a finger).
+  Orange pins are pickups (a bundle has one per kitchen; jobs at the same
+  kitchen share a pin, with Previous/Next in the card). Tapping a pin draws
+  the blue route line to a blue drop-off pin and shows a card with payout,
+  route miles/minutes and Claim. The Available list now reads drop-off
+  distance from `pool_dropoff_coords` instead of the exact columns.
+- **Order to ship:** apply 0094 and deploy `delivery-route` before the build
+  that contains this reaches anyone (the old builds don't call either).
+- **Known gap, not fixed here:** the `vendor_suborders` select policy still
+  lets an on-duty pool driver read an unclaimed single job's exact
+  `delivery_lat/lng`, `delivery_address` and `delivery_instructions` straight
+  from the table. After this build the app no longer reads them for pool
+  jobs, so a column lock (like §44/0068 for kitchens) can follow as a
+  database-only change once old builds are retired.
+- Checked: typecheck, lint, mobile tests (71). Not checked: `deno check`
+  (no Deno on this machine) and the map on a device (needs the next build).

@@ -2700,6 +2700,14 @@ export type Database = {
           stops: Json
         }[]
       }
+      pool_dropoff_coords: {
+        Args: { so_ids: string[] }
+        Returns: {
+          lat: number
+          lng: number
+          suborder_id: string
+        }[]
+      }
       pool_pickup_coords: {
         Args: { so_ids: string[] }
         Returns: {
