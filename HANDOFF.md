@@ -7119,7 +7119,8 @@ an eligible driver still sees it with distances and the map.
   test builds are retired.
 - **Not yet verified on a phone:** iOS 24 / vc 21 checklist mostly untested;
   founder saw the Android driver map working and the iPhone gap explained in
-  §70. `delivery-route` for a signed-in driver works on Android (map drew).
+  §70. The route line (`delivery-route` for a signed-in driver) is not yet
+  confirmed on either phone.
 - Old build worktrees from earlier sessions still exist
   (`cotto-build-g7`, `cotto-build-main`, `cotto-ux`); safe to remove once
   nothing is running in them.
