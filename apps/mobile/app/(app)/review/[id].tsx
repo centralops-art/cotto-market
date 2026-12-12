@@ -199,7 +199,7 @@ export default function LeaveReview() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48 + keyboard.keyboardHeight, gap: 20 }}
     >
-      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+      <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
 
       <Text className="text-2xl font-bold text-white">Leave a review</Text>
 

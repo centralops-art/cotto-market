@@ -36,7 +36,7 @@ export default function VendorPayments() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 24, paddingTop: 56, paddingBottom: 96 + keyboard.keyboardHeight, gap: 24 }}
       >
-        <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+        <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
         <Text className="text-2xl font-bold text-white">Payments &amp; sales tax</Text>
         <PaymentsSetup vendorId={vendor.id} onStatusChange={handleStatus} />
       </ScrollView>

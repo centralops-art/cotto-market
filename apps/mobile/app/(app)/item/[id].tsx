@@ -157,11 +157,12 @@ export default function ItemDetail() {
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ paddingBottom: 48 }}>
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
-        <TopBarButton label="← Back" accessibilityLabel="Back" onPress={() => router.back()} />
+        <TopBarButton icon="back" label="Back" accessibilityLabel="Back" onPress={() => router.back()} />
         <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
           <CartButton />
           <TopBarButton
-            label={favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
+            icon={favoriteQuery.data ? "star" : "star-outline"}
+            label={favoriteQuery.data ? "Favorited" : "Favorite"}
             color={favoriteQuery.data ? "#D96A3E" : undefined}
             disabled={!profile || toggleFavorite.isPending}
             onPress={() => toggleFavorite.mutate()}

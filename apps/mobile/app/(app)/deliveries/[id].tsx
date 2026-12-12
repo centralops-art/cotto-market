@@ -183,7 +183,7 @@ export default function DeliveryClaimDetail() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48 + keyboard.keyboardHeight, gap: 16 }}
     >
-      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+      <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
 
       <Text className="text-2xl font-bold text-white">{vendor?.storefront_name ?? "Delivery"}</Text>
       <Text className="text-white/60">Status: {STATUS_LABELS[suborder.status] ?? suborder.status}</Text>

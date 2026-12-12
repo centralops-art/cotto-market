@@ -192,7 +192,7 @@ export default function BundleDelivery() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48 + keyboard.keyboardHeight, gap: 16 }}
     >
-      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+      <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
 
       <View className="flex-row flex-wrap items-center gap-2">
         <View className="rounded-full bg-cotto-accent px-2 py-0.5">
