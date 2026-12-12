@@ -163,12 +163,13 @@ export default function VendorProfile() {
   return (
     <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
       <View className="flex-row items-center justify-between gap-3 px-6 pt-14">
-        <TopBarButton label="← Back" accessibilityLabel="Back" tint={colors.text} onPress={() => router.back()} />
+        <TopBarButton icon="back" label="Back" accessibilityLabel="Back" tint={colors.text} onPress={() => router.back()} />
         <View className="shrink flex-row flex-wrap items-center justify-end gap-2">
           <CartButton tint={colors.text} />
           <TopBarButton label="Share" tint={colors.text} onPress={shareVendor} />
           <TopBarButton
-            label={favoriteQuery.data ? "★ Favorited" : "☆ Favorite"}
+            icon={favoriteQuery.data ? "star" : "star-outline"}
+            label={favoriteQuery.data ? "Favorited" : "Favorite"}
             color={favoriteQuery.data ? accent : undefined}
             tint={colors.text}
             disabled={!profile || toggleFavorite.isPending}

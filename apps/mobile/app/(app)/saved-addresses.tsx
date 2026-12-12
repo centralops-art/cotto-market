@@ -33,7 +33,7 @@ export default function SavedAddresses() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48 + keyboard.keyboardHeight, gap: 16 }}
     >
-      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+      <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
       <Text className="text-2xl font-bold text-white">Saved addresses</Text>
       <Text className="text-white/70">
         Save up to {MAX_SAVED_ADDRESSES} delivery addresses. The names are only for you. Your default fills in at checkout,

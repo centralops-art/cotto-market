@@ -1,5 +1,6 @@
 import "../global.css";
 import "../src/lib/sentry";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { needsPhoneVerification } from "@cotto/shared";
@@ -25,6 +26,8 @@ function RootNavigation() {
   // Keep the logo up for SPLASH_MIN_MS on every cold start, then route.
   const [splashDone, setSplashDone] = useState(false);
   useEffect(() => {
+    // Load the icon font during the splash so Back/Favorite icons don't pop in.
+    Ionicons.loadFont().catch(() => {});
     const timer = setTimeout(() => setSplashDone(true), SPLASH_MIN_MS);
     return () => clearTimeout(timer);
   }, []);

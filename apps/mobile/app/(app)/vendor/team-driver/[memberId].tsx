@@ -114,7 +114,7 @@ export default function TeamDriverSetup() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, padding: 24, paddingTop: 64, paddingBottom: 96 + keyboard.keyboardHeight }}
       >
-        <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start mb-4" onPress={() => router.back()} />
+        <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start mb-4" onPress={() => router.back()} />
         <Text className="mb-2 text-white/70">
           Setting up {member.display_name} as a family driver. Fill this in together with {firstName} -- Cotto reviews it before{" "}
           {firstName} can be picked for deliveries.

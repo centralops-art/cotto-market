@@ -173,7 +173,7 @@ export default function MenuBuilder() {
       className="flex-1 bg-cotto-dark"
       contentContainerStyle={{ padding: 24, paddingTop: 56, paddingBottom: 96 + keyboard.keyboardHeight, gap: 16 }}
     >
-      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+      <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
       <Text className="text-2xl font-bold text-white">Menu</Text>
 
       {categoriesQuery.data?.length === 0 && (

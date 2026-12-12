@@ -64,7 +64,8 @@ export default function StorefrontPreview() {
     <ScrollView style={{ backgroundColor: primary }} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
       <View className="px-6 pt-14">
         <TopBarButton
-          label="← Back to editor (preview only)"
+          icon="back"
+          label="Back to editor (preview only)"
           accessibilityLabel="Back to editor (preview only)"
           className="self-start"
           tint={colors.text}

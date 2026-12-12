@@ -85,7 +85,7 @@ export default function NotificationSettings() {
 
   return (
     <ScrollView className="flex-1 bg-cotto-dark" contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48, gap: 20 }}>
-      <TopBarButton label="← Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
+      <TopBarButton icon="back" label="Back" accessibilityLabel="Back" className="self-start" onPress={() => router.back()} />
       <Text className="text-2xl font-bold text-white">Notifications</Text>
 
       {permission && permission !== "granted" && (
