@@ -232,19 +232,27 @@ export default function Deliveries() {
       // list and the map only ever see approximate points before a claim.
       const ids = (data ?? []).map((row) => row.id);
       const empty = { data: [] as { suborder_id: string; lat: number; lng: number }[] };
-      const [{ data: coordRows }, { data: dropoffRows }] = ids.length
+      const [pickupRes, dropoffRes] = ids.length
         ? await Promise.all([
             supabase.rpc("pool_pickup_coords", { so_ids: ids }),
             supabase.rpc("pool_dropoff_coords", { so_ids: ids }),
           ])
-        : [empty, empty];
-      const coordsById = new Map((coordRows ?? []).map((c) => [c.suborder_id, { lat: c.lat, lng: c.lng }]));
-      const dropoffById = new Map((dropoffRows ?? []).map((c) => [c.suborder_id, { lat: c.lat, lng: c.lng }]));
+        : [{ ...empty, error: null }, { ...empty, error: null }];
+      if (pickupRes.error) throw pickupRes.error;
+      if (dropoffRes.error) throw dropoffRes.error;
+      const coordsById = new Map((pickupRes.data ?? []).map((c) => [c.suborder_id, { lat: c.lat, lng: c.lng }]));
+      const dropoffById = new Map((dropoffRes.data ?? []).map((c) => [c.suborder_id, { lat: c.lat, lng: c.lng }]));
 
-      // RLS (can_view_pool_suborder) is the actual security boundary here --
-      // this select already only returns rows the caller is eligible for.
+      // The select above also returns rows the caller can read for other
+      // reasons: their own order as the customer, or (paid) as the kitchen
+      // (vendor_suborders_select, 0025). Those aren't jobs they can claim.
+      // pool_pickup_coords answers only for pool-eligible rows
+      // (can_view_pool_suborder), so keep just those (founder 2026-12-11:
+      // a customer's own order showed as a job with no distances or map).
+      const eligible = (data ?? []).filter((row) => coordsById.has(row.id));
+
       const withNames = await Promise.all(
-        (data ?? []).map(async (row) => {
+        eligible.map(async (row) => {
           const { data: firstName } = await supabase.rpc("pool_suborder_customer_first_name", { so_id: row.id });
           return {
             ...row,

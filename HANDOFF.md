@@ -7065,3 +7065,22 @@ map) and §68 (#168 Browse rows); 0094, 0095 and `delivery-route` are live.
 - **Both builds FINISHED (2026-12-11)** and were auto-submitted (TestFlight
   build 24, Play internal vc 21). Submission results not checked from here.
   Next: the founder's phone checklist on both phones.
+
+## 70. Available list shows only jobs the driver can claim (2026-12-11; app only)
+
+Founder's test of iOS 24: no driver map on the iPhone, map fine on Android.
+Cause: the iPhone was signed in as the **customer** of the test order. The
+Available list read ready delivery suborders straight from
+`vendor_suborders`, whose select policy (0025) also lets the customer (and
+the paid kitchen) read the row, so the customer saw their own order as a job.
+They weren't pool-eligible (`can_view_pool_suborder`), so
+`pool_pickup_coords` returned nothing: "— mi" on the card, no map pins, and
+Claim would be refused. Not an iOS issue; older than the map.
+
+Fix (branch `fix/pool-only-eligible-jobs`): the Available list keeps only
+rows `pool_pickup_coords` answers for (pool-eligible), and a failed
+coordinate lookup now shows as an error instead of an empty list. Bundles
+were already pool-only (`pool_delivery_bundles`). Needs the next build.
+Checked: typecheck, lint, mobile tests (75). Founder check on the next
+build: the customer's own phone no longer lists its order under Available;
+an eligible driver still sees it with distances and the map.
