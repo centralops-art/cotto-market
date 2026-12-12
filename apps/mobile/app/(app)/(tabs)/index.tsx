@@ -1,12 +1,14 @@
 import { VENDOR_TYPE_LABELS, type VendorType } from "@cotto/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CottageFoodDisclaimerModal, useCottageFoodDisclaimer } from "../../../src/components/cottage-food-disclaimer-modal";
 import { CottoLogo } from "../../../src/components/cotto-logo";
-import { FoodTagChips } from "../../../src/components/food-tag-chips";
 import { supabase } from "../../../src/lib/supabase";
+import { useSavedAddresses } from "../../../src/lib/saved-addresses";
+import { buildBrowseRows } from "../../../src/features/browse/browse-rows";
+import { VendorCarousel } from "../../../src/features/browse/vendor-carousel";
 import { BROWSE_VENDOR_COLUMNS } from "../../../src/lib/vendor-columns";
 import { useDistanceLocation } from "../../../src/features/browse/use-distance-location";
 import {
@@ -14,7 +16,6 @@ import {
   buildLocationOptions,
   describeLocation,
   matchesLocation,
-  placeLabel,
   type LocationFilter,
   type RegionInfo,
 } from "../../../src/features/browse/location-filter";
@@ -28,10 +29,6 @@ type DistanceMiles = (typeof DISTANCE_OPTIONS)[number];
 // founder. Distinct from VENDOR_TYPES (vendor onboarding's type-selection
 // order), which this doesn't affect.
 const BROWSE_FILTER_ORDER: VendorType[] = ["food_truck", "home_cook", "farmers_market", "pop_up"];
-
-// Cream card palette, option A (§63 group 3): awning cream card, dark brown
-// name, brown italic tagline, a darker cream city chip, red food-tag chips.
-const CITY_CHIP_BG = "#E8D2A8";
 
 export default function Browse() {
   const router = useRouter();
@@ -47,6 +44,35 @@ export default function Browse() {
   // Picked food types (tag keys, any of them matches; §63 group 3).
   const [foodTypes, setFoodTypes] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [rowWidth, setRowWidth] = useState(0);
+
+  // Rows are sorted by distance (founder 2026-12-11): ask for location the
+  // first time Browse opens. Refused or off: the default saved address;
+  // neither: rows are A-Z.
+  const locateTried = useRef(false);
+  const [locateDone, setLocateDone] = useState(false);
+  useEffect(() => {
+    if (distance.availability !== "available" || distance.coords || locateTried.current) return;
+    locateTried.current = true;
+    void distance.locate().finally(() => setLocateDone(true));
+  }, [distance]);
+  const locationSettled = distance.availability === "unavailable" || !!distance.coords || locateDone;
+  const saved = useSavedAddresses();
+  const originReady = locationSettled && !saved.isLoading;
+  const savedOrigin = saved.defaultAddress
+    ? { lat: Math.round(saved.defaultAddress.lat * 1000) / 1000, lng: Math.round(saved.defaultAddress.lng * 1000) / 1000 }
+    : null;
+  const origin = distance.coords ?? (originReady ? savedOrigin : null);
+
+  const distancesQuery = useQuery({
+    queryKey: ["browse_distances", origin?.lat, origin?.lng],
+    enabled: !!origin && originReady,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("vendors_by_distance", { p_lat: origin!.lat, p_lng: origin!.lng });
+      if (error) throw error;
+      return new Map((data ?? []).map((row) => [row.vendor_id, row.miles]));
+    },
+  });
 
   // Location choices come from every active kitchen, not just the current
   // search, so a choice never disappears while typing (§61 group D).
@@ -133,6 +159,17 @@ export default function Browse() {
   }
 
   const shownVendors = (vendorsQuery.data ?? []).filter((v) => matchesLocation(v, location) && matchesFoodTypes(v, foodTypes));
+  // A failed distance lookup falls back to A-Z rather than an empty screen.
+  const rows = buildBrowseRows(shownVendors, origin && distancesQuery.data ? distancesQuery.data : null);
+  const rowsLoading = vendorsQuery.isLoading || !originReady || (!!origin && distancesQuery.isLoading);
+
+  function openVendor(id: string) {
+    router.push(
+      debouncedQuery
+        ? { pathname: "/(app)/vendor-profile/[id]", params: { id, q: debouncedQuery } }
+        : `/(app)/vendor-profile/${id}`
+    );
+  }
 
   async function pickRadius(miles: DistanceMiles | null) {
     if (miles === null || miles === radius) return setRadius(null);
@@ -159,94 +196,81 @@ export default function Browse() {
 
   return (
     <View className="flex-1 bg-cotto-dark">
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <CottoLogo width={150} accessibilityRole="header" />
+      <ScrollView
+        contentContainerStyle={{ paddingTop: 64, paddingBottom: 32, gap: 20 }}
+        keyboardShouldPersistTaps="handled"
+        onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
+      >
+        {/* Header keeps the side margins; the rows below run edge to edge. */}
+        <View className="gap-4 px-6">
+          <CottoLogo width={150} accessibilityRole="header" />
 
-        <TextInput
-          className="rounded-lg bg-white/10 px-4 py-3 text-white"
-          placeholder="Search vendor, dish, ingredient"
-          placeholderTextColor="#9CA3AF"
-          value={queryText}
-          onChangeText={setQueryText}
-          autoCapitalize="none"
-        />
+          <TextInput
+            className="rounded-lg bg-white/10 px-4 py-3 text-white"
+            placeholder="Search vendor, dish, ingredient"
+            placeholderTextColor="#9CA3AF"
+            value={queryText}
+            onChangeText={setQueryText}
+            autoCapitalize="none"
+          />
 
-        {/* All filters live in one sheet to save space (§63 group 3). */}
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={activeFilters.length ? `Edit Filters, ${activeFilters.length} on` : "Edit Filters"}
-            onPress={() => setFiltersOpen(true)}
-            className={`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${
-              activeFilters.length ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"
-            }`}
-          >
-            <Text className={activeFilters.length ? "font-semibold text-cotto-accent" : "text-white/80"}>
-              Edit Filters{activeFilters.length ? ` (${activeFilters.length})` : ""}
-            </Text>
-          </Pressable>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
-            {activeFilters.map((f) => (
-              <Pressable
-                key={f.key}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove filter ${f.label}`}
-                onPress={f.onRemove}
-                className="flex-row items-center gap-1 rounded-full bg-white/10 px-2.5 py-1"
-              >
-                <Text className="text-sm text-white/80">{f.label}</Text>
-                <Text className="text-sm text-white/60">✕</Text>
-              </Pressable>
-            ))}
-            {activeFilters.length > 1 && (
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={clearAllFilters} className="px-1">
-                <Text className="text-sm text-white/60">Clear all</Text>
-              </Pressable>
-            )}
-          </ScrollView>
+          {/* All filters live in one sheet to save space (§63 group 3). */}
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={activeFilters.length ? `Edit Filters, ${activeFilters.length} on` : "Edit Filters"}
+              onPress={() => setFiltersOpen(true)}
+              className={`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${
+                activeFilters.length ? "border-cotto-accent bg-cotto-accent/20" : "border-white/20"
+              }`}
+            >
+              <Text className={activeFilters.length ? "font-semibold text-cotto-accent" : "text-white/80"}>
+                Edit Filters{activeFilters.length ? ` (${activeFilters.length})` : ""}
+              </Text>
+            </Pressable>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
+              {activeFilters.map((f) => (
+                <Pressable
+                  key={f.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove filter ${f.label}`}
+                  onPress={f.onRemove}
+                  className="flex-row items-center gap-1 rounded-full bg-white/10 px-2.5 py-1"
+                >
+                  <Text className="text-sm text-white/80">{f.label}</Text>
+                  <Text className="text-sm text-white/60">✕</Text>
+                </Pressable>
+              ))}
+              {activeFilters.length > 1 && (
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={clearAllFilters} className="px-1">
+                  <Text className="text-sm text-white/60">Clear all</Text>
+                </Pressable>
+              )}
+            </ScrollView>
+          </View>
         </View>
 
-        {vendorsQuery.isLoading ? (
+        {rowsLoading ? (
           <ActivityIndicator color="#D96A3E" />
-        ) : shownVendors.length === 0 ? (
-          <Text className="mt-8 text-center text-white/60">
+        ) : rows.length === 0 ? (
+          <Text className="mt-8 px-6 text-center text-white/60">
             {anyFilteredOut ? "No kitchens match these filters. Try removing one." : "No vendors match yet. Try a different search."}
           </Text>
         ) : (
-          <View className="gap-4">
-            {shownVendors.map((vendor) => (
-              // Option A, cream cards (founder 2026-12-07): the card stands
-              // out from the dark background, so photo and name read as one.
-              <Pressable
-                key={vendor.id}
-                className="overflow-hidden rounded-xl bg-awning-cream"
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push(
-                    debouncedQuery
-                      ? { pathname: "/(app)/vendor-profile/[id]", params: { id: vendor.id, q: debouncedQuery } }
-                      : `/(app)/vendor-profile/${vendor.id}`
-                  )
-                }
-              >
-                {vendor.header_image_url && (
-                  <Image source={{ uri: vendor.header_image_url }} className="h-32 w-full" resizeMode="cover" />
-                )}
-                <View className="gap-1.5 p-3">
-                  <Text className="text-lg font-semibold text-cotto-dark">{vendor.storefront_name}</Text>
-                  {vendor.tagline && <Text className="text-sm italic text-awning-brown">{vendor.tagline}</Text>}
-                  <View className="flex-row flex-wrap gap-1.5">
-                    {placeLabel(vendor.city, vendor.state) && (
-                      <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: CITY_CHIP_BG }}>
-                        <Text className="text-xs text-awning-brown">{placeLabel(vendor.city, vendor.state)}</Text>
-                      </View>
-                    )}
-                  </View>
-                  <FoodTagChips tags={vendor.food_tags} max={5} backgroundColor="#8B1A1A" textColor="#F5E6C8" />
-                </View>
-              </Pressable>
-            ))}
-          </View>
+          rowWidth > 0 &&
+          rows.map((row) => (
+            <VendorCarousel
+              key={row.key}
+              title={row.title}
+              vendors={row.vendors}
+              rowWidth={rowWidth}
+              onOpen={(vendor) => openVendor(vendor.id)}
+              // Home Cooks is always on screen now, so the cottage food notice
+              // shows the first time someone swipes that row (as well as when
+              // the Home Cook filter is picked).
+              onFirstSwipe={row.key === "home_cook" ? () => void cottageFoodDisclaimer.showIfUnseen() : undefined}
+            />
+          ))
         )}
       </ScrollView>
 
