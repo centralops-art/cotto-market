@@ -12,6 +12,7 @@ import { useUnreadMessages } from "../../../src/lib/use-unread-messages";
 import { haversineMiles } from "../../../src/lib/geo";
 import { useApprovedTeamDrivers } from "../../../src/lib/use-team-drivers";
 import { formatReadyBy } from "../../../src/lib/ready-by";
+import { PoolMap, type PoolMapJob } from "../../../src/features/deliveries/pool-map";
 
 type Coords = { lat: number; lng: number };
 type LocationStatus = "idle" | "requesting" | "granted" | "denied";
@@ -64,6 +65,8 @@ export default function Deliveries() {
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
   const [tab, setTab] = useState<Tab>("available");
+  // The pool map takes the drag while a finger is on it (same as the cart map).
+  const [mapTouched, setMapTouched] = useState(false);
 
   // Distinct key from ["vendor", ...] / ["vendor_for_kitchen", ...] -- see
   // this codebase's query-key-per-select-shape rule (HANDOFF §9 bug #1).
@@ -217,26 +220,38 @@ export default function Deliveries() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("vendor_suborders")
-        .select("id, vendor_id, delivery_fee_cents, delivery_lat, delivery_lng, ready_at, vendors(storefront_name)")
+        .select("id, vendor_id, delivery_fee_cents, ready_at, vendors(storefront_name)")
         .eq("fulfillment", "delivery")
         .eq("status", "ready")
         .is("delivery_bundle_id", null);
       if (error) throw error;
 
       // Kitchen coordinates aren't readable from vendors directly (§44);
-      // pool_pickup_coords returns them rounded to ~100 m for pool rows.
+      // pool_pickup_coords returns them rounded to ~100 m for pool rows, and
+      // pool_dropoff_coords (0094) does the same for the drop-off, so the
+      // list and the map only ever see approximate points before a claim.
       const ids = (data ?? []).map((row) => row.id);
-      const { data: coordRows } = ids.length
-        ? await supabase.rpc("pool_pickup_coords", { so_ids: ids })
-        : { data: [] as { suborder_id: string; lat: number; lng: number }[] };
+      const empty = { data: [] as { suborder_id: string; lat: number; lng: number }[] };
+      const [{ data: coordRows }, { data: dropoffRows }] = ids.length
+        ? await Promise.all([
+            supabase.rpc("pool_pickup_coords", { so_ids: ids }),
+            supabase.rpc("pool_dropoff_coords", { so_ids: ids }),
+          ])
+        : [empty, empty];
       const coordsById = new Map((coordRows ?? []).map((c) => [c.suborder_id, { lat: c.lat, lng: c.lng }]));
+      const dropoffById = new Map((dropoffRows ?? []).map((c) => [c.suborder_id, { lat: c.lat, lng: c.lng }]));
 
       // RLS (can_view_pool_suborder) is the actual security boundary here --
       // this select already only returns rows the caller is eligible for.
       const withNames = await Promise.all(
         (data ?? []).map(async (row) => {
           const { data: firstName } = await supabase.rpc("pool_suborder_customer_first_name", { so_id: row.id });
-          return { ...row, customerFirstName: firstName as string | null, pickupCoords: coordsById.get(row.id) ?? null };
+          return {
+            ...row,
+            customerFirstName: firstName as string | null,
+            pickupCoords: coordsById.get(row.id) ?? null,
+            dropoffCoords: dropoffById.get(row.id) ?? null,
+          };
         })
       );
       return withNames;
@@ -389,13 +404,11 @@ export default function Deliveries() {
       const pickupVendor = row.vendors as unknown as { storefront_name: string } | null;
       const pickup = row.pickupCoords;
       const distanceToPickup = coords && pickup ? haversineMiles(coords, pickup) : null;
-      const distancePickupToDropoff =
-        pickup && row.delivery_lat != null && row.delivery_lng != null
-          ? haversineMiles(pickup, { lat: row.delivery_lat, lng: row.delivery_lng })
-          : null;
+      const distancePickupToDropoff = pickup && row.dropoffCoords ? haversineMiles(pickup, row.dropoffCoords) : null;
       const { driverPayoutCents } = calculateDeliverySplit(row.delivery_fee_cents, splitPct);
       return {
         id: row.id,
+        pickup,
         isOwnOrder: row.vendor_id === vendor?.id,
         vendorName: pickupVendor?.storefront_name ?? "Unknown vendor",
         distanceToPickup,
@@ -413,6 +426,32 @@ export default function Deliveries() {
       : null;
     return { ...b, distanceToPickup: nearestReady != null && Number.isFinite(nearestReady) ? nearestReady : null };
   });
+
+  const mapJobs: PoolMapJob[] = [
+    ...bundleCards.map((b) => ({
+      kind: "bundle" as const,
+      id: b.delivery_bundle_id,
+      title: `Bundle · ${b.stop_count} stops`,
+      detail: b.stops.map((st) => st.storefront_name).join(" → "),
+      payoutCents: b.driver_payout_estimate_cents,
+      pickups: b.stops.map((st) => ({ lat: Number(st.lat), lng: Number(st.lng) })),
+      onClaim: () =>
+        confirmAndClaim(b.delivery_bundle_id, b.stops.every((st) => st.vendor_id === vendor?.id), () =>
+          claimBundle.mutate(b.delivery_bundle_id)
+        ),
+    })),
+    ...cards
+      .filter((card) => card.pickup)
+      .map((card) => ({
+        kind: "single" as const,
+        id: card.id,
+        title: `${card.vendorName}${card.isOwnOrder ? " (your order)" : ""}`,
+        detail: `For ${card.customerFirstName ?? "a customer"}${card.distanceToPickup != null ? ` · ${card.distanceToPickup.toFixed(1)} mi to pickup` : ""}`,
+        payoutCents: card.payoutCents,
+        pickups: [card.pickup!],
+        onClaim: () => confirmAndClaim(card.id, card.isOwnOrder),
+      })),
+  ];
 
   // Queue: bundled kitchens collapse into one row per bundle.
   const queueRows: ({ kind: "single"; so: NonNullable<typeof queueQuery.data>[number] } | { kind: "bundle"; bundleId: string; stops: NonNullable<typeof queueQuery.data> })[] = [];
@@ -438,6 +477,7 @@ export default function Deliveries() {
   return (
     <ScrollView
       className="flex-1 bg-cotto-dark"
+      scrollEnabled={!mapTouched}
       contentContainerStyle={{ padding: 24, paddingTop: 64, paddingBottom: 48, gap: 12 }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor="#D96A3E" />}
     >
@@ -509,6 +549,13 @@ export default function Deliveries() {
           <Text className="mt-6 text-white/60">No available orders right now.</Text>
         ) : (
           [
+            <PoolMap
+              key="pool-map"
+              jobs={mapJobs}
+              driver={coords}
+              claiming={claim.isPending || claimBundle.isPending}
+              onGestureChange={setMapTouched}
+            />,
             ...bundleCards.map((b) => (
               <View key={`bundle-${b.delivery_bundle_id}`} className="gap-2 rounded-lg border border-cotto-accent/60 bg-white/5 p-4">
                 <View className="flex-row flex-wrap items-center gap-2">
