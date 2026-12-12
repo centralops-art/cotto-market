@@ -7039,3 +7039,26 @@ Details:
   Chicago point returned 12 active kitchens (id and miles only, nearest
   11.8 mi); out-of-range input returns none; `vendors.address_line1` is
   still refused (401). Merged in #168.
+
+## 69. Test build iOS 24 / Android vc 21 (2026-12-11)
+
+Founder: "Yes, start build". TEST builds only (TestFlight / Play internal),
+same rule as §59. Contains §67 (#166 Back/Favorite icons, #167 Deliveries
+map) and §68 (#168 Browse rows); 0094, 0095 and `delivery-route` are live.
+
+- expo-doctor first found `expo-font` missing as a direct dependency (the
+  icon library needs it; a release build could crash without it). Fixed in
+  #169 (`cd62f58`, the version already in the lockfile).
+- **Expo SDK 58 patches not taken** (expo 58.1.3, react-native 0.88.2,
+  expo-router 58.1.0, expo-dev-client, expo-file-system, expo-status-bar,
+  react-native-screens 4.31, @expo/metro-runtime): `expo install --fix`
+  needed `minimumReleaseAgeExclude` entries, so they're still in pnpm's
+  waiting period (§47 C). expo-doctor 19/20, the one failure being those
+  versions. Take them in a later build once they install without exclusions.
+- Built from a clean detached worktree of `main` at cd62f58 (iOS and
+  Android JS bundles exported locally first; the Ionicons font is in both):
+  `eas build --profile production --platform all --non-interactive
+  --auto-submit --no-wait`, with the iOS env vars from §63.
+  iOS build `c407fb4a-db21-4bbe-8c8d-aa8459dcd0fb` (24), Android build
+  `b083446c-0be8-43dc-969a-5e0ba1f18101` (vc 21).
+- Founder's phone checklist: `docs/test-build-24-checklist.md`.
